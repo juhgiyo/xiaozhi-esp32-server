@@ -32,11 +32,11 @@ public class SystemInitConfig {
     public void init() {
         // 检查版本号
         String redisVersion = (String) redisUtils.get(RedisKeys.getVersionKey());
-        if (!Constant.VERSION.equals(redisVersion)) {
+        if (!Constant.CACHE_VERSION.equals(redisVersion)) {
             // 如果版本不一致，清空Redis
             redisUtils.emptyAll();
             // 存储新版本号
-            redisUtils.set(RedisKeys.getVersionKey(), Constant.VERSION);
+            redisUtils.set(RedisKeys.getVersionKey(), Constant.CACHE_VERSION);
         }
 
         sysParamsService.initServerSecret();

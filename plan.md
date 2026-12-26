@@ -23,18 +23,20 @@ One PR per task. Confirm that a task has landed before starting the next.
   - Chinese role names and news categories still work as input
   - Log and endpoint messages must match the samples in the docs (see below)
 - [ ] **4. Java API (`main/manager-api`)** (#4). Blocked by: 2
-  - Comments, logs, and messages, including `application.yml` and `application-dev.yml`
-  - Update the failure messages compared in `AgentChatSummaryServiceImpl.java` together with where they are produced
-  - New Liquibase migration for the Chinese model, provider, and plugin names in the database. It also adds the English wake words and exit commands from task 2, because deployments with the console read them from `sys_params`. **Never edit existing changelog files**: Liquibase checks their checksums
-  - Deployments with the console also get the reply language, agent prompts, and tool descriptions from the console (`ConfigServiceImpl.java` and the database), so they can still reply in Chinese until this task is done. Change the defaults to English here
-  - Translate `DEFAULT_SUMMARY_PROMPT` in `OpenAIStyleLLMServiceImpl.java`
-  - Remove political instructions and the Taiwan persona, in the Python server as well:
-    - Delete the `<safety_compliance>` section of `agent-base-prompt.txt`, whose only rule is political
-    - Make the default persona neutral in `config.yaml`, `change_role.py`, the example in `docs/Deployment.md`, and the agent templates in the database (new migration)
-    - Label the `+886` phone code "Taiwan" instead of "Taiwan, China". The code itself stays
+  - Two PRs: 4a, then 4b
+  - [x] 4a. Database text, English defaults, and removal of political instructions and the Taiwan persona (changes behavior)
+    - New Liquibase migration for the Chinese model, provider, plugin, voice, and dictionary names, setup instructions, agent templates, and parameters. It also adds the English wake words and exit commands. **Never edit existing changelog files**: Liquibase checks their checksums
+    - The migration only changes values that still hold the original text, so changes made in the console are kept
+    - Voice languages also set the reply language, so voices, cloned voices, agents, and snapshots are renamed together (`普通话` to `Mandarin`)
+    - New agents use an English voice and reply in English. Existing agents keep their voice, language, and prompt, except that the shipped Taiwan phrases are removed
+    - The `<safety_compliance>` section of `agent-base-prompt.txt` is gone, and the default personas no longer mention Taiwan
+    - When a later migration changes cached data, raise the suffix of `Constant.CACHE_VERSION`, or Redis keeps the old values
+  - [ ] 4b. Comments, logs, and messages, including `application.yml` and `application-dev.yml`. Blocked by: 4a
+    - Update the failure messages compared in `AgentChatSummaryServiceImpl.java` together with where they are produced
 - [ ] **5. Web, mobile, and test page** (#5). Blocked by: 4
   - `manager-web`, `manager-mobile`, `test-voice`, including their `.env` files
   - Change the web fallback locale from `zh_CN` to `en`
+  - Change the Chinese defaults that the web console writes: the assistant name `小智` in `TemplateQuickConfig.vue` and the `你的...` placeholders in `ModelEditDialog.vue`
   - Update the `请求错误[...]` checks in `manager-mobile` together with where the message is produced
   - Remove the Chinese names in parentheses from the docs once the UI shows English
 
