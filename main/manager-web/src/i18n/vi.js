@@ -958,6 +958,7 @@ export default {
   'roleConfig.asr': 'Nhận dạng giọng nói',
   'roleConfig.llm': 'Mô hình ngôn ngữ chính',
   'roleConfig.slm': 'Mô hình ngôn ngữ nhỏ',
+  'roleConfig.slmDefault': 'Giống mô hình chính',
   'roleConfig.vllm': 'Mô hình thị giác',
   'roleConfig.tts': 'Văn bản thành giọng nói',
   'roleConfig.memoryHis': 'Bộ nhớ',

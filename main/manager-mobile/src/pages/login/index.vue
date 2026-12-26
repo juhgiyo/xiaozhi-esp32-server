@@ -254,6 +254,12 @@ async function handleLogin() {
 
 // Get a captcha when the page loads
 onLoad(() => {
+  // There is no default server, so ask for the address first
+  if (!getEnvBaseUrl()) {
+    toast.warning(t('settings.enterServerUrl'))
+    goToServerSetting()
+    return
+  }
   refreshCaptcha()
 })
 
@@ -272,7 +278,7 @@ function handleLanguageChange(lang: Language) {
 
 // Make sure the configuration is loaded when the component is mounted
 onMounted(async () => {
-  if (!configStore.config.name) {
+  if (getEnvBaseUrl() && !configStore.config.name) {
     try {
       await configStore.fetchPublicConfig()
     }

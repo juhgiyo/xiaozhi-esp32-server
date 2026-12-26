@@ -117,6 +117,7 @@ export default {
   'agent.asr': '语音识别',
   'agent.llm': '主语言模型',
   'agent.slm': '小参数模型',
+  'agent.slmDefault': '与主模型相同',
   'agent.vllm': '视觉大模型',
   'agent.intent': '意图识别',
   'agent.memory': '记忆',

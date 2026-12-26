@@ -54,10 +54,10 @@ One PR per task. Confirm that a task has landed before starting the next.
   - Text that the server sends in the role of the user, such as the closing prompt, must not change the language
   - The prompt cache takes the language into account
 
-- [ ] **7. Stop sending data to third parties by default** (#16). Blocked by: 6
+- [x] **7. Stop sending data to third parties by default** (#16). Blocked by: 6
   - When the LLM is the OpenAI API, skip the IP lookup and the weather lookup on connection. An optional city and time zone setting gives the location. Other LLMs work as before
   - Remove the default server addresses of the mobile app
-  - The Java API sends no requests with placeholder keys. The small model follows the agent's main LLM
+  - The Java API sends no requests with placeholder keys. The small model follows the agent's main LLM, also if the selected one has no real key
 - [ ] **8. Use OpenAI's built-in web search** (#17). Blocked by: 7
   - The OpenAI LLM uses the Responses API with `web_search` and `store: false`. Other OpenAI-compatible services stay on Chat Completions
   - With OpenAI search on, the weather, news, and web search plugins are not offered to the model. Their code stays, and agents on other LLMs still use them

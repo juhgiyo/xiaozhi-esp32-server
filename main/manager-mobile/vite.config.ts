@@ -156,7 +156,7 @@ export default async ({ command, mode }) => {
       hmr: true,
       port: Number.parseInt(VITE_APP_PORT, 10),
       // Only applies to H5. Other platforms use build and not devServer
-      proxy: JSON.parse(VITE_APP_PROXY)
+      proxy: JSON.parse(VITE_APP_PROXY) && VITE_SERVER_BASEURL
         ? {
             [VITE_APP_PROXY_PREFIX]: {
               target: VITE_SERVER_BASEURL,

@@ -110,6 +110,18 @@ Two other parts also need to support the languages you speak:
 - **Voice**: a voice made for one language cannot read the others properly, and some return no sound at all. If you know that a voice in the console speaks many languages, add `Auto` to its languages, for example `Auto, English`.
 - **Speech recognition**: the default FunASR (SenseVoice) recognizes Mandarin, Cantonese, English, Japanese, and Korean, and its `language` must stay `auto`. For other languages, use a service such as OpenAI speech recognition.
 
-### 13. For more questions, contact us 💬
+### 13. How do I tell Xiaozhi where it is? 📍
+
+Set a city and a time zone. Both are optional.
+
+- **Console**: open `Params Management` and edit `location.city`, for example `Seoul, South Korea`, and `location.timezone`, for example `Asia/Seoul`. To remove a value, enter `null`. Then restart xiaozhi-server.
+- **Configuration file**: set `city` and `timezone` under `location` in `data/.config.yaml`.
+
+Without a city, it depends on the LLM of the agent:
+
+- **OpenAI API**: Xiaozhi does not know where it is, and asks for the city when it matters.
+- **Other LLMs**: the server looks up the city by sending the public IP address of the device to `whois.pconline.com.cn`. Set a city to stop this.
+
+### 14. For more questions, contact us 💬
 
 You can submit your question in [issues](https://github.com/xinnan-tech/xiaozhi-esp32-server/issues).

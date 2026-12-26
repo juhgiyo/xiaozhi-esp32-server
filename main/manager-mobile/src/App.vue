@@ -5,6 +5,7 @@ import { usePageAuth } from '@/hooks/usePageAuth'
 import { t } from '@/i18n'
 import { useConfigStore } from '@/store'
 import { useLangStore } from '@/store/lang'
+import { getEnvBaseUrl } from '@/utils'
 import 'abortcontroller-polyfill/dist/abortcontroller-polyfill-only'
 
 usePageAuth()
@@ -14,6 +15,9 @@ const langStore = useLangStore()
 
 onLaunch(() => {
   console.log('App Launch')
+  // Without a server address, the login page asks for one
+  if (!getEnvBaseUrl())
+    return
   // Get the public configuration
   configStore.fetchPublicConfig().catch((error) => {
     console.error('Failed to get the public configuration:', error)

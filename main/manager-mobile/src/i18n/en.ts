@@ -117,6 +117,7 @@ export default {
   'agent.asr': 'Speech Recognition',
   'agent.llm': 'Main language model',
   'agent.slm': 'Small parameter model',
+  'agent.slmDefault': 'Same as the main model',
   'agent.vllm': 'Vision Language Model',
   'agent.intent': 'Intent Recognition',
   'agent.memory': 'Memory',

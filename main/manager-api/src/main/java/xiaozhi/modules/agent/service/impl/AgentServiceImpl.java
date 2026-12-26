@@ -679,13 +679,6 @@ public class AgentServiceImpl extends BaseServiceImpl<AgentDao, AgentEntity> imp
             entity.setLanguage(template.getLanguage());
         }
 
-        if (entity.getSlmModelId() == null) {
-            String defaultSlmModelId = getDefaultLLMModelId();
-            if (defaultSlmModelId != null) {
-                entity.setSlmModelId(defaultSlmModelId);
-            }
-        }
-
         // Set the user ID and creator information
         UserDetail user = SecurityUser.getUser();
         entity.setUserId(user.getId());
@@ -727,25 +720,6 @@ public class AgentServiceImpl extends BaseServiceImpl<AgentDao, AgentEntity> imp
 
     private String defaultIfBlank(String value, String defaultValue) {
         return StringUtils.isBlank(value) ? defaultValue : value;
-    }
-
-    private String getDefaultLLMModelId() {
-        try {
-            List<ModelConfigEntity> llmConfigs = modelConfigService.getEnabledModelsByType("LLM");
-            if (llmConfigs == null || llmConfigs.isEmpty()) {
-                return null;
-            }
-
-            for (ModelConfigEntity config : llmConfigs) {
-                if (config.getIsDefault() != null && config.getIsDefault() == 1) {
-                    return config.getId();
-                }
-            }
-
-            return llmConfigs.get(0).getId();
-        } catch (Exception e) {
-            return null;
-        }
     }
 
 }

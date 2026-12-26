@@ -958,6 +958,7 @@ export default {
   'roleConfig.asr': 'ASR',
   'roleConfig.llm': 'Hauptsprachmodell (LLM)',
   'roleConfig.slm': 'Kleines Sprachmodell (SLM)',
+  'roleConfig.slmDefault': 'Wie das Hauptmodell',
   'roleConfig.vllm': 'VLLM',
   'roleConfig.tts': 'TTS',
   'roleConfig.memoryHis': 'Speicher',

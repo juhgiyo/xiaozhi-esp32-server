@@ -117,6 +117,7 @@ export default {
   'agent.asr': 'Spracherkennung',
   'agent.llm': 'Hauptsprachenmodell',
   'agent.slm': 'Kleine Parametermodelle',
+  'agent.slmDefault': 'Wie das Hauptmodell',
   'agent.vllm': 'Vision-Sprachmodell',
   'agent.intent': 'Absichtserkennung',
   'agent.memory': 'Speicher',

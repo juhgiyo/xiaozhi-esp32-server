@@ -958,6 +958,7 @@ export default {
   'roleConfig.asr': '語音識別(ASR)',
   'roleConfig.llm': '主語言模型(LLM)',
   'roleConfig.slm': '小參數模型(SLM)',
+  'roleConfig.slmDefault': '與主模型相同',
   'roleConfig.vllm': '視覺大模型(VLLM)',
   'roleConfig.tts': '語音合成(TTS)',
   'roleConfig.memoryHis': '記憶',

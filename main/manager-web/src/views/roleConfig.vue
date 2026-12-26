@@ -278,7 +278,8 @@
                           <el-select
                             v-model="form.model.slmModelId"
                             filterable
-                            :placeholder="$t('roleConfig.pleaseSelect')"
+                            clearable
+                            :placeholder="$t('roleConfig.slmDefault')"
                             class="form-select"
                           >
                             <el-option

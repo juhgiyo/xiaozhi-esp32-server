@@ -55,6 +55,9 @@ const alovaInstance = createAlova({
   beforeRequest: onAuthRequired((method) => {
     // In H5, read the latest baseURL each time, so that the server address set by the user is used
     const currentBaseUrl = getEnvBaseUrl()
+    if (!currentBaseUrl) {
+      throw new Error('[Request error]: no server address')
+    }
     if (currentBaseUrl !== method.baseURL) {
       method.baseURL = currentBaseUrl
     }

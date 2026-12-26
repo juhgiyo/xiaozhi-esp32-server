@@ -138,6 +138,7 @@ export default {
   'agent.asr': '語音識別',
   'agent.llm': '主語言模型',
   'agent.slm': '小參數模型',
+  'agent.slmDefault': '與主模型相同',
   'agent.vllm': '視覺大模型',
   'agent.intent': '意圖識別',
   'agent.memory': '記憶',

@@ -9,6 +9,7 @@ import sys
 import asyncio
 import threading
 import requests
+from urllib.parse import urlparse
 import subprocess
 import numpy as np
 import opuslib_next
@@ -181,6 +182,29 @@ def remove_punctuation_and_length(text):
     if result == "Yeah":
         return 0, ""
     return len(result), result
+
+
+def is_openai_api(config) -> bool:
+    """Return True if the selected LLM is OpenAI itself, not a compatible service."""
+    name = (config.get("selected_module") or {}).get("LLM")
+    llm = (config.get("LLM") or {}).get(name) or {}
+    if (llm.get("type") or name) != "openai":
+        return False
+    url = llm.get("base_url") or llm.get("url")
+    if not url:
+        return True  # The openai package uses api.openai.com by default
+    host = urlparse(str(url)).hostname or ""
+    # Regional addresses look like eu.api.openai.com
+    return host == "api.openai.com" or host.endswith(".api.openai.com")
+
+
+def get_location_setting(config, key) -> str:
+    """Return location.<key> (city or timezone), or "" if it is not set.
+
+    The console cannot save an empty parameter, so "null" also means not set.
+    """
+    value = str((config.get("location") or {}).get(key) or "").strip()
+    return "" if value.lower() == "null" else value
 
 
 def matches_phrase(text, phrases) -> bool:

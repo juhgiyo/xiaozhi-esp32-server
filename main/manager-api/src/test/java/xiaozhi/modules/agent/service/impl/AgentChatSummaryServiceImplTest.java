@@ -18,6 +18,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 
@@ -97,5 +98,18 @@ class AgentChatSummaryServiceImplTest {
         ArgumentCaptor<AgentUpdateDTO> saved = ArgumentCaptor.forClass(AgentUpdateDTO.class);
         verify(agents).updateAgentById(eq(AGENT), saved.capture(), eq(false));
         assertEquals("summary", saved.getValue().getSummaryMemory());
+    }
+
+    @ParameterizedTest
+    @CsvSource({ "SLM, true, SLM", "SLM, false, LLM", ", false, LLM", "'', false, LLM" })
+    @DisplayName("Without a usable small model, the title comes from the main LLM of the agent")
+    void titleModel(String slm, boolean usable, String expected) {
+        agent.setSlmModelId(slm);
+        when(llm.isAvailable("SLM")).thenReturn(usable);
+        userSays("My sister lives in Lisbon");
+
+        service.generateAndSaveChatTitle(SESSION);
+
+        verify(llm).generateTitle(anyString(), eq(expected));
     }
 }
