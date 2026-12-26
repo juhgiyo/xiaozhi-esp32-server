@@ -1,70 +1,70 @@
-# WebSocket 心跳保活（ping / pong）
+# WebSocket Heartbeat (ping / pong)
 
-客户端定时发送 `ping`，服务端回复 `pong` 并刷新连接活动戳，用于维持长连接、判断链路是否存活。
+The client periodically sends `ping`, and the server replies with `pong` and refreshes the connection's activity timestamp. This keeps long connections open and shows whether the link is alive.
 
-## 保活用途
+## Purpose
 
-- 服务端默认 120 秒（`close_connection_no_voice_time`）内没有收到语音/活动数据就主动挂断连接，客户端在静默期容易被无端切断，心跳可以避免这一点。
-- 客户端以是否持续收到 `pong` 判断链路存活，避免出现"页面显示已连接、实际已不可用"的情况。
+- By default, the server closes a connection if it receives no voice/activity data for 120 seconds (`close_connection_no_voice_time`), so clients can be cut off unexpectedly during silence. The heartbeat prevents this.
+- The client uses continued `pong` replies to judge whether the link is alive, avoiding cases where the page shows "connected" but the connection is actually unusable.
 
-## 消息格式与字段
+## Message format and fields
 
-客户端 → 服务端：
+Client → server:
 
 ```json
 { "type": "ping" }
 ```
 
-服务端 → 客户端：
+Server → client:
 
 ```json
 { "type": "pong", "timestamp": "2026-11-24 10:20:30" }
 ```
 
-| 字段 | 说明 |
+| Field | Description |
 | --- | --- |
-| `type` | 固定为 `ping` / `pong`，服务端按该字段路由到 `PingMessageHandler` |
-| `timestamp` | 服务端本地时间，仅用于排查日志，客户端不依赖该字段判断超时 |
+| `type` | Always `ping` / `pong`. The server uses this field to route to `PingMessageHandler` |
+| `timestamp` | The server's local time, used only for troubleshooting logs. The client does not use it to determine timeouts |
 
-## 发送周期
+## Intervals
 
-| 项目 | 取值 | 说明 |
+| Item | Value | Description |
 | --- | --- | --- |
-| `ping` 发送周期 | 10 秒 | 远小于服务端 120 秒静默超时 |
-| `pong` 超时阈值 | 30 秒 | 约 3 个心跳周期，超过未收到即判定链路已死 |
+| `ping` interval | 10 seconds | Much shorter than the server's 120-second silence timeout |
+| `pong` timeout | 30 seconds | About 3 heartbeat intervals. If none is received in this time, the link is considered dead |
 
-- 心跳为 WebSocket 文本帧（JSON），不占用音频二进制通道。
-- 客户端以「是否收到过 `pong`」为准：从未收到过不做超时强断（兼容服务端未开启心跳），收到过之后再失联才判定超时。
-- 服务端在握手完成（收到 `hello`）后启用心跳，连接关闭或用户挂断时停止并清理定时器。
+- Heartbeats are WebSocket text frames (JSON) and do not use the binary audio channel.
+- The client goes by whether it has ever received a `pong`. If it never has, it does not force a disconnect on timeout (for compatibility with servers where the heartbeat is off). Only a loss of contact after receiving one counts as a timeout.
+- The heartbeat is enabled after the handshake completes (`hello` received), and is stopped and its timers cleared when the connection closes or the user hangs up.
 
-## 断开后的处理
+## Handling disconnections
 
-| 场景 | 触发条件 | 客户端行为 |
+| Scenario | Trigger | Client behavior |
 | --- | --- | --- |
-| 心跳超时 | 收到过 `pong`，此后超过 30 秒未再收到 | 主动关闭连接，并引导用户重新连接 |
-| 服务端 / 网络断开 | 连接关闭且非用户主动挂断 | 释放连接、停止录音、清理定时器，并引导用户重新连接 |
-| 用户主动挂断 | 用户主动关闭连接 | 静默关闭，不报错 |
+| Heartbeat timeout | A `pong` was received, then none for more than 30 seconds | Closes the connection and guides the user to reconnect |
+| Server / network disconnection | The connection closed and the user did not hang up | Releases the connection, stops recording, clears timers, and guides the user to reconnect |
+| User hangs up | The user closes the connection | Closes silently without an error |
 
-提示文案与重连交互由各客户端自行定义（如提示「连接已断开，请重新拨号」），服务端不约束具体措辞。
+Each client defines its own message text and reconnection flow (for example, "Connection lost, please call again"). The server does not dictate the wording.
 
-## 开启方式
+## How to enable it
 
-心跳默认关闭，服务端收到 `ping` 会直接忽略、不回复 `pong`。需要打开 `enable_websocket_ping` 开关，并重启 `xiaozhi-server` 使配置生效。
+The heartbeat is off by default, and the server ignores `ping` without replying with `pong`. Turn on the `enable_websocket_ping` switch and restart `xiaozhi-server` for it to take effect.
 
-在智控台「参数字典 → 参数管理」中操作：
+In the console, go to **More → Params Management**:
 
-1. 在搜索框输入参数编码 `enable_websocket_ping` 找到该参数（图中 ①）。
-2. 确认参数值为 `true`（图中 ②），参数类型为 boolean。
-3. 保存后重启 `xiaozhi-server` 服务，配置才会生效。
+1. Enter the parameter code `enable_websocket_ping` in the search box to find the parameter (① in the image).
+2. Confirm that the parameter value is `true` (② in the image) and the type is boolean.
+3. Save, then restart the `xiaozhi-server` service for the configuration to take effect.
 
-![开启 WebSocket 心跳保活](images/websocket-ping-enable.png)
+![Enabling the WebSocket heartbeat](images/websocket-ping-enable.png)
 
-### 确认生效
+### Confirming it is on
 
-服务日志（debug 级别）出现以下内容即表示心跳已开启：
+The heartbeat is on if the service log (debug level) shows:
 
 ```text
-收到PING消息，发送PONG响应
+Received PING message, sending PONG response
 ```
 
-若出现 `WebSocket心跳功能未启用，忽略PING消息`，说明配置未生效。
+If you see `WebSocket heartbeat is not enabled, ignoring PING message`, the configuration has not taken effect.

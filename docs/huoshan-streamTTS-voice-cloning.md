@@ -1,58 +1,58 @@
-# 智控台 火山双流式语音合成+音色克隆配置教程
+# Volcano Dual-Stream TTS and Voice Cloning in the Console
 
-本教程分为4个阶段：准备阶段、配置阶段、克隆阶段、使用阶段。主要是介绍通过智控台配置火山双流式语音合成+音色克隆的过程。
+This tutorial has 4 stages: preparation, configuration, cloning, and use. It explains how to configure Volcano dual-stream speech synthesis with voice cloning through the console.
 
-## 第一阶段：准备阶段
-超级管理员先预先把火山引擎服务开通好，获取到App Id，Access Token。默认火山引擎会赠送一个音色资源。这个音色资源需要把它复制到本项目里。
+## Stage 1: Preparation
+The super administrator first activates the Volcano Engine service and obtains the App ID and Access Token. Volcano Engine gives you one voice resource by default, which you need to copy into this project.
 
-如果你想克隆多个音色，需要购买开通多个音色资源。只要把每个音色资源的声音ID(S_xxxxx)复制到本项目。然后分配给系统的账号使用即可。以下是详细步骤：
+To clone several voices, you need to purchase and activate several voice resources. Copy the voice ID (S_xxxxx) of each voice resource into this project, then assign it to a system account. The detailed steps are below.
 
-### 1.开通火山引擎服务
-访问 https://console.volcengine.com/speech/app  在应用管理创建应用，勾选语音合成大模型和声音复刻大模型。
+### 1. Activate the Volcano Engine service
+Go to https://console.volcengine.com/speech/app, create an application under application management, and select the speech synthesis large model (`语音合成大模型`) and the voice cloning large model (`声音复刻大模型`).
 
-### 2.获取音色资源ID
-访问 https://console.volcengine.com/speech/service/9999 复制三项内容，分别是App Id，Access Token以及声音ID(S_xxxxx)。如图
+### 2. Get the voice resource ID
+Go to https://console.volcengine.com/speech/service/9999 and copy three items: the App ID, the Access Token, and the voice ID (S_xxxxx), as shown below.
 
-![获取音色资源](images/image-clone-integration-01.png)
+![Get the voice resource](images/image-clone-integration-01.png)
 
-## 第二阶段：配置火山引擎服务
+## Stage 2: Configure the Volcano Engine service
 
-### 1.填写火山引擎配置
+### 1. Enter the Volcano Engine settings
 
-使用超级管理员账号登录智控台，点击顶部【模型配置】，再点击模型配置页面左侧的【语音合成】，搜索找到“火山双流式语音合成”，点击修改，将你火山引擎的`App Id`填入到【应用ID】字段里，将`Access Token`填入到【访问令牌】字段里。然后保存。
+Log in to the console with the super administrator account. Click `Models` at the top, then click `Text-to-Speech` on the left side of the page. Search for "Volcano dual-stream speech synthesis" (`火山双流式语音合成`) and click edit. Enter your Volcano Engine `App ID` in the application ID field (`应用ID`) and your `Access Token` in the access token field (`访问令牌`). Then save.
 
-### 2.将音色资源ID分配给系统账号
+### 2. Assign the voice resource ID to a system account
 
-使用超级管理员账号登录智控台，点击顶部`参数字典`，在下拉菜单中，点击`系统功能配置`页面。在页面上勾选`音色克隆`，点击保存配置。即可在顶部菜单看到`音色克隆`按钮。
+Log in to the console with the super administrator account. Click `More` at the top and choose `System Feature Management` from the drop-down menu. Select `Voice Clone` on the page and click save. The `Voice Clone` button then appears in the top menu.
 
-使用超级管理员账号登录智控台，点击顶部【音色克隆】、【音色资源】。
+Log in to the console with the super administrator account and click `Voice Clone`, then `Voice Resource`, at the top.
 
-点击新增按钮，在【平台名称】选择“火山双流式语音合成”；
+Click the add button, and for `Platform Name` choose "Volcano dual-stream speech synthesis" (`火山双流式语音合成`).
 
-在【音色资源ID】填入你火山引擎的声音资源ID(S_xxxxx)，填入后按回车；
+In the voice resource ID field, enter your Volcano Engine voice resource ID (S_xxxxx) and press Enter.
 
-在【归属账号】选择你要分配给的系统账号，你可以分配给你自己。然后点击保存
+For `Account Owner`, choose the system account you want to assign it to. You can assign it to yourself. Then click save.
 
-## 第三阶段：克隆阶段
+## Stage 3: Cloning
 
-如果登录后，点击顶部【音色克隆】》【音色克隆】，显示【您的账号暂无音色资源请联系管理员分配音色资源】，说明你在第二阶段还没有把音色资源ID分配给这个账号。那就是回到第二阶段，分配音色资源给对应的账号。
+If you log in, click `Voice Clone` > `Voice Clone` at the top, and see a message that your account has no voice resources and that you should contact the administrator, then the voice resource ID has not been assigned to this account in stage 2. Go back to stage 2 and assign a voice resource to the account.
 
-如果登录后，点击顶部【音色克隆】》【音色克隆】，能看到对应的音色列表。请继续。
+If you log in, click `Voice Clone` > `Voice Clone` at the top, and see the list of voices, continue.
 
-在列表里会看到对应的音色列表。选择其中一个音色资源，点击【上传音频】按钮。上传后，可以试听一下声音或者截取某段声音。确认后点击【上传音频】按钮。
-![上传音频](images/image-clone-integration-02.png)
+In the list, choose one of the voice resources and click the `Upload Audio` button. After uploading, you can preview the audio or trim out a section. When you are satisfied, click the `Upload Audio` button.
+![Upload audio](images/image-clone-integration-02.png)
 
-上传音频后，在列表里会看到对应的音色会变成“待复刻”状态。点击【立即复刻】按钮。等1~2秒会返回结果。
+After uploading the audio, the voice in the list changes to the "Waiting for clone" status. Click the `Clone Voice` button. The result is returned in 1-2 seconds.
 
-如果复刻失败，请将鼠标放到“错误信息”图标上，会显示失败的原因。
+If cloning fails, hover over the error information icon to see the reason.
 
-如果复刻成功，在列表里会看到对应的音色会变成“训练成功”状态。此时你可以点击【声音名称】栏的修改按钮，修改音色资源的名称，方便后期选择使用。
+If cloning succeeds, the voice in the list changes to the "Training successful" status. You can then click the edit button in the `Voice Name` column to rename the voice resource, which makes it easier to choose later.
 
-## 第四阶段：使用阶段
+## Stage 4: Use
 
-点击顶部【智能体管理】，选择任意一个智能体，点击【配置角色】按钮。
+Click `Agents` at the top, choose any agent, and click the `Config Role` button.
 
-语音合成(TTS)选择“火山双流式语音合成”。在列表里，找到名字带有“克隆音色”的音色资源（如图），选择它，点击保存。
-![选择音色](images/image-clone-integration-03.png)
+For text-to-speech (TTS), choose "Volcano dual-stream speech synthesis" (`火山双流式语音合成`). In the list, find the voice resource whose name contains "cloned voice" (`克隆音色`), as shown below, select it, and click save.
+![Choose a voice](images/image-clone-integration-03.png)
 
-接下来，可以唤醒小智和它对话。
+Now you can wake Xiaozhi and talk to it.

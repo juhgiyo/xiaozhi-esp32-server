@@ -1,95 +1,95 @@
-# 天气插件使用指南
+# Weather Plugin Guide
 
-## 概述
+## Overview
 
-天气插件 `get_weather` 是小智ESP32语音助手的核心功能之一，支持通过语音查询全国各地的天气信息。插件基于和风天气API，提供实时天气和7天天气预报功能。
+The weather plugin `get_weather` is one of the core features of the Xiaozhi ESP32 voice assistant. It lets you ask about the weather across China by voice. The plugin uses the QWeather (和风天气) API to provide current weather and a 7-day forecast.
 
-## 仓库不再预置凭据
+## The repository no longer includes credentials
 
-单模块部署的时候，天气的凭据从服务器配置里的 `plugins.get_weather` 读。仓库里的模板 `main/xiaozhi-server/config.yaml` 这一节是空的，得自己申请一套填进去。插件读不到 `api_key` 或 `api_host` 的时候会直接提示还没配置，不会拿公共账号去请求。
+In a single-module deployment, weather credentials are read from `plugins.get_weather` in the server configuration. This section is empty in the repository template `main/xiaozhi-server/config.yaml`, so you need to apply for your own credentials and enter them. If the plugin cannot read `api_key` or `api_host`, it tells you that they are not configured. It does not fall back to a shared account.
 
-仓库历史的数据库变更脚本（manager-api 的 changelog 目录里）还残留着一把**已经失效**的旧 key。那把 key 早就失效了，不要使用它，也不要照着它去填。那几个脚本已经被现网库执行过，改内容会让存量库启动时报校验不一致，所以原样留着。
+Old database migration scripts in the repository (in manager-api's changelog directory) still contain an old key that has **expired**. Do not use it, and do not copy it into your configuration. Those scripts have already been run on live databases, and changing them would cause checksum mismatches when existing databases start up, so they are left as they are.
 
-创建凭据时要勾选三项权限，少勾哪一项都取不到对应的数据：
+When creating the credentials, select all three permissions. If you miss one, the corresponding data is unavailable:
 
-| 权限 | 用来做什么 |
+| Permission | What it is for |
 | --- | --- |
-| GeoAPI 城市查询 | 把地名换成城市编号 |
-| 实时天气 | 当前的温度、风力、湿度这些 |
-| 7 天天气预报 | 未来几天的预报 |
+| GeoAPI city lookup (`GeoAPI 城市查询`) | Converts a place name to a city ID |
+| Current weather (`实时天气`) | Current temperature, wind, humidity, and so on |
+| 7-day forecast (`7 天天气预报`) | The forecast for the coming days |
 
-三项里少勾一两个，JSON 接口就取不到完整的数据，天气只能退到网页上抓，显示的内容比接口给的少。
+If you miss one or two of the three, the JSON API cannot return complete data, and the plugin falls back to scraping the web page, which shows less information than the API.
 
-## API Key 申请指南
+## API Key application guide
 
-### 1. 注册和风天气账号
+### 1. Register a QWeather account
 
-1. 访问 [和风天气控制台](https://console.qweather.com/)
-2. 注册账号并完成邮箱验证
-3. 登录控制台
+1. Go to the [QWeather console](https://console.qweather.com/)
+2. Register an account and verify your email address
+3. Log in to the console
 
-### 2. 创建应用获取API Key
+### 2. Create an application and get an API key
 
-1. 进入控制台后，点击右侧["项目管理"](https://console.qweather.com/project?lang=zh) → "创建项目"
-2. 填写项目信息：
-   - **项目名称**：如"小智语音助手"
-3. 点击保存
-4. 项目创建完成后，在该项目中点击"创建凭据"
-5. 填写凭据信息：
-    - **凭据名称**：如"小智语音助手"
-    - **身份认证方式**：选择"API Key"
-6. 点击保存
-7. 在凭据中复制`API Key`，这是第一个关键的配置信息
+1. In the console, click ["Project Management"](https://console.qweather.com/project?lang=zh) (`项目管理`) on the right → "Create Project" (`创建项目`)
+2. Fill in the project information:
+   - **Project name**: for example, "Xiaozhi Voice Assistant"
+3. Click save
+4. After the project is created, click "Create Credential" (`创建凭据`) in the project
+5. Fill in the credential information:
+    - **Credential name**: for example, "Xiaozhi Voice Assistant"
+    - **Authentication method**: choose "API Key"
+6. Click save
+7. Copy the `API Key` from the credential. This is the first key piece of configuration
 
-### 3. 获取API Host
+### 3. Get the API Host
 
-1. 在控制台中点击["设置"](https://console.qweather.com/setting?lang=zh) → "API Host"
-2. 查看分配给你的专属`API Host`地址，这个是第二个关键的配置信息
+1. In the console, click ["Settings"](https://console.qweather.com/setting?lang=zh) (`设置`) → "API Host"
+2. Find the dedicated `API Host` address assigned to you. This is the second key piece of configuration
 
-以上操作，会得到两个重要的配置信息:`API Key`和`API Host`
+These steps give you two important pieces of configuration: the `API Key` and the `API Host`.
 
-## 配置方式(任选一种)
+## Configuration (choose one method)
 
-### 方式1. 如果你使用了智控台部署（推荐）
+### Method 1: If you use the console deployment (recommended)
 
-1. 登录智控台
-2. 进入"角色配置"页面
-3. 选择要配置的智能体
-4. 点击"编辑功能"按钮
-5. 在右侧参数配置区域找到"天气查询"插件
-6. 勾选"天气查询"
-7. 将复制过来的第一个关键配置`API Key`,填入到`天气插件 API 密钥`里
-8. 将复制过来的第二个关键配置`API Host`,填入到`开发者 API Host`里
-9. 保存配置，再保存智能体配置
+1. Log in to the console
+2. Open the "Role Configuration" page
+3. Choose the agent to configure
+4. Click the "Edit Functions" button
+5. In the parameter configuration area on the right, find the "Weather query" (`天气查询`) plugin
+6. Select "Weather query"
+7. Enter the `API Key` you copied in the weather plugin API key field (`天气插件 API 密钥`)
+8. Enter the `API Host` you copied in the developer API Host field (`开发者 API Host`)
+9. Save the configuration, then save the agent configuration
 
-智控台这边插件参数里的「API 密钥」和「API Host」两栏默认是空的：仓库早期版本内置过一把已经失效的和风天气凭据，数据库变更脚本把它清掉了，得照着本文件的「API Key 申请指南」申请自己的一套再填。字段名后面括号里写了申请入口。
+In the console, the API key and API Host plugin parameters are empty by default. Early versions of the repository had a built-in QWeather credential that has since expired, and a database migration script cleared it. Apply for your own by following the [API Key application guide](#api-key-application-guide) in this document, then enter it. The parentheses after each field name show where to apply.
 
-脚本只清仓库内置的那一把（按旧值的指纹比对），你自己填的凭据原样保留。以后要换凭据，在智控台「角色配置 → 编辑功能 → 天气查询」的参数表单里改完保存就行。清理的范围见文末那节。
+The script clears only the credential built into the repository (by comparing a fingerprint of the old value). Credentials you entered yourself are kept. To change them later, edit the parameter form in the console under **Role Configuration → Edit Functions → Weather query** and save. See the last section for what the cleanup covers.
 
-### 方式2. 如果你只是单模块xiaozhi-server部署
+### Method 2: If you deploy only the single-module xiaozhi-server
 
-在 `data/.config.yaml` 中配置：
+Configure it in `data/.config.yaml`:
 
-1. 将复制过来的第一个关键配置`API Key`,填入到`api_key`里
-2. 将复制过来的第二个关键配置`API Host`,填入到`api_host`里
-3. 将你所在的城市填入到`default_location`里，例如`广州`
+1. Enter the `API Key` you copied in `api_key`
+2. Enter the `API Host` you copied in `api_host`
+3. Enter your city in `default_location`, for example `广州` (Guangzhou)
 
 ```yaml
 plugins:
   get_weather:
-    api_key: "你的和风天气API密钥"
-    api_host: "你的和风天气API主机地址"
-    default_location: "你的默认查询城市"
+    api_key: "your-qweather-api-key"
+    api_host: "your-qweather-api-host"
+    default_location: "your-default-city"
 ```
 
-## 智控台那边内置的凭据清到了什么程度
+## How far the built-in credentials were cleaned up in the console
 
-早期版本把一把和风天气的 API Key 和一个 API Host 写在模型提供方「天气查询」那一行的字段默认值里，角色配置的表单拿这个默认值预填，不填就等于沿用仓库里那一份。那把 key 已经失效，仓库也不该带着凭据分发。数据库变更脚本（`202612241140.sql`）按「值是不是内置旧值」来清，一共三处：
+Early versions stored a QWeather API key and an API Host in the default field values of the "Weather query" (`天气查询`) row of the model provider table. The role configuration form was prefilled with these defaults, so leaving them unchanged meant using the repository's credentials. That key has expired, and the repository should not ship credentials anyway. The database migration script (`202612241140.sql`) clears values that still match the old built-in ones, in three places:
 
-- 模型提供方那一行的字段默认值：仍是内置旧值的项清空，字段名改成带申请入口的文案
-- 已有智能体的参数里仍是内置旧值的项：清空
-- 系统参数里早期可能残留的两行：仍是内置旧值的清空（正常装法下这两行不存在）
+- The default field values in the model provider row: entries still set to the old built-in value are cleared, and the field names are changed to text that includes where to apply
+- Parameters of existing agents that are still set to the old built-in value: cleared
+- Two rows that may be left over in the system parameters from early versions: cleared if still set to the old built-in value (these rows do not exist in a normal installation)
 
-脚本不保存明文凭据，只保存旧值的 SHA-256 指纹，运行时用 `SHA2(值, 256)` 比对。管理员自己申请填进去的凭据值不同、指纹对不上，不会被清掉；管理员改过那一行默认值也不影响识别早期智能体里的旧内置值，不存在「改过那一行就认不出来」的盲区。两项参数各自判断，删掉其中一个字段不影响另一个。脚本可以重复执行。
+The script does not store the credentials in plain text. It stores only SHA-256 fingerprints of the old values and compares them at run time with `SHA2(value, 256)`. Credentials that an administrator applied for have different values and fingerprints, so they are not cleared. If an administrator changed the default values in that row, old built-in values in early agents are still recognized, so there is no blind spot there. The two parameters are checked independently, so deleting one field does not affect the other. The script can be run repeatedly.
 
-旧凭据的明文还留在仓库历史的两个变更脚本 `202504112058.sql`、`202505142037.sql` 里，改它们会让存量库启动时报校验不一致，所以原样留着；那把 key 已失效，不要使用，也不要照着它填。
+The old credentials remain in plain text in two historical migration scripts, `202504112058.sql` and `202505142037.sql`. Changing them would cause checksum mismatches when existing databases start up, so they are left as they are. That key has expired. Do not use it or copy it into your configuration.
