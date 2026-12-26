@@ -9,8 +9,8 @@ Vue.use(Vuex)
 export default new Vuex.Store({
   state: {
     token: '',
-    userInfo: {}, // 添加用户信息存储
-    pubConfig: { // 添加公共配置存储
+    userInfo: {}, // Holds the user information
+    pubConfig: { // Holds the public configuration
       version: '',
       beianIcpNum: 'null',
       beianGaNum: 'null',
@@ -53,14 +53,14 @@ export default new Vuex.Store({
     }
   },
   actions: {
-    // 添加 logout action
+    // The logout action
     logout({ commit }) {
       return new Promise((resolve) => {
         commit('clearAuth')
         goToPage(Constant.PAGE.LOGIN, true);
       })
     },
-    // 添加获取公共配置的 action
+    // Action that gets the public configuration
     fetchPubConfig({ commit }) {
       return new Promise((resolve) => {
         Api.user.getPubConfig(({ data }) => {

@@ -1,13 +1,13 @@
-// # 执行 `pnpm upgrade` 后会升级 `uniapp` 相关依赖
-// # 在升级完后，会自动添加很多无用依赖，这需要删除以减小依赖包体积
-// # 只需要执行下面的命令即可
+// # `pnpm upgrade` updates the `uniapp` dependencies
+// # The upgrade also adds many unused dependencies, which should be removed to keep the package small
+// # Just run the command below
 
 const { exec } = require('node:child_process')
 
-// 定义要执行的命令
+// The command to run
 const dependencies = [
   '@dcloudio/uni-app-harmony',
-  // TODO: 如果不需要某个平台的小程序，请手动删除或注释掉
+  // TODO: delete or comment out the mini program platforms you do not need
   '@dcloudio/uni-mp-alipay',
   '@dcloudio/uni-mp-baidu',
   '@dcloudio/uni-mp-jd',
@@ -17,19 +17,19 @@ const dependencies = [
   '@dcloudio/uni-mp-toutiao',
   '@dcloudio/uni-mp-xhs',
   '@dcloudio/uni-quickapp-webview',
-  // i18n模板要注释掉下面的
+  // Comment out the following for the i18n template
   'vue-i18n',
 ]
 
-// 使用exec执行命令
+// Run the command with exec
 exec(`pnpm un ${dependencies.join(' ')}`, (error, stdout, stderr) => {
   if (error) {
-    // 如果有错误，打印错误信息
-    console.error(`执行出错: ${error}`)
+    // Print the error, if there is one
+    console.error(`Failed to run: ${error}`)
     return
   }
-  // 打印正常输出
+  // Print the normal output
   console.log(`stdout: ${stdout}`)
-  // 如果有错误输出，也打印出来
+  // Also print the error output, if there is any
   console.error(`stderr: ${stderr}`)
 })

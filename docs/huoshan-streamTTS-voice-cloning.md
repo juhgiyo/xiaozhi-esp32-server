@@ -19,7 +19,7 @@ Go to https://console.volcengine.com/speech/service/9999 and copy three items: t
 
 ### 1. Enter the Volcano Engine settings
 
-Log in to the console with the super administrator account. Click `Models` at the top, then click `Text-to-Speech` on the left side of the page. Search for "Volcano dual-stream speech synthesis" (`火山双流式语音合成`) and click edit. Enter your Volcano Engine `App ID` in the application ID field (`应用ID`) and your `Access Token` in the access token field (`访问令牌`). Then save.
+Log in to the console with the super administrator account. Click `Models` at the top, then click `Text-to-Speech` on the left side of the page. Search for `Volcano Engine (streaming)` and click edit. Enter your Volcano Engine `App ID` in the `Application ID` field and your `Access Token` in the `Access token` field. Then save.
 
 ### 2. Assign the voice resource ID to a system account
 
@@ -27,7 +27,7 @@ Log in to the console with the super administrator account. Click `More` at the 
 
 Log in to the console with the super administrator account and click `Voice Clone`, then `Voice Resource`, at the top.
 
-Click the add button, and for `Platform Name` choose "Volcano dual-stream speech synthesis" (`火山双流式语音合成`).
+Click the add button, and for `Platform Name` choose `Volcano Engine (streaming)`.
 
 In the voice resource ID field, enter your Volcano Engine voice resource ID (S_xxxxx) and press Enter.
 
@@ -52,7 +52,7 @@ If cloning succeeds, the voice in the list changes to the "Training successful" 
 
 Click `Agents` at the top, choose any agent, and click the `Config Role` button.
 
-For text-to-speech (TTS), choose "Volcano dual-stream speech synthesis" (`火山双流式语音合成`). In the list, find the voice resource whose name contains "cloned voice" (`克隆音色`), as shown below, select it, and click save.
+For text-to-speech (TTS), choose `Volcano Engine (streaming)`. In the list, find the voice resource whose name starts with "Clone Voice:", as shown below, select it, and click save.
 ![Choose a voice](images/image-clone-integration-03.png)
 
 Now you can wake Xiaozhi and talk to it.

@@ -385,7 +385,7 @@ done
 # Get the server's public address
 PUBLIC_IP=$(hostname -I | awk '{print $1}')
 whiptail --title "Server secret" --msgbox "Open the console at one of these addresses in your browser and register an account: \n\nLocal address: http://127.0.0.1:8002/\nPublic address: http://$PUBLIC_IP:8002/ (on a cloud server, allow ports 8000, 8001, and 8002 in the security group).\n\nThe first registered user becomes the super administrator. Later users are regular users. Regular users can only bind devices and configure agents. The super administrator can also manage models, users, and parameters.\n\nPress Enter after you have registered" 20 76
-SECRET_KEY=$(whiptail --title "Server secret" --inputbox "Log in to the console as the super administrator\nLocal address: http://127.0.0.1:8002/\nPublic address: http://$PUBLIC_IP:8002/\nIn the top menu, open More (参数字典) → Params Management (参数管理) and find the parameter code server.secret\nCopy its value and enter it below\n\nEnter the secret (leave empty to skip):" 18 76 3>&1 1>&2 2>&3)
+SECRET_KEY=$(whiptail --title "Server secret" --inputbox "Log in to the console as the super administrator\nLocal address: http://127.0.0.1:8002/\nPublic address: http://$PUBLIC_IP:8002/\nIn the top menu, open More → Params Management and find the parameter code server.secret\nCopy its value and enter it below\n\nEnter the secret (leave empty to skip):" 18 76 3>&1 1>&2 2>&3)
 
 if [ -n "$SECRET_KEY" ]; then
     python3 -c "

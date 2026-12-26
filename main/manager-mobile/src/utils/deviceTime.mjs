@@ -1,8 +1,8 @@
 /**
- * 时间戳由后端以字符串下发，这里同时接受字符串和数字；缺失时回退旧接口的墙钟串。
+ * The backend sends timestamps as strings. This accepts both strings and numbers, and falls back to the wall-clock string of the old API if there is none.
  *
- * @param {unknown} timestamp 毫秒时间戳
- * @param {unknown} [legacyText] 旧接口的 `yyyy-MM-dd HH:mm:ss`
+ * @param {unknown} timestamp Timestamp in milliseconds
+ * @param {unknown} [legacyText] `yyyy-MM-dd HH:mm:ss` from the old API
  * @returns {Date | null}
  */
 export function parseDateTime(timestamp, legacyText) {

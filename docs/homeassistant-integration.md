@@ -97,11 +97,11 @@ We call this the "device list string". Save it, because you will need it shortly
 
 Log in to the console with the administrator account. Under `Agents`, find your agent and click `Config Role`.
 
-Set intent recognition to the external LLM intent recognition option (`外挂的大模型意图识别`) or the LLM function calling option (`大模型自主函数调用`). An `Edit Functions` button then appears on the right. Click it to open the `Function Management` dialog.
+Set intent recognition to `Separate LLM intent recognition` or `LLM function calling`. An `Edit Functions` button then appears on the right. Click it to open the `Function Management` dialog.
 
-In the `Function Management` dialog, select `HomeAssistant device state query` (`HomeAssistant设备状态查询`) and `HomeAssistant device state change` (`HomeAssistant设备状态修改`).
+In the `Function Management` dialog, select `Home Assistant device control`.
 
-After selecting them, click `HomeAssistant device state query` under `Selected Functions`, then enter your `Home Assistant` address, key, and device list string under `Parameter Configuration`.
+After selecting it, click `Home Assistant device control` under `Selected Functions`, then enter your `Home Assistant` address, key, and device list string under `Parameter Configuration`.
 
 When you have finished editing, click `Save Configuration`. The `Function Management` dialog closes. Then click save for the agent configuration.
 

@@ -6,7 +6,7 @@ export default {
   'login.requiredMobile': 'Please enter a valid mobile phone number',
   'login.loginSuccess': 'Login successful!',
 
-  // HeaderBar组件文本
+  // Text of the HeaderBar component
   'header.smartManagement': 'Agents',
   'header.modelConfig': 'Models',
   'header.knowledgeBase': 'Knowledge',
@@ -17,7 +17,7 @@ export default {
   'header.paramDictionary': 'More',
   'header.paramManagement': 'Params Management',
   'header.dictManagement': 'Dict Management',
-  'header.agentTemplate': 'Default Role Templates', // 添加这一行
+  'header.agentTemplate': 'Default Role Templates', // Added this line
   'header.searchHistory': 'Search History',
   'header.clearHistory': 'Clear History',
   'header.providerManagement': 'Provider Management',
@@ -31,10 +31,10 @@ export default {
   // McpToolCallDialog component text
   'mcpToolCall.title': 'Tool Call',
   'mcpToolCall.execute': 'Execute',
-  'mcpToolCall.chooseFunction': '1、Choose Function',
+  'mcpToolCall.chooseFunction': '1. Choose Function',
   'mcpToolCall.searchFunction': 'Search Function',
   'mcpToolCall.noResults': 'No matching functions found',
-  'mcpToolCall.settings': '2、Parameter Settings',
+  'mcpToolCall.settings': '2. Parameter Settings',
   'mcpToolCall.inputPlaceholder': 'Please enter {label}',
   'mcpToolCall.valueRange': 'Value range: {min} - {max}',
   'mcpToolCall.selectPlaceholder': 'Please select {label}',
@@ -46,7 +46,7 @@ export default {
   'mcpToolCall.minValue': 'Minimum value is {value}',
   'mcpToolCall.maxValue': 'Maximum value is {value}',
   'mcpToolCall.selectTool': 'Please select a tool to execute',
-  'mcpToolCall.executionResult': '3、Execution Result',
+  'mcpToolCall.executionResult': '3. Execution Result',
   'mcpToolCall.copyResult': 'Copy Result',
   'mcpToolCall.noResultYet': 'No result yet',
   'mcpToolCall.loadingToolList': 'Loading tool list...',

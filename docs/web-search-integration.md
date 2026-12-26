@@ -54,7 +54,7 @@ We currently support `Metaso`, `Tavily`, `Serply`, `Outcrawl`, and `SpecStream`.
 
 - Log in to the console
 - Open the "Config Role" page of the agent you want to configure
-- Click the "Edit Functions" button and find the "Web search" (`联网搜索`) plugin in the parameter configuration area on the right
+- Click the "Edit Functions" button and find the "Web search" plugin in the parameter configuration area on the right
 - Select "Web search"
 - Enter the search source (`metaso`, `tavily`, `serply`, `outcrawl`, or `specstream`) and the corresponding API key
 - Save the configuration, then save the agent configuration

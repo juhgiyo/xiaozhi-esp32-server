@@ -1,49 +1,49 @@
-// 音频播放模块（纯 PCM 下行：服务端直接下发 16bit 小端裸流）
+// Audio playback module (raw PCM downstream: the server sends 16-bit little-endian data)
 import { log } from '../../utils/logger.js';
 import BlockingQueue from '../../utils/blocking-queue.js';
 import { createStreamingContext } from './stream-context.js';
 
-// 音频播放器类
+// Audio player class
 export class AudioPlayer {
     constructor() {
-        // 音频参数
-        this.SAMPLE_RATE = 16000;           // 采集/上行采样率，也是 AudioContext 速率
-        this.DOWNLINK_SAMPLE_RATE = 16000;  // 下行采样率，以服务端 hello 回显为准
+        // Audio parameters
+        this.SAMPLE_RATE = 16000;           // Sample rate for recording and upstream audio, and of the AudioContext
+        this.DOWNLINK_SAMPLE_RATE = 16000;  // Downstream sample rate, taken from the server hello
         this.CHANNELS = 1;
         this.MIN_AUDIO_DURATION = 0.12;
 
-        // 状态
+        // State
         this.audioContext = null;
         this.streamingContext = null;
         this.queue = new BlockingQueue();
         this.isPlaying = false;
     }
 
-    // 获取或创建AudioContext
+    // Get or create the AudioContext
     getAudioContext() {
         if (!this.audioContext) {
             this.audioContext = new (window.AudioContext || window.webkitAudioContext)({
                 sampleRate: this.SAMPLE_RATE,
                 latencyHint: 'interactive'
             });
-            log('创建音频上下文，采样率: ' + this.SAMPLE_RATE + 'Hz', 'debug');
+            log('Created the audio context, sample rate: ' + this.SAMPLE_RATE + 'Hz', 'debug');
         }
         return this.audioContext;
     }
 
-    // 按服务端回显更新下行采样率（裸 PCM 没有容器头，只能听服务端的）
+    // Update the downstream sample rate from the server hello (raw PCM has no container header, so only the server knows it)
     setDownlinkSampleRate(rate) {
         if (!rate || rate === this.DOWNLINK_SAMPLE_RATE) return;
         this.DOWNLINK_SAMPLE_RATE = rate;
         if (this.streamingContext) {
             this.streamingContext.sampleRate = rate;
         }
-        log(`下行采样率设置为 ${rate}Hz`, 'info');
+        log(`Downstream sample rate set to ${rate}Hz`, 'info');
     }
 
-    // 启动音频缓冲
+    // Start buffering
     async startAudioBuffering() {
-        log("开始音频缓冲...", 'info');
+        log("Buffering audio...", 'info');
 
         const timeout = 400;
         while (true) {
@@ -51,11 +51,11 @@ export class AudioPlayer {
                 6,
                 timeout,
                 (count) => {
-                    log(`缓冲超时，当前缓冲包数: ${count}，开始播放`, 'info');
+                    log(`Buffering timed out, packets in the buffer: ${count}. Starting playback`, 'info');
                 }
             );
             if (packets.length) {
-                log(`已缓冲 ${packets.length} 个音频包，开始播放`, 'info');
+                log(`Buffered ${packets.length} audio packets, starting playback`, 'info');
                 this.streamingContext.pushAudioBuffer(packets);
             }
 
@@ -70,7 +70,7 @@ export class AudioPlayer {
         }
     }
 
-    // 播放已缓冲的音频
+    // Play the buffered audio
     async playBufferedAudio() {
         try {
             this.audioContext = this.getAudioContext();
@@ -88,31 +88,31 @@ export class AudioPlayer {
             this.streamingContext.startPlaying();
 
         } catch (error) {
-            log(`播放已缓冲的音频出错: ${error.message}`, 'error');
+            log(`Error while playing the buffered audio: ${error.message}`, 'error');
             this.isPlaying = false;
             this.streamingContext = null;
         }
     }
 
-    // 添加音频数据到队列
+    // Add audio data to the queue
     enqueueAudioData(pcmData) {
         if (pcmData.length > 0) {
             this.queue.enqueue(pcmData);
         } else {
-            log('收到空音频数据帧，可能是结束标志', 'warning');
+            log('Received an empty audio frame, which may be the end marker', 'warning');
             if (this.isPlaying && this.streamingContext) {
                 this.streamingContext.endOfStream = true;
             }
         }
     }
 
-    // 启动播放系统
+    // Start the playback system
     async start() {
         this.playBufferedAudio();
         this.startAudioBuffering();
     }
 
-    // 获取音频包统计信息
+    // Get statistics about the audio packets
     getAudioStats() {
         if (!this.streamingContext) {
             return {
@@ -126,29 +126,29 @@ export class AudioPlayer {
         const pendingPlay = this.streamingContext.getPendingPlayCount();
 
         return {
-            pendingDecode,  // 待解码包数
-            pendingPlay,    // 待播放包数
-            totalPending: pendingDecode + pendingPlay  // 总待处理包数
+            pendingDecode,  // Packets waiting to be decoded
+            pendingPlay,    // Packets waiting to be played
+            totalPending: pendingDecode + pendingPlay  // All waiting packets
         };
     }
 
-    // 清空所有音频缓冲并停止播放
+    // Clear all audio buffers and stop the playback
     clearAllAudio() {
-        log('AudioPlayer: 清空所有音频', 'info');
+        log('AudioPlayer: clearing all audio', 'info');
 
-        // 清空接收队列（使用clear方法保持对象引用）
+        // Clear the receive queue (the clear method keeps the object reference)
         this.queue.clear();
 
-        // 清空流上下文的所有缓冲
+        // Clear all buffers of the stream context
         if (this.streamingContext) {
             this.streamingContext.clearAllBuffers();
         }
 
-        log('AudioPlayer: 音频已清空', 'success');
+        log('AudioPlayer: audio cleared', 'success');
     }
 }
 
-// 创建单例
+// Create the singleton
 let audioPlayerInstance = null;
 
 export function getAudioPlayer() {
