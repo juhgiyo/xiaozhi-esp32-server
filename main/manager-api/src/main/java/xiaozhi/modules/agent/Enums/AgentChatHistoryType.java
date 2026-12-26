@@ -4,7 +4,7 @@ package xiaozhi.modules.agent.Enums;
 import lombok.Getter;
 
 /**
- * 智能体聊天记录类型
+ * Type of an agent chat history record
  */
 @Getter
 public enum AgentChatHistoryType {

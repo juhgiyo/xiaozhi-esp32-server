@@ -1237,8 +1237,8 @@ class AgentSnapshotServiceImplTest {
 
         ArgumentCaptor<AgentEntity> captor = ArgumentCaptor.forClass(AgentEntity.class);
         verify(agentDao).updateById(captor.capture());
-        // 清除必须以非null空列表落库：MyBatis-Plus 默认 NOT_NULL 更新策略下
-        // null 字段不进 SET 子句，DB 里的旧禁用集合会原样保留
+        // Clearing must write a non-null empty list. With the default NOT_NULL update strategy of MyBatis-Plus,
+        // null fields are left out of the SET clause, and the old set of turned off tools would stay in the DB
         assertEquals(List.of(), captor.getValue().getMcpEndpointDisabledTools());
     }
 
@@ -1364,7 +1364,7 @@ class AgentSnapshotServiceImplTest {
         RenException error = assertThrows(RenException.class,
                 () -> service.restoreSnapshot(agentId, targetId, "stale-token"));
 
-        assertTrue(error.getMessage().contains("重新打开恢复预览"));
+        assertTrue(error.getMessage().contains("Open the restore preview again"));
         verify(snapshotDao, never()).selectLatestSnapshot(agentId);
         verify(snapshotDao, never()).insertWithNextVersion(any());
         verify(agentDao, never()).updateSnapshotFields(any());
@@ -1533,7 +1533,7 @@ class AgentSnapshotServiceImplTest {
         restoredInfo.setMcpEndpointDisabledTools(List.of("emergency_call"));
         AgentSnapshotDataDTO currentData = snapshotData("current-name", "current-summary");
         currentData.setMcpEndpointDisabledTools(List.of("emergency_call"));
-        // 旧格式快照：未包含该字段（显式置 null，模拟解析缺键的旧 JSON）
+        // Old snapshot format without this field (set to null, like old JSON where the key is missing)
         AgentSnapshotDataDTO targetData = snapshotData("target-name", "target-summary");
         targetData.setMcpEndpointDisabledTools(null);
         AgentSnapshotEntity target = snapshotEntity(targetId, agentId, 2, targetData);
@@ -1576,7 +1576,7 @@ class AgentSnapshotServiceImplTest {
         currentInfo.setMcpEndpointDisabledTools(List.of("emergency_call"));
         AgentSnapshotDataDTO currentData = snapshotData("current-name", "current-summary");
         currentData.setMcpEndpointDisabledTools(List.of("emergency_call"));
-        // 快照值为空列表 → 恢复后清除（null）
+        // The snapshot value is an empty list, so restoring clears it (null)
         AgentSnapshotDataDTO targetData = snapshotData("target-name", "target-summary");
         targetData.setMcpEndpointDisabledTools(List.of());
         AgentSnapshotEntity target = snapshotEntity(targetId, agentId, 2, targetData);
@@ -2118,7 +2118,7 @@ class AgentSnapshotServiceImplTest {
                 () -> method.invoke(service, snapshotTag, new Date()));
 
         assertTrue(error.getCause() instanceof RenException);
-        assertEquals("快照引用的标签已被删除，无法恢复，请先重新创建或选择标签", error.getCause().getMessage());
+        assertEquals("A tag used by the snapshot has been deleted, so it cannot be restored. Create or select the tag again first", error.getCause().getMessage());
         verify(tagDao, never()).updateById(any(AgentTagEntity.class));
         verify(tagDao, never()).insert(any(AgentTagEntity.class));
     }
@@ -2138,7 +2138,7 @@ class AgentSnapshotServiceImplTest {
         data.setAgentName(agentName);
         data.setSummaryMemory(summaryMemory);
         data.setChatHistoryConf(0);
-        // 与 buildSnapshotData 的“恒写非null”保持一致，否则状态 token 对不上
+        // Matches buildSnapshotData, which always writes a non-null value. Otherwise the state token would differ
         data.setMcpEndpointDisabledTools(List.of());
         return data;
     }

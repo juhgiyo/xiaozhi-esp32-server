@@ -1,8 +1,7 @@
 package xiaozhi.common.interceptor;
 
 /**
- * 数据范围
- * Copyright (c) 人人开源 All rights reserved.
+ * Data scope
  * Website: https://www.renren.io
  */
 public class DataScope {

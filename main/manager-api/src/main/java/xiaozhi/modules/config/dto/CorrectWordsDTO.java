@@ -5,10 +5,10 @@ import jakarta.validation.constraints.NotBlank;
 import lombok.Data;
 
 @Data
-@Schema(description = "获取智能体替换词DTO")
+@Schema(description = "DTO for getting the replacement words of an agent")
 public class CorrectWordsDTO {
 
-    @NotBlank(message = "设备MAC地址不能为空")
-    @Schema(description = "设备MAC地址")
+    @NotBlank(message = "The device MAC address cannot be empty")
+    @Schema(description = "MAC address of the device")
     private String macAddress;
 }

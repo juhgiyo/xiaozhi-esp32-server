@@ -16,16 +16,16 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import xiaozhi.modules.agent.dto.AgentChatSessionDTO;
 import xiaozhi.modules.security.config.WebMvcConfig;
 
-@DisplayName("聊天时间在 JSON 中的输出形态")
+@DisplayName("Format of the chat times in JSON")
 class AgentChatTimeOutputTest {
 
-    /** 真实时刻 2026-07-10T13:21:42Z，即北京时间 21:21:42 */
+    /** The real time is 2026-07-10T13:21:42Z, which is 21:21:42 in Beijing */
     private static final Instant INSTANT = Instant.parse("2026-07-10T13:21:42Z");
     private static final long EPOCH_MILLIS = INSTANT.toEpochMilli();
     private static final ZoneId DISPLAY_ZONE = ZoneId.of("Asia/Shanghai");
 
     @Test
-    @DisplayName("会话 DTO：时间戳序列化为字符串，兼容字段保持旧墙钟文本")
+    @DisplayName("Session DTO: the timestamp is serialized as a string, and the compatibility field keeps the old wall-clock text")
     void sessionPayloadKeepsBothFields() {
         AgentChatSessionDTO session = new AgentChatSessionDTO();
         session.setCreatedAtTimestamp(EPOCH_MILLIS);
@@ -33,14 +33,14 @@ class AgentChatTimeOutputTest {
 
         JsonNode payload = objectMapper().valueToTree(session);
 
-        assertTrue(payload.path("createdAtTimestamp").isTextual(), "Long 时间戳必须序列化为字符串");
+        assertTrue(payload.path("createdAtTimestamp").isTextual(), "A Long timestamp must be serialized as a string");
         assertEquals(EPOCH_MILLIS, Long.parseLong(payload.path("createdAtTimestamp").asText()));
         assertEquals("2026-07-10 21:21:42", payload.path("createdAt").asText(),
-                "兼容字段必须保持旧契约，否则旧客户端时间会变样");
+                "The compatibility field must keep the old contract, otherwise the time changes for old clients");
     }
 
     @Test
-    @DisplayName("会话 DTO：时间缺失时两个字段都为空，不变成 1970")
+    @DisplayName("Session DTO: if the time is missing, both fields are empty and do not become 1970")
     void sessionPayloadKeepsNulls() {
         JsonNode payload = objectMapper().valueToTree(new AgentChatSessionDTO());
 

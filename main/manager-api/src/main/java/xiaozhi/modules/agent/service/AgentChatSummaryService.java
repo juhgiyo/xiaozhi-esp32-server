@@ -1,23 +1,23 @@
 package xiaozhi.modules.agent.service;
 
 /**
- * 智能体聊天记录总结服务接口
+ * Agent chat summary service
  */
 public interface AgentChatSummaryService {
 
     /**
-     * 根据会话ID生成聊天记录总结并保存到智能体记忆
+     * Generate a chat summary by session ID and save it to the agent memory
      * 
-     * @param sessionId 会话ID
-     * @return 保存结果
+     * @param sessionId Session ID
+     * @return Whether it was saved
      */
     boolean generateAndSaveChatSummary(String sessionId);
 
     /**
-     * 根据会话ID生成聊天标题并保存
+     * Generate and save a chat title by session ID
      *
-     * @param sessionId 会话ID
-     * @return 是否成功
+     * @param sessionId Session ID
+     * @return Whether it succeeded
      */
     boolean generateAndSaveChatTitle(String sessionId);
 }

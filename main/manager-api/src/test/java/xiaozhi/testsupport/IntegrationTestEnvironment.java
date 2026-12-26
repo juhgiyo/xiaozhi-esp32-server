@@ -20,14 +20,14 @@ import io.lettuce.core.api.StatefulRedisConnection;
 import lombok.extern.slf4j.Slf4j;
 
 /**
- * 几个 @SpringBootTest 要真连 MySQL 和 Redis。本地没起这两个依赖时，
- * 整类测试跳过，别让 Spring 上下文起不来变成一堆看不懂的报错；
- * CI 里依赖必须真的在，探不通就直接让构建红。
+ * A few @SpringBootTest classes need a real MySQL and Redis. If they are not running locally, the whole test class
+ * is skipped, so that a Spring context that cannot start does not cause many confusing errors.
+ * In CI they must be there, and the build fails if they cannot be reached.
  */
 @Slf4j
 public final class IntegrationTestEnvironment {
 
-    /** 集成测试用的配置文件，跟应用本身读的是同一套 */
+    /** Configuration files for the integration tests, the same ones the application reads */
     private static final String[] CONFIG_FILES = {"application.yml", "application-dev.yml"};
 
     private static Boolean available;
@@ -37,8 +37,8 @@ public final class IntegrationTestEnvironment {
     }
 
     /**
-     * 放在要连库的测试类的 @BeforeAll 里。
-     * 本地依赖不齐就整类跳过，CI 里依赖不齐就直接失败。
+     * Call this in @BeforeAll of the test classes that connect to the database.
+     * If something is missing, the whole class is skipped locally and fails in CI.
      */
     public static void requireDatabaseAndRedis() {
         String issue = probe();
@@ -47,13 +47,13 @@ public final class IntegrationTestEnvironment {
         }
         if (isCi()) {
             throw new IllegalStateException(
-                    "CI 环境里" + issue + "，这几个集成测试必须真的跑起来，不能跳过");
+                    "In CI: " + issue + "These integration tests must run and cannot be skipped");
         }
-        log.warn("跳过依赖 MySQL 和 Redis 的集成测试：{}", issue);
+        log.warn("Skipping the integration tests that need MySQL and Redis: {}", issue);
         Assumptions.assumeTrue(false, issue);
     }
 
-    /** GitHub Actions 上会带 CI=true */
+    /** GitHub Actions sets CI=true */
     public static boolean isCi() {
         String value = System.getenv("CI");
         if (value == null) {
@@ -64,8 +64,9 @@ public final class IntegrationTestEnvironment {
     }
 
     /**
-     * 取当前配置里的数据源地址。
-     * 需要在不改配置文件的前提下换一个连接时区时，测试用它拿到原地址再拼参数。
+     * Get the data source address from the current configuration.
+     * Tests that need another connection time zone without changing the configuration file use it to get the
+     * original address and add the parameter.
      */
     public static String resolveDatasourceUrl() {
         PropertySourcesPropertyResolver resolver = resolver();
@@ -73,7 +74,7 @@ public final class IntegrationTestEnvironment {
                 resolver.getProperty("spring.datasource.url", ""));
     }
 
-    /** 依赖都齐返回 null，不齐返回缺什么 */
+    /** Returns null if everything is there, or a description of what is missing */
     static synchronized String probe() {
         if (available != null) {
             return problem;
@@ -87,7 +88,7 @@ public final class IntegrationTestEnvironment {
         String password = firstNonBlank(resolver.getProperty("spring.datasource.druid.password", ""),
                 resolver.getProperty("spring.datasource.password", ""));
         if (url.isBlank()) {
-            issues.append("配置里找不到数据源地址；");
+            issues.append("No data source address found in the configuration; ");
         } else {
             try {
                 DriverManager.setLoginTimeout(5);
@@ -95,7 +96,7 @@ public final class IntegrationTestEnvironment {
                     connection.isValid(3);
                 }
             } catch (Exception e) {
-                issues.append("连不上 MySQL（").append(e.getMessage()).append("）；");
+                issues.append("Cannot connect to MySQL (").append(e.getMessage()).append("）；");
             }
         }
 
@@ -119,7 +120,7 @@ public final class IntegrationTestEnvironment {
                 client.shutdown();
             }
         } catch (Exception e) {
-            issues.append("连不上 Redis（").append(e.getMessage()).append("）；");
+            issues.append("Cannot connect to Redis (").append(e.getMessage()).append("）；");
         }
 
         if (issues.length() == 0) {
@@ -132,7 +133,7 @@ public final class IntegrationTestEnvironment {
         return problem;
     }
 
-    /** 读应用自己那份配置，命令行上的 -D 参数优先级更高，跟应用保持一致 */
+    /** Read the application's own configuration. -D parameters on the command line come first, as in the application */
     private static PropertySourcesPropertyResolver resolver() {
         ConfigurableEnvironment environment = new StandardEnvironment();
         YamlPropertySourceLoader loader = new YamlPropertySourceLoader();
@@ -146,7 +147,7 @@ public final class IntegrationTestEnvironment {
                     environment.getPropertySources().addLast(source);
                 }
             } catch (IOException e) {
-                log.warn("读配置 {} 失败：{}", name, e.getMessage());
+                log.warn("Failed to read the configuration {}: {}", name, e.getMessage());
             }
         }
         return new PropertySourcesPropertyResolver(environment.getPropertySources());

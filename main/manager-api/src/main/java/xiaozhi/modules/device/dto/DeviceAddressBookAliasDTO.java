@@ -5,17 +5,17 @@ import jakarta.validation.constraints.NotBlank;
 import lombok.Data;
 
 @Data
-@Schema(description = "更新设备通讯录别名")
+@Schema(description = "Update an alias in the device address book")
 public class DeviceAddressBookAliasDTO {
 
-    @NotBlank(message = "MAC地址不能为空")
-    @Schema(description = "本设备MAC地址")
+    @NotBlank(message = "The MAC address cannot be empty")
+    @Schema(description = "MAC address of this device")
     private String macAddress;
 
-    @NotBlank(message = "目标MAC地址不能为空")
-    @Schema(description = "对方设备MAC地址")
+    @NotBlank(message = "The target MAC address cannot be empty")
+    @Schema(description = "MAC address of the other device")
     private String targetMac;
 
-    @Schema(description = "我对对方的称呼")
+    @Schema(description = "The name I use for the other device")
     private String alias;
 }

@@ -15,8 +15,8 @@ import jakarta.validation.Validator;
 import xiaozhi.common.exception.RenException;
 
 /**
- * hibernate-validator校验工具类
- * 参考文档：http://docs.jboss.org/hibernate/validator/6.0/reference/en-US/html_single/
+ * hibernate-validator helper
+ * Documentation: http://docs.jboss.org/hibernate/validator/6.0/reference/en-US/html_single/
  */
 public class ValidatorUtils {
 
@@ -28,10 +28,10 @@ public class ValidatorUtils {
     }
 
     /**
-     * 校验对象
+     * Validate an object
      *
-     * @param object 待校验对象
-     * @param groups 待校验的组
+     * @param object Object to validate
+     * @param groups Groups to validate
      */
     public static void validateEntity(Object object, Class<?>... groups)
             throws RenException {
@@ -48,9 +48,9 @@ public class ValidatorUtils {
     }
 
     /**
-     * 国际手机号正则表达式
-     * 要求必须带国际区号，格式：+[国家代码][手机号]
-     * 例如：
+     * Regular expression for international phone numbers
+     * The country code is required. Format: +[country code][phone number]
+     * For example:
      * - +8613800138000
      * - +12345678900
      * - +447123456789
@@ -58,11 +58,11 @@ public class ValidatorUtils {
     private static final String INTERNATIONAL_PHONE_REGEX = "^\\+[1-9]\\d{0,3}[1-9]\\d{4,14}$";
 
     /**
-     * 校验手机号是否有效
-     * 要求必须带国际区号，格式：+[国家代码][手机号]
-     * 例如：+8613800138000
+     * Check whether a phone number is valid
+     * The country code is required. Format: +[country code][phone number]
+     * For example: +8613800138000
      * 
-     * @param phone 手机号
+     * @param phone Phone number
      * @return boolean
      */
     public static boolean isValidPhone(String phone) {
@@ -70,7 +70,7 @@ public class ValidatorUtils {
             return false;
         }
 
-        // 验证必须带国际区号的手机号格式
+        // Check the format of a phone number, which must include the country code
         Pattern pattern = Pattern.compile(INTERNATIONAL_PHONE_REGEX);
         return pattern.matcher(phone).matches();
     }

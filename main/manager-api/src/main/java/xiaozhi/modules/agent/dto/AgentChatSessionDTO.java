@@ -5,36 +5,37 @@ import java.time.LocalDateTime;
 import lombok.Data;
 
 /**
- * 智能体会话列表DTO
+ * Agent session list DTO
  */
 @Data
 public class AgentChatSessionDTO {
     /**
-     * 会话ID
+     * Session ID
      */
     private String sessionId;
 
     /**
-     * 会话时间（毫秒时间戳，供前端按本地时区显示）
+     * Session time (timestamp in milliseconds, shown by the frontend in the local time zone)
      */
     private Long createdAtTimestamp;
 
     /**
-     * 会话时间（库里的墙钟时间，不带时区）
+     * Session time (wall-clock time in the database, without a time zone)
      *
-     * @deprecated 只用于兼容尚未升级的旧客户端，新代码一律读 {@link #createdAtTimestamp}。
-     *             等旧版 web / App 淘汰后删除本字段。
+     * @deprecated Only for older clients that have not been upgraded. New code always reads {@link
+     *             #createdAtTimestamp}.
+     *             Delete this field when the old web console and app are no longer used.
      */
     @Deprecated
     private LocalDateTime createdAt;
 
     /**
-     * 聊天条数
+     * Number of chat messages
      */
     private Integer chatCount;
 
     /**
-     * 会话标题
+     * Session title
      */
     private String title;
 }

@@ -5,15 +5,15 @@ import org.springframework.context.annotation.Configuration;
 import xiaozhi.modules.knowledge.rag.KnowledgeBaseAdapterFactory;
 
 /**
- * 知识库配置类
- * 配置知识库相关的Bean
+ * Knowledge base configuration class
+ * Configures the beans related to the knowledge base
  */
 @Configuration
 public class KnowledgeBaseConfig {
 
     /**
-     * 提供KnowledgeBaseAdapterFactory的Bean实例
-     * @return KnowledgeBaseAdapterFactory实例
+     * Provides the KnowledgeBaseAdapterFactory bean
+     * @return KnowledgeBaseAdapterFactory instance
      */
     @Bean
     public KnowledgeBaseAdapterFactory knowledgeBaseAdapterFactory() {

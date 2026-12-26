@@ -7,25 +7,25 @@ import xiaozhi.common.dao.BaseDao;
 import xiaozhi.modules.knowledge.entity.KnowledgeBaseEntity;
 
 /**
- * 知识库知识库
+ * Knowledge base
  */
 @Mapper
 public interface KnowledgeBaseDao extends BaseDao<KnowledgeBaseEntity> {
 
     /**
-     * 根据知识库ID删除相关的插件映射记录
+     * Delete the related plugin mappings by knowledge base ID
      * 
-     * @param knowledgeBaseId 知识库ID
+     * @param knowledgeBaseId Knowledge base ID
      */
     void deletePluginMappingByKnowledgeBaseId(@Param("knowledgeBaseId") String knowledgeBaseId);
 
     /**
-     * 通用维度原子更新知识库统计信息
+     * Update the statistics of a knowledge base in one atomic operation
      * 
-     * @param datasetId  数据集ID
-     * @param docDelta   文档数增量
-     * @param chunkDelta 分块数增量
-     * @param tokenDelta Token数增量
+     * @param datasetId  Dataset ID
+     * @param docDelta   Change in the number of documents
+     * @param chunkDelta Change in the number of chunks
+     * @param tokenDelta Change in the number of tokens
      */
     void updateStatsAfterChange(@Param("datasetId") String datasetId,
             @Param("docDelta") Integer docDelta,

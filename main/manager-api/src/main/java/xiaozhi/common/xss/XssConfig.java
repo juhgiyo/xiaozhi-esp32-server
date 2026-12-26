@@ -10,8 +10,7 @@ import org.springframework.util.PathMatcher;
 import jakarta.servlet.DispatcherType;
 
 /**
- * XSS 配置文件
- * Copyright (c) 人人开源 All rights reserved.
+ * XSS configuration
  * Website: https://www.renren.io
  */
 @Configuration

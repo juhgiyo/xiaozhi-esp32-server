@@ -9,8 +9,8 @@ import xiaozhi.common.dao.BaseDao;
 import xiaozhi.modules.security.entity.SysUserTokenEntity;
 
 /**
- * 系统用户Token
- * Copyright (c) 人人开源 All rights reserved.
+ * System user token
+ * Copyright (c) Renren Open Source All rights reserved.
  * Website: https://www.renren.io
  */
 @Mapper
@@ -23,8 +23,10 @@ public interface SysUserTokenDao extends BaseDao<SysUserTokenEntity> {
     void logout(@Param("userId") Long userId, @Param("expireDate") Date expireDate);
 
     /**
-     * 用旧 token 换新 token 的 CAS 更新：仅当旧 token 未过期且属于指定 user 时才覆盖。
-     * 返回受影响行数（0 表示条件不满足 = token 已被并发刷新或过期）。
+     * CAS update that exchanges the old token for a new one. It only overwrites the token if the old one has not
+     * expired and belongs to the given user.
+     * Returns the number of affected rows (0 means that the condition did not match, because the token was already
+     * refreshed by another request or has expired).
      */
     int refreshTokenCAS(@Param("userId") Long userId,
             @Param("oldToken") String oldToken,

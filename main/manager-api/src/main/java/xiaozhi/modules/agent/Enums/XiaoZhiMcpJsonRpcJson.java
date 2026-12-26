@@ -7,16 +7,16 @@ import java.util.Map;
 
 
 /**
- * 小智MCP JSON-RPC 请求json
+ * Xiaozhi MCP JSON-RPC requests
  */
 public class XiaoZhiMcpJsonRpcJson {
-    //小智初始化mcp请求json
+    // Xiaozhi MCP initialize request
     private static final String INITIALIZE_JSON;
-    //小智mcp初始化成功，返回通知请求json
+    // Xiaozhi MCP notification sent after initialization succeeds
     private static final String NOTIFICATIONS_INITIALIZED_JSON;
-    //小智mcp获取mcp工具集合请求json
+    // Xiaozhi MCP request for the tool list
     private static final String TOOLS_LIST_REQUEST;
-    // 延迟加载
+    // Lazy loading
     static {
         INITIALIZE_JSON = JsonUtils.toJsonString(new JsonRpcTwo("initialize",
                 Map.of(
@@ -42,7 +42,8 @@ public class XiaoZhiMcpJsonRpcJson {
     }
 
     /**
-     * 带分页cursor的tools/list请求；cursor为空时与无参版本一致
+     * tools/list request with a page cursor. With an empty cursor, it is the same as the version without
+     * parameters
      */
     public static String getToolsListJson(String cursor){
         if (cursor == null || cursor.isEmpty()) {

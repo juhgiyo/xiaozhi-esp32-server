@@ -17,7 +17,7 @@ import com.baomidou.mybatisplus.extension.plugins.inner.InnerInterceptor;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 
 /**
- * 分页排序字段校验
+ * Check the sort fields of paged queries
  */
 public class PaginationOrderInterceptor implements InnerInterceptor {
 
@@ -34,7 +34,7 @@ public class PaginationOrderInterceptor implements InnerInterceptor {
         if (orders == null || orders.stream().noneMatch(this::isInvalidOrder)) {
             return;
         }
-        // Page.setOrders 可接收不可变列表，IPage 接口本身没有 setter。
+        // Page.setOrders accepts immutable lists. The IPage interface itself has no setter.
         if (page instanceof Page<?> mpPage) {
             List<OrderItem> filtered = new ArrayList<>(orders);
             filtered.removeIf(this::isInvalidOrder);

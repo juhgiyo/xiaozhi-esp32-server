@@ -3,22 +3,23 @@ package xiaozhi.modules.knowledge.service;
 import java.util.List;
 
 /**
- * 知识库模块领域编排服务
- * 用于处理跨 KnowledgeBase 和 KnowledgeFiles 的复杂业务流程，彻底解决 Service 间的循环依赖问题。
+ * Orchestration service of the knowledge base module
+ * Handles the complex processes that span KnowledgeBase and KnowledgeFiles, which removes the circular dependency
+ * between the services.
  */
 public interface KnowledgeManagerService {
 
     /**
-     * 级联删除知识库及其下属所有文档 (包括本地 DB 和 RAGFlow 远程数据)
+     * Delete a knowledge base with all its documents (in the local DB and in RAGFlow)
      * 
-     * @param datasetId 知识库 ID
+     * @param datasetId Knowledge base ID
      */
     void deleteDatasetWithFiles(String datasetId);
 
     /**
-     * 批量级联删除知识库
+     * Delete several knowledge bases with all their documents
      * 
-     * @param datasetIds 知识库 ID 列表
+     * @param datasetIds List of knowledge base IDs
      */
     void batchDeleteDatasetsWithFiles(List<String> datasetIds);
 }

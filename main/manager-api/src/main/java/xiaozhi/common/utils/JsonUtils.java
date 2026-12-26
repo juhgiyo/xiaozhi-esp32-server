@@ -12,8 +12,7 @@ import cn.hutool.core.util.ArrayUtil;
 import cn.hutool.core.util.StrUtil;
 
 /**
- * JSON 工具类
- * Copyright (c) 人人开源 All rights reserved.
+ * JSON helper
  * Website: https://www.renren.io
  */
 public class JsonUtils {

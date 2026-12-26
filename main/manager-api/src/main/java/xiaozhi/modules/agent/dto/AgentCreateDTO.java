@@ -7,15 +7,16 @@ import jakarta.validation.constraints.NotBlank;
 import lombok.Data;
 
 /**
- * 智能体创建DTO
- * 专用于新增智能体，不包含id、agentCode和sort字段，这些字段由系统自动生成/设置默认值
+ * DTO for creating an agent
+ * Only used to add an agent. It has no id, agentCode, or sort field, because the system generates them or sets
+ * their defaults
  */
 @Data
-@Schema(description = "智能体创建对象")
+@Schema(description = "Agent to create")
 public class AgentCreateDTO implements Serializable {
     private static final long serialVersionUID = 1L;
 
-    @Schema(description = "智能体名称", example = "客服助手")
-    @NotBlank(message = "智能体名称不能为空")
+    @Schema(description = "Agent name", example = "Customer service assistant")
+    @NotBlank(message = "The agent name cannot be empty")
     private String agentName;
 }
