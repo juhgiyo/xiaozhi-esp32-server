@@ -1,32 +1,32 @@
-# ragflow 集成指南
+# RAGFlow Integration Guide
 
-本教程主要是两部分
+This tutorial has two parts:
 
-- 一、如何部署ragflow
-- 二、如何在智控台配置ragflow接口
+- Part 1: How to deploy RAGFlow
+- Part 2: How to configure the RAGFlow API in the console
 
-如果您对ragflow很熟悉，且已经部署了ragflow，可直接跳过第一部分，直接进入第二部分。但是如果你希望有人指导你部署ragflow，让它能够和`xiaozhi-esp32-server`共同使用`mysql`、`redis`基础服务，以减少资源成本，你需要从第一部分开始。
+If you are familiar with RAGFlow and have already deployed it, you can skip Part 1 and go straight to Part 2. If you would like guidance on deploying RAGFlow so that it shares the `mysql` and `redis` services with `xiaozhi-esp32-server` to save resources, start with Part 1.
 
-# 第一部分 如何部署ragflow
-## 第一步， 确认mysql、redis是否可用
+# Part 1: How to deploy RAGFlow
+## Step 1: Confirm that MySQL and Redis are available
 
-ragflow需要依赖`mysql`数据库。如果你之前已经部署`智控台`，说明你已经安装了`mysql`。你可以共用它。
+RAGFlow depends on a `mysql` database. If you have already deployed the console, `mysql` is already installed and you can share it.
 
-你可以试一下在宿主机使用`telnet`命令，看看能不能正常访问`mysql`的`3306`端口。
+On the host machine, use the `telnet` command to check whether you can reach port `3306` of `mysql`:
 ``` shell
 telnet 127.0.0.1 3306
 
 telnet 127.0.0.1 6379
 ```
-如果能访问到`3306`端口和`6379`端口，请忽略以下的内容，直接进入第二步。
+If you can reach ports `3306` and `6379`, ignore the rest of this step and go to step 2.
 
-如果不能访问，你需要回忆一下，你的`mysql`是怎么安装的。
+If you cannot, think back to how `mysql` was installed.
 
-如果你的mysql是通过自己使用安装包安装的，说明你的`mysql`做了网络隔离。你可能先解决访问`mysql`的`3306`端口这个问题。
+If you installed MySQL yourself with an installer, your `mysql` is network-isolated, and you need to solve access to port `3306` first.
 
-如果你`mysql`是通过本项目的`docker-compose_all.yml`安装的。你需要找一下你当时创建数据库的`docker-compose_all.yml`文件，修改以下的内容
+If you installed `mysql` through this project's `docker-compose_all.yml`, find the `docker-compose_all.yml` file you used to create the database and change the following.
 
-修改前
+Before:
 ``` yaml
   xiaozhi-esp32-server-db:
     ...
@@ -40,7 +40,7 @@ telnet 127.0.0.1 6379
       - 6379
 ```
 
-修改后
+After:
 ``` yaml
   xiaozhi-esp32-server-db:
     ...
@@ -54,55 +54,55 @@ telnet 127.0.0.1 6379
       - "6379:6379"
 ```
 
-注意是将`xiaozhi-esp32-server-db`和`xiaozhi-esp32-server-redis`下面的`expose`改成`ports`。改完后，需要重新启动。以下是重启mysql的命令：
+Note that you are changing `expose` to `ports` under `xiaozhi-esp32-server-db` and `xiaozhi-esp32-server-redis`. You then need to restart. These commands restart MySQL:
 
 ``` shell
-# 进入你docker-compose_all.yml所在的文件夹，例如我的是xiaozhi-server
+# Go to the folder containing docker-compose_all.yml. Mine is xiaozhi-server
 cd xiaozhi-server
 docker compose -f docker-compose_all.yml down
-docker compose -f docker-compose.yml up -d
+docker compose -f docker-compose_all.yml up -d
 ```
 
-启动完后，在宿主机再使用`telnet`命令，看看能不能正常访问`mysql`的`3306`端口。
+After it starts, use the `telnet` command on the host machine again to check whether you can reach port `3306` of `mysql`:
 ``` shell
 telnet 127.0.0.1 3306
 
 telnet 127.0.0.1 6379
 ```
-正常来说这样就可以访问的了。
+It should now be reachable.
 
-## 第二步， 创建数据库和表
-如果你的宿主机，能正常访问mysql数据库，那就在mysql上创建一个名字为`rag_flow`的数据库和`rag_flow`用户，密码为`infini_rag_flow`。
+## Step 2: Create the database and user
+If your host machine can reach the MySQL database, create a database named `rag_flow` and a user `rag_flow` with the password `infini_rag_flow`.
 
 ``` sql
--- 创建数据库
+-- Create the database
 CREATE DATABASE IF NOT EXISTS rag_flow CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 
--- 创建用户并授权
+-- Create the user and grant privileges
 CREATE USER IF NOT EXISTS 'rag_flow'@'%' IDENTIFIED BY 'infini_rag_flow';
 GRANT ALL PRIVILEGES ON rag_flow.* TO 'rag_flow'@'%';
 
--- 刷新权限
+-- Reload privileges
 FLUSH PRIVILEGES;
 ```
 
-## 第三步， 下载ragflow项目
+## Step 3: Download the RAGFlow project
 
-你需要在你电脑找一个文件夹，用来存放ragflow项目。例如我在`/home/system/xiaozhi`文件夹。
+Choose a folder on your computer for the RAGFlow project. For example, I use `/home/system/xiaozhi`.
 
-你可以使用`git`命令，将ragflow项目下载到这个文件夹，本教程使用的是`v0.22.0`版本进行安装部署。
+You can use `git` to download the RAGFlow project to this folder. This tutorial uses version `v0.22.0`. Outside mainland China you can drop the `https://ghfast.top/` prefix.
 ```
 git clone https://ghfast.top/https://github.com/infiniflow/ragflow.git
 cd ragflow
 git checkout v0.22.0
 ```
-下载完后，进入`docker`文件夹。
+After downloading, go to the `docker` folder.
 ``` shell
 cd docker
 ```
-修改`ragflow/docker`文件夹下的`docker-compose.yml`文件，将`ragflow-cpu`和`ragflow-gpu`服务的`depends_on`配置去掉，用于解除`ragflow-cpu`服务对`mysql`的依赖。
+Edit the `docker-compose.yml` file in the `ragflow/docker` folder and remove the `depends_on` configuration from the `ragflow-cpu` and `ragflow-gpu` services, so that they no longer depend on the bundled `mysql`.
 
-这是修改前：
+Before:
 ``` yaml
   ragflow-cpu:
     depends_on:
@@ -118,7 +118,7 @@ cd docker
     profiles:
       - gpu
 ```
-这是修改后：
+After:
 ``` yaml
   ragflow-cpu:
     profiles:
@@ -129,9 +129,9 @@ cd docker
       - gpu
 ```
 
-接着，修改`ragflow/docker`文件夹下的`docker-compose-base.yml`文件，去掉`mysql`和`redis`的配置。
+Next, edit the `docker-compose-base.yml` file in the `ragflow/docker` folder and remove the `mysql` and `redis` configuration.
 
-例如，删除前：
+For example, before:
 ``` yaml
 services:
   minio:
@@ -145,52 +145,46 @@ services:
     ...
 ```
 
-删除后
+After:
 ``` yaml
 services:
   minio:
     image: quay.io/minio/minio:RELEASE.2025-06-13T11-33-47Z
     ...
 ```
-## 第四步，修改环境变量配置
+## Step 4: Modify the environment variables
 
-编辑`ragflow/docker`文件夹下的`.env`文件,找到以下配置，逐个搜索，逐个修改！逐个搜索，逐个修改！
+Edit the `.env` file in the `ragflow/docker` folder. Find each of the settings below and change them one by one.
 
-下面对于`.env`文件的修改，60%的人会忽略`MYSQL_USER`配置导致ragflow启动不成功，因此，需要强调三次：
-
-强调第一次：如果你的`.env`文件如果没有`MYSQL_USER`配置，请在配置文件增加这项！
-
-强调第二次：如果你的`.env`文件如果没有`MYSQL_USER`配置，请在配置文件增加这项！
-
-强调第三次：如果你的`.env`文件如果没有`MYSQL_USER`配置，请在配置文件增加这项！
+> **Important:** 60% of people overlook the `MYSQL_USER` setting when editing `.env`, which prevents RAGFlow from starting. If your `.env` file has no `MYSQL_USER` setting, add it!
 
 ``` env
-# 端口设置
-SVR_WEB_HTTP_PORT=8008           # HTTP端口
-SVR_WEB_HTTPS_PORT=8009          # HTTPS端口
-# MySQL配置 - 修改为您本地MySQL的信息
-MYSQL_HOST=host.docker.internal  # 使用host.docker.internal让容器访问主机服务
-MYSQL_PORT=3306                  # 本地MySQL端口
-MYSQL_USER=rag_flow              # 上面创建的用户名，如果没有这项就增加这一项
-MYSQL_PASSWORD=infini_rag_flow   # 上面设置的密码
-MYSQL_DBNAME=rag_flow            # 数据库名称
+# Port settings
+SVR_WEB_HTTP_PORT=8008           # HTTP port
+SVR_WEB_HTTPS_PORT=8009          # HTTPS port
+# MySQL configuration - change to your local MySQL information
+MYSQL_HOST=host.docker.internal  # Use host.docker.internal so the container can reach services on the host
+MYSQL_PORT=3306                  # Local MySQL port
+MYSQL_USER=rag_flow              # The username created above. Add this setting if it is missing
+MYSQL_PASSWORD=infini_rag_flow   # The password set above
+MYSQL_DBNAME=rag_flow            # Database name
 
-# Redis配置 - 修改为您本地Redis的信息
-REDIS_HOST=host.docker.internal  # 使用host.docker.internal让容器访问主机服务
-REDIS_PORT=6379                  # 本地Redis端口
-REDIS_PASSWORD=                  # 如果你的Redis没有设置密码，就按这样子填写，否则填写密码
+# Redis configuration - change to your local Redis information
+REDIS_HOST=host.docker.internal  # Use host.docker.internal so the container can reach services on the host
+REDIS_PORT=6379                  # Local Redis port
+REDIS_PASSWORD=                  # Leave it like this if your Redis has no password. Otherwise enter the password
 ```
 
-注意，如果你的Redis没有设置密码，还要修改`ragflow/docker`文件夹下`service_conf.yaml.template`，将`infini_rag_flow`替换成空字符串。
+Note: if your Redis has no password, you also need to edit `service_conf.yaml.template` in the `ragflow/docker` folder and replace `infini_rag_flow` with an empty string.
 
-修改前
+Before:
 ``` shell
 redis:
   db: 1
   password: '${REDIS_PASSWORD:-infini_rag_flow}'
   host: '${REDIS_HOST:-redis}:6379'
 ```
-修改后
+After:
 ``` shell
 redis:
   db: 1
@@ -198,72 +192,72 @@ redis:
   host: '${REDIS_HOST:-redis}:6379'
 ```
 
-## 第五步，启动ragflow服务
-执行命令：
+## Step 5: Start the RAGFlow service
+Run:
 ``` shell
 docker-compose -f docker-compose.yml up -d
 ```
-执行成功后，你可以使用`docker logs -n 20 -f docker-ragflow-cpu-1`命令，查看`docker-ragflow-cpu-1`服务的日志。
+After it succeeds, use `docker logs -n 20 -f docker-ragflow-cpu-1` to view the logs of the `docker-ragflow-cpu-1` service.
 
-如果日志中没有报错，说明ragflow服务启动成功。
+If there are no errors in the logs, the RAGFlow service has started successfully.
 
-# 第五步，注册账号
-你可以在浏览器中访问`http://127.0.0.1:8008`，点击`Sign Up`，注册一个账号。
+## Step 6: Register an account
+Open `http://127.0.0.1:8008` in your browser, click `Sign Up`, and register an account.
 
-注册成功后，你可以点击`Sign In`，登录到ragflow服务。如果你想关闭ragflow服务的注册服务，不想让其他人注册账号，你可以在`ragflow/docker`文件夹下的`.env`文件中，将`REGISTER_ENABLED`配置项设置为`0`。
+After registering, click `Sign In` to log in to RAGFlow. If you want to turn off registration so that other people cannot create accounts, set `REGISTER_ENABLED` to `0` in the `.env` file in the `ragflow/docker` folder.
 
 ``` dotenv
 REGISTER_ENABLED=0
 ```
-修改后，重启启动ragflow服务。
+After changing it, restart the RAGFlow service.
 ``` shell
 docker-compose -f docker-compose.yml down
 docker-compose -f docker-compose.yml up -d
 ```
 
-# 第六步，配置ragflow服务的模型
-你可以在浏览器中访问`http://127.0.0.1:8008`，点击`Sign In`，登录到ragflow服务。点击页面右上角的`头像`，进入设置页面。
-首先，在左侧导航栏中，点击`模型供应商`，进入到模型配置页面。在右侧的`可选模型`搜索框下，选择`LLM`，在列表选择你使用的模型供应商，点击`添加`，输入你的密钥；
-然后，选择`TEXT EMBEDDING`，在列表选择你使用的模型供应商，点击`添加`，输入你的密钥。
-最后，刷新一下页面，分别点击`设置默认模型`列表的LLM和Embedding，选择你使用的模型即可。请确认你的密钥开通了相应的服务，比如我是用的Embedding模型是xxx供应商的，需要去这个供应商官网查看这个模型是否需要购买资源包才能使用。
+## Step 7: Configure the models for the RAGFlow service
+Open `http://127.0.0.1:8008` in your browser, click `Sign In`, and log in to RAGFlow. Click your avatar in the upper right corner to open the settings page.
+First, click `Model providers` in the left navigation bar to open the model configuration page. Under the `Available models` search box on the right, select `LLM`, choose your model provider from the list, click `Add`, and enter your key.
+Then select `TEXT EMBEDDING`, choose your model provider from the list, click `Add`, and enter your key.
+Finally, refresh the page, and under `Set default models` choose the models you use for LLM and Embedding. Confirm that your key has the corresponding service activated. For example, if the embedding model you use comes from a certain provider, check that provider's website to see whether you need to buy a resource package to use it.
 
 
-# 第二部分 配置ragflow服务
+# Part 2: Configure the RAGFlow service
 
-# 第一步 登录ragflow服务
-你可以在浏览器中访问`http://127.0.0.1:8008`，点击`Sign In`，登录到ragflow服务。
+## Step 1: Log in to RAGFlow
+Open `http://127.0.0.1:8008` in your browser, click `Sign In`, and log in to RAGFlow.
 
-然后点击右上角的`头像`，进入设置页面。在左侧导航栏中，点击`API`功能，然后点击"API Key"按钮。出现一个弹框，
+Click your avatar in the upper right corner to open the settings page. In the left navigation bar, click `API`, then click the "API Key" button. A dialog appears.
 
-在弹框中，点击"Create new Key"按钮，生成一个API Key。复制这个`API Key`，你稍后会用到。
+In the dialog, click the "Create new Key" button to generate an API key. Copy it. You will need it shortly.
 
-# 第二步 配置到智控台
-确保你的智控台版本是`0.8.7`或以上。使用超级管理员账号登录到智控台。
+## Step 2: Configure it in the console
+Make sure your console version is `0.8.7` or later. Log in to the console with the super administrator account.
 
-首先，你要先开启知识库功能。在顶部导航栏中，点击`参数字典`，在下拉菜单中，点击`系统功能配置`页面。在页面上勾选`知识库`，点击`保存配置`。即可在导航栏看到`知识库`功能。
+First, enable the knowledge base feature. In the top navigation bar, click `More` and choose `System Feature Management` from the drop-down menu. Select the knowledge base feature on the page and click `Save Configuration`. `Knowledge` then appears in the navigation bar.
 
-在顶部导航栏中，点击`模型配置`，在左侧导航栏中，点击`知识库`。在列表中找到`RAG_RAGFlow`，点击`编辑`按钮。
+In the top navigation bar, click `Models`, then click `RAG` in the left navigation bar. Find `RAG_RAGFlow` in the list and click the `Edit` button.
 
-在`服务地址`中，填写`http://你的ragflow服务的局域网IP:8008`，例如我的ragflow服务的局域网IP是`192.168.1.100`，那么我就填写`http://192.168.1.100:8008`。
+In the service address field, enter `http://<LAN IP of your RAGFlow service>:8008`. For example, if the LAN IP of my RAGFlow service is `192.168.1.100`, I enter `http://192.168.1.100:8008`.
 
-在`API密钥`中，填写之前复制的`API Key`。
+In the API key field, enter the `API Key` you copied earlier.
 
-最后点击保存按钮。
+Finally, click the save button.
 
-# 第二步 创建一个知识库
-使用超级管理员账号登录到智控台。在顶部导航栏中，点击`知识库`，在列表左下脚，点击`新增`按钮。填写一个知识库的名字和描述。点击保存。
+## Step 3: Create a knowledge base
+Log in to the console with the super administrator account. In the top navigation bar, click `Knowledge`, then click the `Add` button at the lower left of the list. Enter a name and description for the knowledge base and click save.
 
-为了提高大模型对知识库的理解和召回能力，建议在创建知识库时，填写一个有意义的名字和描述。例如，如果你要创建一个关于`公司介绍`的知识库，那么知识库的名字可以是`公司介绍`，描述可以是`关于公司的相关信息例如公司基本信息、服务项目、联系电话、地址等。`。
+To help the large language model understand and retrieve from the knowledge base, give it a meaningful name and description. For example, for a knowledge base about your company, the name could be `Company introduction` and the description could be `Information about the company, such as basic facts, services, contact numbers, and address.`
 
-保存后，你可以在知识库列表中看到这个知识库。点击刚才创建的知识库的`查看`按钮，进入知识库详情页面。
+After saving, the knowledge base appears in the list. Click its `View` button to open the details page.
 
-在知识库详情页面中，左下角点击`新增`按钮，可以上传文档到知识库。
+On the details page, click the `Add` button at the lower left to upload documents to the knowledge base.
 
-上传后，你可以在知识库详情页面中，看到上传的文档。此时可以点击文档的`解析`按钮，解析文档。
+After uploading, the documents appear on the details page. Click a document's `Parse` button to parse it.
 
-解析完成后，你可以查看解析后的切片信息。你可以在知识库详情页面中，点击`召回测试`按钮，可以测试知识库的召回/检索功能。
+Once parsing is complete, you can view the resulting chunks. On the details page, click the `Retrieval Test` button to test the knowledge base's retrieval.
 
-# 第三步 让小智使用ragflow知识库
-登录到智控台。在顶部导航栏中，点击`智能体`，找到你要配置的智能体，点击`配置角色`按钮。
+## Step 4: Let Xiaozhi use the RAGFlow knowledge base
+Log in to the console. In the top navigation bar, click `Agents`, find the agent you want to configure, and click the `Config Role` button.
 
-在意图识别左侧，点击`编辑功能`按钮，弹出一个弹框。在弹框中选择你要添加的知识库。保存即可。
+Next to intent recognition, click the `Edit Functions` button. In the dialog that opens, select the knowledge base you want to add, then save.

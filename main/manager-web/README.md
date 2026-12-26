@@ -1,10 +1,10 @@
-本文档是开发类文档，如需部署小智服务端，[点击这里查看部署教程](../../README.md#%E9%83%A8%E7%BD%B2%E6%96%87%E6%A1%A3)
+This is developer documentation. To deploy the Xiaozhi server, [see the deployment tutorial](../../README.md#deployment-documentation)
 
 # xiaozhi
 
 ## Project setup
 
-开发使用代码编辑器，导入项目时，选择`manager-web`文件夹作为项目目录
+When importing the project into your code editor, choose the `manager-web` folder as the project directory.
 
 ```
 npm install

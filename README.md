@@ -1,24 +1,23 @@
-[![Banners](docs/images/banner1.png)](https://github.com/xinnan-tech/xiaozhi-esp32-server)
+[![Banners](./docs/images/banner1.png)](https://github.com/xinnan-tech/xiaozhi-esp32-server)
 
-<h1 align="center">小智后端服务xiaozhi-esp32-server</h1>
+<h1 align="center">Xiaozhi Backend Service xiaozhi-esp32-server</h1>
 
 <p align="center">
-本项目基于人机共生智能理论和技术研发智能终端软硬件体系<br/>为开源智能硬件项目
-<a href="https://github.com/78/xiaozhi-esp32">xiaozhi-esp32</a>提供后端服务<br/>
-根据<a href="https://ccnphfhqs21z.feishu.cn/wiki/M0XiwldO9iJwHikpXD5cEx71nKh">小智通信协议</a>使用Python、Java、Vue实现<br/>
-支持MQTT+UDP协议、Websocket协议、MCP接入点、声纹识别、知识库
+This project is based on human-machine symbiotic intelligence theory and technology to develop intelligent terminal hardware and software systems<br/>providing backend services for the open-source intelligent hardware project
+<a href="https://github.com/78/xiaozhi-esp32">xiaozhi-esp32</a><br/>
+Implemented using Python, Java, and Vue according to the <a href="https://ccnphfhqs21z.feishu.cn/wiki/M0XiwldO9iJwHikpXD5cEx71nKh">Xiaozhi Communication Protocol</a><br/>
+Support for MQTT+UDP protocol, Websocket protocol, MCP access point, voiceprint recognition, and knowledge base
 </p>
 
 <p align="center">
-<a href="./docs/FAQ.md">常见问题</a>
-· <a href="https://github.com/xinnan-tech/xiaozhi-esp32-server/issues">反馈问题</a>
-· <a href="./README.md#%E9%83%A8%E7%BD%B2%E6%96%87%E6%A1%A3">部署文档</a>
-· <a href="https://github.com/xinnan-tech/xiaozhi-esp32-server/releases">更新日志</a>
+<a href="./docs/FAQ.md">FAQ</a>
+· <a href="https://github.com/xinnan-tech/xiaozhi-esp32-server/issues">Report Issues</a>
+· <a href="./README.md#deployment-documentation">Deployment Docs</a>
+· <a href="https://github.com/xinnan-tech/xiaozhi-esp32-server/releases">Release Notes</a>
 </p>
 
 <p align="center">
-  <a href="./README.md"><img alt="简体中文版自述文件" src="https://img.shields.io/badge/简体中文-DBEDFA"></a>
-  <a href="./docs/readme/README_en.md"><img alt="README in English" src="https://img.shields.io/badge/English-DFE0E5"></a>
+  <a href="./README.md"><img alt="README in English" src="https://img.shields.io/badge/English-DBEDFA"></a>
   <a href="./docs/readme/README_vi.md"><img alt="Tiếng Việt" src="https://img.shields.io/badge/Tiếng Việt-DFE0E5"></a>
   <a href="./docs/readme/README_de.md"><img alt="Deutsch" src="https://img.shields.io/badge/Deutsch-DFE0E5"></a>
   <a href="./docs/readme/README_pt_BR.md"><img alt="Português (Brasil)" src="https://img.shields.io/badge/Português (Brasil)-DFE0E5"></a>
@@ -37,50 +36,47 @@
 <p align="center">
 Spearheaded by Professor Siyuan Liu's Team (South China University of Technology)
 </br>
-刘思源教授团队主导研发（华南理工大学）
-</br>
-<img src="./docs/images/hnlg.jpg" alt="华南理工大学" width="50%">
+<img src="./docs/images/hnlg.jpg" alt="South China University of Technology" width="50%">
 </p>
 
 ---
 
-## 适用人群 👥
+## Target Users 👥
 
-本项目需要配合 ESP32 硬件设备使用。如果您已经购买了 ESP32 相关硬件，且成功对接过虾哥部署的后端服务，并希望独立搭建自己的
-`xiaozhi-esp32` 后端服务，那么本项目非常适合您。
+This project requires ESP32 hardware devices to work. If you have purchased ESP32-related hardware, successfully connected to the backend service deployed by Xiage (the creator of the xiaozhi-esp32 firmware), and want to build your own `xiaozhi-esp32` backend service independently, then this project is perfect for you.
 
-想看使用效果？请猛戳视频 🎥
+Want to see the usage effects? Click the videos below 🎥
 
 <table>
   <tr>
     <td>
       <a href="https://www.bilibili.com/video/BV1FMFyejExX" target="_blank">
         <picture>
-          <img alt="响应速度感受" src="docs/images/demo9.png" /></picture>
+          <img alt="The feel of the response speed" src="./docs/images/demo9.png" /></picture>
       </a>
     </td>
     <td>
       <a href="https://www.bilibili.com/video/BV1vchQzaEse" target="_blank">
         <picture>
-          <img alt="速度优化秘诀" src="docs/images/demo6.png" /></picture>
+          <img alt="The secret to speeding things up" src="./docs/images/demo6.png" /></picture>
       </a>
     </td>
     <td>
       <a href="https://www.bilibili.com/video/BV1WEcxzFEAT" target="_blank">
         <picture>
-          <img alt="小智数字人 支持语音唤醒" src="docs/images/demo8.png" /></picture>
+          <img alt="Xiaozhi digital human with voice wake-up" src="./docs/images/demo8.png" /></picture>
       </a>
     </td>
     <td>
       <a href="https://www.bilibili.com/video/BV1CKVz6UEuB" target="_blank">
         <picture>
-          <img alt="设备呼叫设备，打电话" src="docs/images/demo0.png" /></picture>
+          <img alt="Device-to-device calling" src="./docs/images/demo0.png" /></picture>
       </a>
     </td>
     <td>
       <a href="https://www.bilibili.com/video/BV1C1tCzUEZh" target="_blank">
         <picture>
-          <img alt="复杂医疗场景" src="docs/images/demo1.png" /></picture>
+          <img alt="A complex medical scenario" src="./docs/images/demo1.png" /></picture>
       </a>
     </td>
   </tr>
@@ -88,31 +84,31 @@ Spearheaded by Professor Siyuan Liu's Team (South China University of Technology
     <td>
       <a href="https://www.bilibili.com/video/BV1VC96Y5EMH" target="_blank">
         <picture>
-          <img alt="播放音乐查询天气播报新闻" src="docs/images/demo7.png" /></picture>
+          <img alt="Play music, check the weather, and read the news" src="./docs/images/demo7.png" /></picture>
       </a>
     </td>
     <td>
       <a href="https://www.bilibili.com/video/BV12J7WzBEaH" target="_blank">
         <picture>
-          <img alt="实时打断" src="docs/images/demo10.png" /></picture>
+          <img alt="Real-time interruption" src="./docs/images/demo10.png" /></picture>
       </a>
     </td>
     <td>
       <a href="https://www.bilibili.com/video/BV1Co76z7EvK" target="_blank">
         <picture>
-          <img alt="拍照识物品" src="docs/images/demo12.png" /></picture>
+          <img alt="Take a photo to identify objects" src="./docs/images/demo12.png" /></picture>
       </a>
     </td>
     <td>
       <a href="https://www.bilibili.com/video/BV1pNXWYGEx1" target="_blank">
         <picture>
-          <img alt="控制家电开关" src="docs/images/demo5.png" /></picture>
+          <img alt="Turn home appliances on and off" src="./docs/images/demo5.png" /></picture>
       </a>
     </td>
     <td>
       <a href="https://www.bilibili.com/video/BV1TJ7WzzEo6" target="_blank">
         <picture>
-          <img alt="多指令任务" src="docs/images/demo11.png" /></picture>
+          <img alt="Multi-command tasks" src="./docs/images/demo11.png" /></picture>
       </a>
     </td>
   </tr>
@@ -120,31 +116,31 @@ Spearheaded by Professor Siyuan Liu's Team (South China University of Technology
     <td>
       <a href="https://www.bilibili.com/video/BV1ZQKUzYExM" target="_blank">
         <picture>
-          <img alt="MCP接入点" src="docs/images/demo13.png" /></picture>
+          <img alt="MCP access point" src="./docs/images/demo13.png" /></picture>
       </a>
     </td>
     <td>
       <a href="https://www.bilibili.com/video/BV1zUW5zJEkq" target="_blank">
         <picture>
-          <img alt="MQTT指令下发" src="docs/images/demo4.png" /></picture>
+          <img alt="MQTT command delivery" src="./docs/images/demo4.png" /></picture>
       </a>
     </td>
     <td>
       <a href="https://www.bilibili.com/video/BV1Exu3zqEDe" target="_blank">
         <picture>
-          <img alt="声纹识别" src="docs/images/demo14.png" /></picture>
+          <img alt="Voiceprint recognition" src="./docs/images/demo14.png" /></picture>
       </a>
     </td>
     <td>
       <a href="https://www.bilibili.com/video/BV1CDKWemEU6" target="_blank">
         <picture>
-          <img alt="自定义音色" src="docs/images/demo2.png" /></picture>
+          <img alt="Custom voice timbre" src="./docs/images/demo2.png" /></picture>
       </a>
     </td>
     <td>
       <a href="https://www.bilibili.com/video/BV12yA2egEaC" target="_blank">
         <picture>
-          <img alt="使用粤语交流" src="docs/images/demo3.png" /></picture>
+          <img alt="Talking in Cantonese" src="./docs/images/demo3.png" /></picture>
       </a>
     </td>
   </tr>
@@ -152,169 +148,167 @@ Spearheaded by Professor Siyuan Liu's Team (South China University of Technology
 
 ---
 
-## 警告 ⚠️
+## Warnings ⚠️
 
-1、本项目为开源软件，本软件与对接的任何第三方API服务商（包括但不限于语音识别、大模型、语音合成等平台）均不存在商业合作关系，不为其服务质量及资金安全提供任何形式的担保。
-建议使用者优先选择持有相关业务牌照的服务商，并仔细阅读其服务协议及隐私政策。本软件不托管任何账户密钥、不参与资金流转、不承担充值资金损失风险。
+1. This project is open-source software. This software has no commercial partnership with any third-party API service providers (including but not limited to speech recognition, large models, speech synthesis, and other platforms) that it interfaces with, and does not provide any form of guarantee for their service quality or financial security. It is recommended that users prioritize service providers with relevant business licenses and carefully read their service agreements and privacy policies. This software does not host any account keys, does not participate in fund flows, and does not bear the risk of recharge fund losses.
 
-2、本项目功能未完善，且未通过网络安全测评，请勿在生产环境中使用。 如果您在公网环境中部署学习本项目，请务必做好必要的防护。
+2. The functionality of this project is not complete and has not passed network security assessment. Please do not use it in production environments. If you deploy this project for learning purposes in a public network environment, please ensure necessary protection measures are in place.
 
 ---
 
-## 部署文档
+## Deployment Documentation
 
-![Banners](docs/images/banner2.png)
+![Banners](./docs/images/banner2.png)
 
-本项目提供两种部署方式，请根据您的具体需求选择：
+This project provides two deployment methods. Please choose based on your specific needs:
 
-#### 🚀 部署方式选择
-| 部署方式 | 特点 | 适用场景 | 部署文档 | 配置要求 | 视频教程 | 
+#### 🚀 Deployment Method Selection
+| Deployment Method | Features | Applicable Scenarios | Deployment Docs | Configuration Requirements | Video Tutorials | 
 |---------|------|---------|---------|---------|---------|
-| **最简化安装** | 智能对话、单智能体管理 | 低配置环境，数据存储在配置文件，无需数据库 | [①Docker版](./docs/Deployment.md#%E6%96%B9%E5%BC%8F%E4%B8%80docker%E5%8F%AA%E8%BF%90%E8%A1%8Cserver) / [②源码部署](./docs/Deployment.md#%E6%96%B9%E5%BC%8F%E4%BA%8C%E6%9C%AC%E5%9C%B0%E6%BA%90%E7%A0%81%E5%8F%AA%E8%BF%90%E8%A1%8Cserver)| 本地跑 `FunASR` 较耗内存，全部走 API 时资源占用低 | - | 
-| **全模块安装** | 智能对话、多用户管理、多智能体管理、智控台界面操作 | 完整功能体验，数据存储在数据库 |[①Docker版](./docs/Deployment_all.md#%E6%96%B9%E5%BC%8F%E4%B8%80docker%E8%BF%90%E8%A1%8C%E5%85%A8%E6%A8%A1%E5%9D%97) / [②源码部署](./docs/Deployment_all.md#%E6%96%B9%E5%BC%8F%E4%BA%8C%E6%9C%AC%E5%9C%B0%E6%BA%90%E7%A0%81%E8%BF%90%E8%A1%8C%E5%85%A8%E6%A8%A1%E5%9D%97) / [③源码部署自动更新教程](./docs/dev-ops-integration.md) | 本地跑 `FunASR` 较耗内存，另需数据库资源，全部走 API 时资源占用低| [本地源码启动视频教程](https://www.bilibili.com/video/BV1wBJhz4Ewe) | 
+| **Simplified Installation** | Intelligent dialogue, single agent management | Low-configuration environments, data stored in config files, no database required | [①Docker Version](./docs/Deployment.md#option-1-docker-server-only) / [②Source Code Deployment](./docs/Deployment.md#option-2-local-source-code-server-only)| Local `FunASR` needs more memory; using APIs for everything keeps resource usage low | - | 
+| **Full Module Installation** | Intelligent dialogue, multi-user management, multi-agent management, intelligent console interface operation | Complete functionality experience, data stored in database |[①Docker Version](./docs/Deployment_all.md#option-1-docker-all-modules) / [②Source Code Deployment](./docs/Deployment_all.md#option-2-local-source-code-all-modules) / [③Source Code Deployment Auto-Update Tutorial](./docs/dev-ops-integration.md) | Local `FunASR` needs more memory plus database resources; using APIs for everything keeps resource usage low| [Local Source Code Startup Video Tutorial](https://www.bilibili.com/video/BV1wBJhz4Ewe) |
 
-常见问题及相关教程，可参考[这个链接](./docs/FAQ.md)
+For frequently asked questions and related tutorials, please refer to [this link](./docs/FAQ.md)
 
-> 💡 提示：以下是按最新代码部署后的测试平台，有需要可烧录测试，并发为6个，每天会清空数据。
+> 💡 Note: Below is a test platform deployed with the latest code. You can flash a device and test against it if needed. Concurrent users: 6, data will be cleared daily.
 
 ```
-智控台地址: https://2662r3426b.vicp.fun
-智控台(h5版): https://2662r3426b.vicp.fun/h5/index.html
+Intelligent Control Console Address: https://2662r3426b.vicp.fun
+Intelligent Control Console Address (H5): https://2662r3426b.vicp.fun/h5/index.html
 
-服务测试工具： https://2662r3426b.vicp.fun/test/
-OTA接口地址: https://2662r3426b.vicp.fun/xiaozhi/ota/
-Websocket接口地址: wss://2662r3426b.vicp.fun/xiaozhi/v1/
+Service Test Tool: https://2662r3426b.vicp.fun/test/
+OTA Interface Address: https://2662r3426b.vicp.fun/xiaozhi/ota/
+Websocket Interface Address: wss://2662r3426b.vicp.fun/xiaozhi/v1/
 ```
 
-#### 🚩 配置说明和推荐
+#### 🚩 Configuration Description and Recommendations
 > [!Note]
-> 本项目提供两种配置方案：
+> This project provides two configuration schemes:
 > 
-> 1. `入门全免费`配置：适合个人家庭使用，所有组件均采用免费方案，无需额外付费。
+> 1. `Entry Level Free Settings`: Suitable for personal and home use, all components use free solutions, no additional payment required.
 > 
-> 2. `流式配置`：适合演示、培训、超过2个并发等场景，采用流式处理技术，响应速度更快，体验更佳。
+> 2. `Streaming Configuration`: Suitable for demonstrations, training, scenarios with more than 2 concurrent users, etc. Uses streaming processing technology for faster response speed and better experience.
 > 
-> 自`0.5.2`版本起，项目支持流式配置，相比早期版本，响应速度提升约`2.5秒`，显著改善用户体验。
+> Starting from version `0.5.2`, the project supports streaming configuration. Compared to earlier versions, response speed is improved by approximately `2.5 seconds`, significantly improving user experience.
 
-| 模块名称 | 入门全免费设置 | 流式配置 |
+| Module Name | Entry Level Free Settings | Streaming Configuration |
 |:---:|:---:|:---:|
-| ASR(语音识别) | FunASR(本地) | 👍XunfeiStreamASR(讯飞流式) |
-| LLM(大模型) | glm-4-flash(智谱) | 👍qwen-flash(阿里百炼) |
-| VLLM(视觉大模型) | glm-4v-flash(智谱) | 👍qwen3.5-flash(阿里百炼) |
-| TTS(语音合成) | EdgeTTS(微软) | 👍HuoshanDoubleStreamTTS(火山流式) |
-| Intent(意图识别) | function_call(函数调用) | function_call(函数调用) |
-| Memory(记忆功能) | mem_local_short(本地短期记忆) | mem_local_short(本地短期记忆) |
+| ASR(Speech Recognition) | FunASR(Local) | 👍XunfeiStreamASR(Xunfei Streaming) |
+| LLM(Large Model) | glm-4-flash(Zhipu) | 👍qwen-flash(Alibaba Bailian) |
+| VLLM(Vision Large Model) | glm-4v-flash(Zhipu) | 👍qwen3.5-flash(Alibaba Bailian) |
+| TTS(Speech Synthesis) | EdgeTTS(Microsoft) | 👍HuoshanDoubleStreamTTS(Volcano Streaming) |
+| Intent(Intent Recognition) | function_call(Function calling) | function_call(Function calling) |
+| Memory(Memory function) | mem_local_short(Local short-term memory) | mem_local_short(Local short-term memory) |
 
-如果您关心各组件的耗时，请查阅[小智各组件性能测试报告](https://github.com/xinnan-tech/xiaozhi-performance-research)，可按报告中的测试方法在您的环境中实际测试。
+If you are concerned about the latency of each component, please refer to the [Xiaozhi Component Performance Test Report](https://github.com/xinnan-tech/xiaozhi-performance-research), and test in your own environment following the test methods in the report.
 
-#### 🔧 测试工具
-本项目提供以下测试工具，帮助您验证系统和选择合适的模型：
+#### 🔧 Testing Tools
+This project provides the following testing tools to help you verify the system and choose suitable models:
 
-| 工具名称 | 位置 | 使用方法 | 功能说明 |
+| Tool Name | Location | Usage Method | Function Description |
 |:---:|:---|:---:|:---:|
-| 音频交互测试工具 | main》test-voice》test_page.html | 在 `main/test-voice` 执行 `python -m http.server 8006`，然后访问 `http://127.0.0.1:8006/test_page.html` | 测试音频播放和接收功能，验证浏览器端语音交互链路是否正常 |
-| 模型响应测试工具 | main》xiaozhi-server》performance_tester.py | 执行 `python performance_tester.py` | 测试ASR(语音识别)、LLM(大模型)、VLLM(视觉模型)、TTS(语音合成)等核心模块的响应速度 |
+| Audio Interaction Test Tool | main/test-voice/test_page.html | In `main/test-voice`, run `python -m http.server 8006`, then open `http://127.0.0.1:8006/test_page.html` | Tests audio playback and reception functions, verifies the voice interaction flow |
+| Model Response Test Tool | main/xiaozhi-server/performance_tester.py | Execute `python performance_tester.py` | Tests response speed of core modules such as ASR(speech recognition), LLM(large model), VLLM(vision model), TTS(speech synthesis) |
 
-> 💡 提示：测试模型速度时，只会测试配置了密钥的模型。
-
----
-## 数据流向图 🔀
-![数据流向图](docs/images/deploy2.png)
+> 💡 Note: When testing model speed, only models with configured keys will be tested.
 
 ---
+## Data Flow Diagram 🔀
+![Data Flow Diagram](./docs/images/deploy2.png)
 
-## 产品生态 👬
+---
 
-小智是一个生态，当你使用这个产品时，也可以看看其他在这个生态圈的[优秀项目](https://github.com/78/xiaozhi-esp32/blob/main/README_zh.md#%E7%9B%B8%E5%85%B3%E5%BC%80%E6%BA%90%E9%A1%B9%E7%9B%AE)，下列是一些本项目常用组件/项目，可选择搭配使用。
+## Product Ecosystem 👬
+Xiaozhi is an ecosystem. When using this product, you can also check out other [excellent projects](https://github.com/78/xiaozhi-esp32/blob/main/README.md) in this ecosystem, and the following are some components/projects commonly used by this project, which you can choose to use together.
 
 <table>
   <thead>
     <tr>
-      <th align="center">类别</th>
-      <th>项目</th>
-      <th>用途</th>
+      <th align="center">Category</th>
+      <th>Project</th>
+      <th>Purpose</th>
     </tr>
   </thead>
   <tbody>
     <tr>
-      <td align="center" rowspan="4">终端入口</td>
+      <td align="center" rowspan="4">Terminal Entry</td>
       <td><a href="https://github.com/78/xiaozhi-esp32">78/xiaozhi-esp32</a></td>
-      <td>小智 ESP32 设备固件，本项目为其提供后端服务</td>
+      <td>Xiaozhi ESP32 device firmware, this project provides backend services for it</td>
     </tr>
     <tr>
       <td><a href="https://github.com/huangjunsen0406/py-xiaozhi">huangjunsen0406/py-xiaozhi</a></td>
-      <td>基于 Python 的跨平台多模态客户端，支持 Windows、macOS、Linux 和 ARM 嵌入式设备</td>
+      <td>Python-based cross-platform multimodal client, supports Windows, macOS, Linux and ARM embedded devices</td>
     </tr>
     <tr>
       <td><a href="https://github.com/xinnan-tech/xiaozhi-mobile">xiaozhi-mobile</a></td>
-      <td>手机上的语音对话客户端，支持 Android、iOS、鸿蒙，需配合本项目部署</td>
+      <td>Voice dialogue client on mobile phones, supports Android, iOS and HarmonyOS, needs to be deployed together with this project</td>
     </tr>
     <tr>
       <td><a href="https://github.com/xinnan-tech/xiaozhi-digital-human">xiaozhi-digital-human</a></td>
-      <td>数字人客户端，装在一台 Linux 盒子里即可自动唤醒和对话</td>
+      <td>Digital human client, install it on a Linux box and it can wake up and talk automatically</td>
     </tr>
     <tr>
-      <td align="center">接入网关</td>
+      <td align="center">Access Gateway</td>
       <td><a href="https://github.com/xinnan-tech/xiaozhi-mqtt-gateway">xiaozhi-mqtt-gateway</a></td>
-      <td>MQTT+UDP 接入网关，支持后端 WebSocket 程序动态负载均衡</td>
+      <td>MQTT+UDP access gateway, supports dynamic load balancing of backend WebSocket programs</td>
     </tr>
     <tr>
-      <td align="center" rowspan="4">能力扩展</td>
+      <td align="center" rowspan="4">Capability Extension</td>
       <td><a href="https://github.com/xinnan-tech/mcp-endpoint-server">mcp-endpoint-server</a></td>
-      <td>MCP 接入点服务器，用于注册自定义 MCP 服务，拓展本项目的工具调用</td>
+      <td>MCP access point server, used to register custom MCP services and extend this project's tool calling</td>
     </tr>
     <tr>
       <td><a href="https://github.com/xinnan-tech/voiceprint-api">voiceprint-api</a></td>
-      <td>基于 3D-Speaker 的声纹识别服务，用于识别设备前的说话人</td>
+      <td>Voiceprint recognition service based on 3D-Speaker, used to identify the speaker in front of the device</td>
     </tr>
     <tr>
       <td><a href="https://github.com/xinnan-tech/xiaozhi-AutoGLM-mcp">xiaozhi-AutoGLM-mcp</a></td>
-      <td>基于 Open-AutoGLM 的 MCP 服务，让小智语音操控安卓手机</td>
+      <td>MCP service based on Open-AutoGLM, lets Xiaozhi control Android phones by voice</td>
     </tr>
     <tr>
       <td><a href="https://github.com/xinnan-tech/xiaozhi-action-web">xiaozhi-action-web</a></td>
-      <td>展厅场景的网页交互，把语音指令转成前端页面操作</td>
+      <td>Web interaction for exhibition hall scenarios, turns voice commands into frontend page operations</td>
     </tr>
   </tbody>
 </table>
 
 ---
 
-## 组件列表 📋
+## Component List 📋
 
-| 组件 / 功能 | 功能说明 | 支持的平台 | 免费平台 |
+| Component / Function | Function Description | Supported Platforms | Free Platforms |
 |:---|:---|:---|:---|
-| LLM 语言模型 | 智能对话 | OpenAI 接口：阿里百炼、火山引擎、DeepSeek、智谱、科大讯飞、LM Studio<br>其他接口：阿里百炼应用、Gemini、Ollama、Dify、FastGPT、Coze、Xinference、HomeAssistant | 智谱、Gemini、科大讯飞 |
-| VLLM 视觉模型 | 多模态交互 | OpenAI 接口：阿里百炼、智谱ChatGLMVLLM、科大讯飞 | 智谱ChatGLMVLLM |
-| TTS 语音合成 | 流式语音合成 | 接口调用：EdgeTTS、科大讯飞、火山引擎、腾讯云、阿里云及百炼、CosyVoiceSiliconflow、TTS302AI、CozeCnTTS、CustomTTS、OpenAITTS、MinimaxTTS<br>本地服务：FishSpeech、GPT_SOVITS_V2、GPT_SOVITS_V3、IndexStreamTTS、PaddleSpeechTTS | EdgeTTS、CosyVoiceSiliconflow(部分)、IndexStreamTTS、PaddleSpeechTTS、FishSpeech、GPT_SOVITS_V2、GPT_SOVITS_V3 |
-| VAD 语音活动检测 | 检测人声起止，区分说话与静音 | SileroVAD | SileroVAD |
-| ASR 语音识别 | 流式语音识别，支持多语言识别和语音处理 | 本地使用：FunASR、SherpaASR、SherpaParaformerASR、VoskASR<br>接口调用：FunASRServer、火山引擎、科大讯飞、腾讯云、阿里云及百炼、百度云、OpenAI ASR、GroqASR、Qwen3ASRFlash | FunASR、SherpaASR、SherpaParaformerASR、VoskASR、FunASRServer |
-| Voiceprint 声纹识别 | 多用户声纹注册、管理和识别；与ASR并行处理，实时识别说话人身份并传递给LLM进行个性化回应 | voiceprint-api（基于 3D-Speaker） | voiceprint-api |
-| Memory 记忆存储 | 具备记忆总结功能 | mem0ai（接口调用，1000次/月额度）、[powermem](./docs/powermem-integration.md)（本地总结，OceanBase开源，支持智能检索）、mem_local_short（本地总结）、nomem（无记忆模式）、mem_report_only（只上报聊天记录，不做记忆总结，仅智控台模式） | mem_local_short、nomem、mem_report_only |
-| Intent 意图识别 | 外挂的大模型意图识别、大模型自主函数调用，提供插件化意图处理机制 | intent_llm（通过大模型识别意图，通用性强）、function_call（通过大模型函数调用完成意图，速度快，效果好）、nointent（不进行意图识别，直接返回对话结果） | 选用的LLM免费即免费 |
-| RAG 检索增强生成 | 让大模型判断需要调度知识库后再回答，提供更准确的对话回复 | ragflow（根据切片、分词消耗的token收费） | 选用的LLM和向量模型免费即免费 |
-| Tool Call 工具调用 | 拓展设备与服务端的工具能力 | 客户端IOT协议、客户端MCP协议、服务端MCP协议、MCP接入点协议、自定义工具函数 | 选用的LLM免费即免费 |
+| LLM Language Models | Intelligent dialogue | OpenAI interface: Alibaba Bailian, Volcano Engine, DeepSeek, Zhipu, iFLYTEK, LM Studio<br>Other interfaces: Alibaba Bailian application, Gemini, Ollama, Dify, FastGPT, Coze, Xinference, HomeAssistant | Zhipu, Gemini, iFLYTEK |
+| VLLM Vision Models | Multimodal interaction | OpenAI interface: Alibaba Bailian, Zhipu ChatGLMVLLM, iFLYTEK | Zhipu ChatGLMVLLM |
+| TTS Speech Synthesis | Streaming speech synthesis | Interface calls: EdgeTTS, iFLYTEK, Volcano Engine, Tencent Cloud, Alibaba Cloud and Bailian, CosyVoiceSiliconflow, TTS302AI, CozeCnTTS, CustomTTS, OpenAITTS, MinimaxTTS<br>Local services: FishSpeech, GPT_SOVITS_V2, GPT_SOVITS_V3, IndexStreamTTS, PaddleSpeechTTS | EdgeTTS, CosyVoiceSiliconflow(partial), IndexStreamTTS, PaddleSpeechTTS, FishSpeech, GPT_SOVITS_V2, GPT_SOVITS_V3 |
+| VAD Voice Activity Detection | Detects the start and end of human voice, distinguishes speech from silence | SileroVAD | SileroVAD |
+| ASR Speech Recognition | Streaming speech recognition, supports multi-language recognition and voice processing | Local use: FunASR, SherpaASR, SherpaParaformerASR, VoskASR<br>Interface calls: FunASRServer, Volcano Engine, iFLYTEK, Tencent Cloud, Alibaba Cloud and Bailian, Baidu Cloud, OpenAI ASR, GroqASR, Qwen3ASRFlash | FunASR, SherpaASR, SherpaParaformerASR, VoskASR, FunASRServer |
+| Voiceprint Recognition | Supports multi-user voiceprint registration, management, and recognition, processes in parallel with ASR, real-time speaker identity recognition and passes to LLM for personalized responses | voiceprint-api (based on 3D-Speaker) | voiceprint-api |
+| Memory Storage | With memory summarization functionality | mem0ai (interface calls, 1000 times/month quota), [powermem](./docs/powermem-integration.md) (local summarization, OceanBase open source, supports intelligent retrieval), mem_local_short (local summarization), nomem (no memory mode), mem_report_only (only reports chat records, no memory summarization, Smart Console mode only) | mem_local_short, nomem, mem_report_only |
+| Intent Recognition | Supports pluggable external LLM intent recognition and autonomous LLM function calling, provides plugin-based intent processing mechanism | intent_llm (recognizes intent through large models, strong generalization), function_call (completes intent through large model function calling, fast speed, good effect), nointent (does not perform intent recognition, directly returns dialogue result) | Free if the chosen LLM is free |
+| RAG Retrieval-Augmented Generation | Enables LLM to judge whether to schedule the knowledge base before answering, providing more accurate dialog responses | ragflow (Charged based on tokens consumed for slicing and word segmentation) | Free if the chosen LLM and embedding model are free |
+| Tool Call | Extends the tool capabilities of devices and the server | Client IOT protocol, client MCP protocol, server MCP protocol, MCP access point protocol, custom tool functions | Free if the chosen LLM is free |
 
-实际上，任何支持 OpenAI 接口调用的 LLM / VLLM 均可接入使用。
+In fact, any LLM / VLLM that supports OpenAI interface calls can be integrated and used.
 ---
 
-## 鸣谢 🙏
+## Acknowledgments 🙏
 
-| Logo | 项目/公司 | 说明 |
+| Logo | Project/Company | Description |
 |:---:|:---:|:---|
-| <img src="./docs/images/logo_bailing.png" width="160"> | [百聆语音对话机器人](https://github.com/wwbin2017/bailing) | 本项目受[百聆语音对话机器人](https://github.com/wwbin2017/bailing)启发，并在其基础上实现 |
-| <img src="./docs/images/logo_tenclass.png" width="160"> | [十方融海](https://www.tenclass.com/) | 感谢[十方融海](https://www.tenclass.com/)为小智生态制定了标准的通讯协议、多设备兼容性方案及高并发场景实践示范；为本项目提供了全链路技术文档支持 |
-| <img src="./docs/images/logo_xuanfeng.png" width="160"> | [玄凤科技](https://github.com/Eric0308) | 感谢[玄凤科技](https://github.com/Eric0308)贡献函数调用框架、MCP通信协议及插件化调用机制的实现代码，通过标准化的指令调度体系与动态扩展能力，显著提升了前端设备(IoT)的交互效率和功能延展性 |
-| <img src="./docs/images/logo_junsen.png" width="160"> | [huangjunsen](https://github.com/huangjunsen0406) | 感谢[huangjunsen](https://github.com/huangjunsen0406) 贡献`智控台移动端`模块，实现了跨平台移动设备的高效控制与实时交互，大幅提升了系统在移动场景下的操作便捷性和管理效率 |
-| <img src="./docs/images/logo_huiyuan.png" width="160"> | [汇远设计](http://ui.kwd988.net/) | 感谢[汇远设计](http://ui.kwd988.net/)为本项目提供专业视觉解决方案，用其服务超千家企业的设计实战经验，赋能本项目产品用户体验 |
-| <img src="./docs/images/logo_qinren.png" width="160"> | [西安勤人信息科技](https://www.029app.com/) | 感谢[西安勤人信息科技](https://www.029app.com/)深化本项目视觉体系，确保整体设计风格在多场景应用中的一致性和扩展性 |
-| <img src="./docs/images/logo_contributors.png" width="160"> | [代码贡献者](https://github.com/xinnan-tech/xiaozhi-esp32-server/graphs/contributors) | 感谢[所有代码贡献者](https://github.com/xinnan-tech/xiaozhi-esp32-server/graphs/contributors)贡献者，你们的付出让项目更加健壮和强大。 |
+| <img src="./docs/images/logo_bailing.png" width="160"> | [Bailing Voice Dialogue Robot](https://github.com/wwbin2017/bailing) | This project is inspired by [Bailing Voice Dialogue Robot](https://github.com/wwbin2017/bailing) and implemented on its basis |
+| <img src="./docs/images/logo_tenclass.png" width="160"> | [Tenclass](https://www.tenclass.com/) | Thanks to [Tenclass](https://www.tenclass.com/) for formulating standard communication protocols, multi-device compatibility solutions, and high-concurrency scenario practice demonstrations for the Xiaozhi ecosystem; providing full-link technical documentation support for this project |
+| <img src="./docs/images/logo_xuanfeng.png" width="160"> | [Xuanfeng Technology](https://github.com/Eric0308) | Thanks to [Xuanfeng Technology](https://github.com/Eric0308) for contributing function calling framework, MCP communication protocol, and plugin-based calling mechanism implementation code. Through standardized instruction scheduling system and dynamic expansion capabilities, it significantly improves the interaction efficiency and functional extensibility of frontend devices (IoT) |
+| <img src="./docs/images/logo_junsen.png" width="160"> | [huangjunsen](https://github.com/huangjunsen0406) | Thanks to [huangjunsen](https://github.com/huangjunsen0406) for contributing the `Smart Control Console Mobile` module, which enables efficient control and real-time interaction across mobile devices, significantly enhancing the system's operational convenience and management efficiency in mobile scenarios. |
+| <img src="./docs/images/logo_huiyuan.png" width="160"> | [Huiyuan Design](http://ui.kwd988.net/) | Thanks to [Huiyuan Design](http://ui.kwd988.net/) for providing professional visual solutions for this project, using their design practical experience serving over a thousand enterprises to empower this project's product user experience |
+| <img src="./docs/images/logo_qinren.png" width="160"> | [Xi'an Qinren Information Technology](https://www.029app.com/) | Thanks to [Xi'an Qinren Information Technology](https://www.029app.com/) for deepening this project's visual system, ensuring consistency and extensibility of overall design style in multi-scenario applications |
+| <img src="./docs/images/logo_contributors.png" width="160"> | [Code Contributors](https://github.com/xinnan-tech/xiaozhi-esp32-server/graphs/contributors) | Thanks to [all code contributors](https://github.com/xinnan-tech/xiaozhi-esp32-server/graphs/contributors), your efforts have made the project more robust and powerful. |
 
 ---
 
-## 贡献指南 🤝
+## Contribution Guide 🤝
 
-如果你是一名软件开发者，这里有一份[《致开发者的公开信》](docs/contributor_open_letter.md)，欢迎加入！
+If you are a software developer, here is an [Open Letter to Developers](./docs/contributor_open_letter.md). Welcome to join!
 
 ---
 

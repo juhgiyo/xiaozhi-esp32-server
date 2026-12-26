@@ -1,63 +1,65 @@
-登录AutoDL，租赁镜像
-选择镜像:
+# Fish Speech Integration Guide
+
+Log in to AutoDL and rent an instance.
+Choose this image:
 ```
 PyTorch / 2.1.0 / 3.10(ubuntu22.04) / cuda 12.1
 ```
 
-机器开机后，设置学术加速
+After the machine starts, enable academic network acceleration:
 ```
 source /etc/network_turbo
 ```
 
-进入工作目录
+Go to the working directory:
 ```
 cd autodl-tmp/
 ```
 
-拉取项目
+Clone the project:
 ```
 git clone https://gitclone.com/github.com/fishaudio/fish-speech.git ; cd fish-speech
 ```
 
-安装依赖
+Install the dependencies:
 ```
 pip install -e.
 ```
 
-如果报错，安装portaudio
+If you get an error, install portaudio:
 ```
 apt-get install portaudio19-dev -y
 ```
 
-安装后执行
+After installation, run:
 ```
 pip install torch==2.3.1 torchvision==0.18.1 torchaudio==2.3.1 --index-url https://download.pytorch.org/whl/cu121
 ```
 
-下载模型
+Download the model:
 ```
 cd tools
 python download_models.py 
 ```
 
-下载完模型后运行接口
+After downloading the model, run the API:
 ```
 python -m tools.api_server --listen 0.0.0.0:6006 
 ```
 
-然后用浏览器去到autodl实例页面
+Then open the AutoDL instance page in your browser:
 ```
 https://autodl.com/console/instance/list
 ```
 
-如下图点击你刚才机器的`自定义服务`按钮，开启端口转发服务
-![自定义服务](images/fishspeech/autodl-01.png)
+As shown below, click the `Custom service` (`自定义服务`) button for your machine to enable port forwarding.
+![Custom service](images/fishspeech/autodl-01.png)
 
-端口转发服务设置完成后，你本地电脑打开网址`http://localhost:6006/`，就可以访问fish-speech的接口了
-![服务预览](images/fishspeech/autodl-02.png)
+Once port forwarding is set up, open `http://localhost:6006/` on your local computer to access the fish-speech API.
+![Service preview](images/fishspeech/autodl-02.png)
 
 
-如果你是单模块部署，核心配置如下
+If you use the single-module deployment, the core configuration is as follows. `reference_text` must be the exact transcript of the reference audio, so it stays in Chinese for the bundled recording. If you use your own recording, replace both values.
 ```
 selected_module:
   TTS: FishSpeech
@@ -69,4 +71,4 @@ TTS:
     api_url: "http://127.0.0.1:6006/v1/tts"
 ```
 
-然后重启服务
+Then restart the service.
