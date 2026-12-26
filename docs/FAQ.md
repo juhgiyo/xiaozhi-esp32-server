@@ -98,6 +98,18 @@ VAD:
 1. [Component speed testing guide](./performance_tester.md)<br/>
 2. [Regularly published test results](https://github.com/xinnan-tech/xiaozhi-performance-research)<br/>
 
-### 12. For more questions, contact us 💬
+### 12. How do I make Xiaozhi reply in the language I speak? 🌍
+
+Set the language to `Auto`. Xiaozhi then follows you when you switch languages, even within one conversation.
+
+- **Console**: open `Config Role` for the agent, choose `Auto` under `Select Language`, and save. Then restart the device. The voice list shows only the voices marked as multilingual, such as `EdgeTTS female - Ava`. New agents start with `Auto` if they use Ava, which is the default voice. Existing agents keep their language.
+- **Configuration file**: set `language: Auto` under the TTS you use in `config.yaml`. It is already set for `EdgeTTS`.
+
+Two other parts also need to support the languages you speak:
+
+- **Voice**: a voice made for one language cannot read the others properly. If you know that a voice in the console speaks many languages, add `Auto` to its languages, for example `Auto, English`.
+- **Speech recognition**: the default FunASR (SenseVoice) recognizes Mandarin, Cantonese, English, Japanese, and Korean, and its `language` must stay `auto`. For other languages, use a service such as OpenAI speech recognition.
+
+### 13. For more questions, contact us 💬
 
 You can submit your question in [issues](https://github.com/xinnan-tech/xiaozhi-esp32-server/issues).

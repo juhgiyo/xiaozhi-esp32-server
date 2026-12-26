@@ -13,7 +13,7 @@ from typing import Dict, Any, TYPE_CHECKING
 if TYPE_CHECKING:
     from core.connection import ConnectionHandler
 from config.logger import setup_logging
-from core.utils.util import get_output_language
+from core.utils.util import get_output_language, is_auto_language
 from jinja2 import Template
 
 TAG = __name__
@@ -254,9 +254,10 @@ class PromptManager:
         # The cache key must cover every rendering input: the emoji switch and changes
         # to the device prompt, or an outdated prompt would be used
         emoji_enabled = kwargs.get("emoji_enabled", True)
+        language = get_output_language(self.config)
         prompt_hash = hashlib.md5(user_prompt.encode("utf-8")).hexdigest()[:8]
         enhanced_cache_key = (
-            f"enhanced_prompt:{device_id}:{emoji_enabled}:{prompt_hash}"
+            f"enhanced_prompt:{device_id}:{emoji_enabled}:{language}:{prompt_hash}"
         )
         cached_prompt = self.cache_manager.get(
             self.CacheType.DEVICE_PROMPT, enhanced_cache_key
@@ -285,7 +286,6 @@ class PromptManager:
                         or ""
                     )
 
-            language = get_output_language(self.config)
             self.logger.bind(tag=TAG).debug(f"Selected language: {language}")
 
             # Replace the template variables
@@ -303,6 +303,7 @@ class PromptManager:
                 client_ip=client_ip,
                 dynamic_context=self.context_data,
                 language=language,
+                auto_language=is_auto_language(self.config),
                 *args,
                 **kwargs,
             )

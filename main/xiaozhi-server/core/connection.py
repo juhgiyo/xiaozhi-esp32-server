@@ -20,6 +20,7 @@ from core.utils.util import (
     check_vad_update,
     check_asr_update,
     filter_sensitive_info,
+    SYSTEM_NOTICE,
 )
 from typing import Dict, Any
 from collections import deque
@@ -1289,7 +1290,7 @@ class ConnectionHandler:
             self.dialogue.put(
                 Message(
                     role="user",
-                    content="[System notice] The maximum number of tool calls has been reached. Give the final answer directly, based on all the information you have so far. Do not try to call any more tools.",
+                    content=f"{SYSTEM_NOTICE} The maximum number of tool calls has been reached. Give the final answer directly, based on all the information you have so far. Do not try to call any more tools.",
                 )
             )
 

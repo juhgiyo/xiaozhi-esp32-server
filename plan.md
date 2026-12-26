@@ -45,6 +45,14 @@ One PR per task. Confirm that a task has landed before starting the next.
   - The test page sets the connection status from a flag instead of searching the status text
   - The docs use the names that the English console shows
 
+## Next: Features
+
+- [x] **6. Reply in the language the user speaks** (#14). Blocked by: 5
+  - `Auto` as an output language, next to fixed languages. It is a language of the multilingual voices, so the web console and the mobile app need no changes
+  - Default for new agents and for `EdgeTTS` in `config.yaml`. Existing agents keep their language
+  - Text that the server sends in the role of the user, such as the closing prompt, must not change the language
+  - The prompt cache takes the language into account
+
 ## Open decision: Docker images
 
 `docker-compose.yml`, `docker-compose_all.yml`, and `docker-setup.sh` still use the images and downloads published by upstream. Those images do not contain this fork's changes, and they do not recognize `your-...` placeholders. The fork needs to publish its own images and point these files to them.
