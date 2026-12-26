@@ -86,7 +86,7 @@ class LLMProvider(LLMProviderBase):
                 logger.bind(tag=TAG).error(
                     f"code={responses.status_code}, message={responses.message}, see the documentation: https://help.aliyun.com/zh/model-studio/developer-reference/error-code"
                 )
-                yield "【阿里百练API服务响应异常】"
+                yield "[Alibaba Cloud Bailian API service error]"
             else:
                 full_text = getattr(getattr(responses, "output", None), "text", "")
                 logger.bind(tag=TAG).info(

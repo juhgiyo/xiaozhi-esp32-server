@@ -13,19 +13,10 @@ from typing import Dict, Any, TYPE_CHECKING
 if TYPE_CHECKING:
     from core.connection import ConnectionHandler
 from config.logger import setup_logging
+from core.utils.util import get_output_language
 from jinja2 import Template
 
 TAG = __name__
-
-WEEKDAY_MAP = {
-    "Monday": "星期一",
-    "Tuesday": "星期二",
-    "Wednesday": "星期三",
-    "Thursday": "星期四",
-    "Friday": "星期五",
-    "Saturday": "星期六",
-    "Sunday": "星期日",
-}
 
 EMOJI_List = [
     "😶",
@@ -157,7 +148,7 @@ class PromptManager:
             from core.utils.util import get_ip_info
 
             ip_info = get_ip_info(client_ip, self.logger)
-            city = ip_info.get("city", "未知位置")
+            city = ip_info.get("city", "Unknown location")
             location = f"{city}"
 
             # Store it in the cache
@@ -165,7 +156,7 @@ class PromptManager:
             return location
         except Exception as e:
             self.logger.bind(tag=TAG).error(f"Failed to get the location information: {e}")
-            return "未知位置"
+            return "Unknown location"
 
     def _get_weather_info(self, conn: "ConnectionHandler", location: str) -> str:
         """Get the weather information"""
@@ -191,7 +182,7 @@ class PromptManager:
             async def _call():
                 try:
                     result_holder.append(
-                        await get_weather(conn, location=location, lang="zh_CN")
+                        await get_weather(conn, location=location, lang="en_US")
                     )
                 except Exception as e:
                     exception_holder.append(e)
@@ -209,11 +200,11 @@ class PromptManager:
                 weather_report = result.result
                 self.cache_manager.set(self.CacheType.WEATHER, location, weather_report)
                 return weather_report
-            return "天气信息获取失败"
+            return "Could not get the weather information"
 
         except Exception as e:
             self.logger.bind(tag=TAG).error(f"Failed to get the weather information: {e}")
-            return "天气信息获取失败"
+            return "Could not get the weather information"
 
     def update_context_info(self, conn, client_ip: str):
         """Update the context information synchronously"""
@@ -294,13 +285,7 @@ class PromptManager:
                         or ""
                     )
 
-            # Get the language selected for TTS, Chinese by default
-            language = (
-                self.config.get("TTS", {})
-                .get(self.config.get("selected_module", {}).get("TTS", ""), {})
-                .get("language")
-                or "中文"
-            )
+            language = get_output_language(self.config)
             self.logger.bind(tag=TAG).debug(f"Selected language: {language}")
 
             # Replace the template variables

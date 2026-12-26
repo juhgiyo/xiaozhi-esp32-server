@@ -18,6 +18,11 @@ logging.basicConfig(level=logging.WARNING)
 description = "Large language model performance test"
 
 
+# LLM providers put this in the reply when the service fails, for example
+# "[Service error]"
+SERVICE_ERROR_MARK = "service error]"
+
+
 class LLMPerformanceTester:
     def __init__(self, config):
         self.config = config
@@ -26,11 +31,11 @@ class LLMPerformanceTester:
         self.test_sentences = self.config.get("module_test", {}).get(
             "test_sentences",
             [
-                "你好，我今天心情不太好，能安慰一下我吗？",
-                "帮我查一下明天的天气如何？",
-                "我想听一个有趣的故事，你能给我讲一个吗？",
-                "现在几点了？今天是星期几？",
-                "我想设置一个明天早上8点的闹钟提醒我开会",
+                "Hi, I'm not in a good mood today. Can you cheer me up?",
+                "What's the weather like tomorrow?",
+                "I'd like to hear a funny story. Can you tell me one?",
+                "What time is it? What day of the week is it today?",
+                "Set an alarm for 8 a.m. tomorrow to remind me of a meeting",
             ],
         )
         self.results = {}
@@ -45,21 +50,22 @@ class LLMPerformanceTester:
                 content = f.read()
                 # Replace the template variables with test values
                 content = content.replace(
-                    "{{base_prompt}}", "你是小智，一个聪明可爱的AI助手"
+                    "{{base_prompt}}", "You are Xiaozhi, a smart and lovable AI assistant"
                 )
+                content = content.replace("{{language}}", "English")
                 content = content.replace(
                     "{{emojiList}}", "😀,😃,😄,😁,😊,😍,🤔,😮,😱,😢,😭,😴,😵,🤗,🙄"
                 )
-                content = content.replace("{{current_time}}", "2024年8月17日 12:30:45")
-                content = content.replace("{{today_date}}", "2024年8月17日")
-                content = content.replace("{{today_weekday}}", "星期六")
-                content = content.replace("{{lunar_date}}", "甲辰年七月十四")
-                content = content.replace("{{local_address}}", "北京市")
-                content = content.replace("{{weather_info}}", "今天晴，25-32℃")
+                content = content.replace("{{current_time}}", "12:30")
+                content = content.replace("{{today_date}}", "2024-08-17")
+                content = content.replace("{{today_weekday}}", "Saturday")
+                content = content.replace("{{lunar_date}}", "Year of the Dragon (2024), month 7, day 14")
+                content = content.replace("{{local_address}}", "Beijing")
+                content = content.replace("{{weather_info}}", "Sunny today, 25-32℃")
                 return content
         except Exception as e:
             print(f"Could not load the system prompt file: {e}")
-            return "你是小智，一个聪明可爱的AI助手。请用温暖友善的语气回复用户。"
+            return "You are Xiaozhi, a smart and lovable AI assistant. Reply to the user in a warm and friendly tone."
 
     def _collect_response_sync(self, llm, messages, llm_name, sentence_start):
         """Helper that collects the response data synchronously"""
@@ -88,8 +94,7 @@ class LLMPerformanceTester:
                 # Check whether the chunk contains an error message
                 chunk_str = str(chunk)
                 if (
-                    "异常" in chunk_str
-                    or "错误" in chunk_str
+                    SERVICE_ERROR_MARK in chunk_str.lower()
                     or "502" in chunk_str.lower()
                 ):
                     error_msg = chunk_str.lower()
@@ -111,8 +116,7 @@ class LLMPerformanceTester:
                 "502" in error_msg
                 or "bad gateway" in error_msg
                 or "error code: 502" in error_msg
-                or "异常" in str(e)
-                or "错误" in str(e)
+                or SERVICE_ERROR_MARK in error_msg
             ):
                 raise e
             # For other errors, partial results can be returned

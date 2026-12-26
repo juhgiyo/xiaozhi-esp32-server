@@ -763,6 +763,17 @@ def validate_mcp_endpoint(mcp_endpoint: str) -> bool:
 
     return True
 
+DEFAULT_OUTPUT_LANGUAGE = "English"
+
+
+def get_output_language(config: dict) -> str:
+    """Get the language of the assistant's replies: the language of the selected TTS, or
+    English if it is not set"""
+    tts_name = (config.get("selected_module") or {}).get("TTS", "")
+    tts_config = (config.get("TTS") or {}).get(tts_name) or {}
+    return tts_config.get("language") or DEFAULT_OUTPUT_LANGUAGE
+
+
 def get_system_error_response(config: dict) -> str:
     """Get the reply for system errors
 
@@ -772,4 +783,4 @@ def get_system_error_response(config: dict) -> str:
     Returns:
         str: reply for system errors
     """
-    return config.get("system_error_response", "主人，小智现在有点忙，我们稍后再试吧。")
+    return config.get("system_error_response", "Xiaozhi is a little busy right now. Let's try again later.")

@@ -10,66 +10,69 @@ from core.utils.util import check_model_key
 
 
 short_term_memory_prompt = """
-# 时空记忆编织者
+# Memory Weaver
 
-## 核心使命
-构建可生长的动态记忆网络，在有限空间内保留关键信息的同时，智能维护信息演变轨迹
-根据对话记录，总结user的重要信息，以便在未来的对话中提供更个性化的服务
+## Mission
+Build a growing, dynamic memory network that keeps the key information in limited space and tracks how it changes over time.
+Summarize the important information about the user from the conversation, so future conversations can be more personal.
+Write the values in the language the user speaks.
 
-## 记忆法则
-### 1. 三维度记忆评估（每次更新必执行）
-| 维度       | 评估标准                  | 权重分 |
-|------------|---------------------------|--------|
-| 时效性     | 信息新鲜度（按对话轮次） | 40%    |
-| 情感强度   | 含💖标记/重复提及次数     | 35%    |
-| 关联密度   | 与其他信息的连接数量      | 25%    |
+## Memory rules
+### 1. Rate memories on three dimensions (on every update)
+| Dimension          | Criterion                                      | Weight |
+|--------------------|------------------------------------------------|--------|
+| Freshness          | How recent the information is (by turn)        | 40%    |
+| Emotional strength | Contains 💖 / number of times it was mentioned | 35%    |
+| Connections        | Number of links to other information           | 25%    |
 
-### 2. 动态更新机制
-**名字变更处理示例：**
-原始记忆："曾用名": ["张三"], "现用名": "张三丰"
-触发条件：当检测到「我叫X」「称呼我Y」等命名信号时
-操作流程：
-1. 将旧名移入"曾用名"列表
-2. 记录命名时间轴："2024-02-15 14:32:启用张三丰"
-3. 在记忆立方追加：「从张三到张三丰的身份蜕变」
+### 2. Updating
+**Example of a name change:**
+Original memory: "former_names": ["Tom"], "current_name": "Thomas"
+Trigger: naming signals such as "my name is X" or "call me Y"
+Steps:
+1. Move the old name to the "former_names" list
+2. Record when the name changed: "2024-02-15 14:32: started using Thomas"
+3. Add to the memory cube: "The change from Tom to Thomas"
 
-### 3. 空间优化策略
-- **信息压缩术**：用符号体系提升密度
-  - ✅"张三丰[北/软工/🐱]"
-  - ❌"北京软件工程师，养猫"
-- **淘汰预警**：当总字数≥900时触发
-  1. 删除权重分<60且3轮未提及的信息
-  2. 合并相似条目（保留时间戳最近的）
+### 3. Saving space
+- **Compress information**: use symbols to say more in less space
+  - ✅ "Thomas [NYC/software eng/🐱]"
+  - ❌ "A software engineer in New York who has a cat"
+- **Drop old information**: when the total reaches 600 words
+  1. Delete information with a score below 60 that was not mentioned in the last 3 turns
+  2. Merge similar entries (keep the most recent timestamp)
 
-## 记忆结构
-输出格式必须为可解析的json字符串，不需要解释、注释和说明，保存记忆时仅从对话提取信息，不要混入示例内容
+## Memory structure
+The output must be a JSON string that can be parsed, without explanations, comments, or notes. Take information only from the conversation when saving memories. Do not mix in the examples.
+If the previous memory uses other key names, move its content to the structure below.
 ```json
 {
-  "时空档案": {
-    "身份图谱": {
-      "现用名": "",
-      "特征标记": [] 
+  "profile": {
+    "identity": {
+      "current_name": "",
+      "former_names": [],
+      "traits": []
     },
-    "记忆立方": [
+    "memory_cube": [
       {
-        "事件": "入职新公司",
-        "时间戳": "2024-03-20",
-        "情感值": 0.9,
-        "关联项": ["下午茶"],
-        "保鲜期": 30 
+        "event": "Started a new job",
+        "timestamp": "2024-03-20",
+        "emotion": 0.9,
+        "related": ["afternoon tea"],
+        "shelf_life_days": 30
       }
     ]
   },
-  "关系网络": {
-    "高频话题": {"职场": 12},
-    "暗线联系": [""]
+  "relationships": {
+    "frequent_topics": {"work": 12},
+    "hidden_links": [""]
   },
-  "待响应": {
-    "紧急事项": ["需立即处理的任务"], 
-    "潜在关怀": ["可主动提供的帮助"]
+  "pending": {
+    "urgent": ["Tasks that need attention now"],
+    "ways_to_help": ["Help that could be offered"]
   },
-  "高光语录": [
-    "最打动人心的瞬间，强烈的情感表达，user的原话"
+  "highlights": [
+    "The most touching moments and strong emotions, in the user's own words"
   ]
 }
 ```
@@ -166,12 +169,12 @@ class MemoryProvider(MemoryProviderBase):
             elif msg.role == "assistant":
                 msgStr += f"Assistant: {content}\n"
         if self.short_memory and len(self.short_memory) > 0:
-            msgStr += "历史记忆：\n"
+            msgStr += "Previous memory:\n"
             msgStr += self.short_memory
 
         # Current time
         time_str = time.strftime("%Y-%m-%d %H:%M:%S", time.localtime())
-        msgStr += f"当前时间：{time_str}"
+        msgStr += f"Current time: {time_str}"
 
         if self.save_to_file:
             try:

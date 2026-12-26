@@ -14,13 +14,13 @@ hass_get_state_function_desc = {
     "type": "function",
     "function": {
         "name": "hass_get_state",
-        "description": "获取homeassistant里设备的状态,包括查询灯光亮度、颜色、色温,媒体播放器的音量,设备的暂停、继续操作",
+        "description": "Gets the state of a device in Home Assistant, including the brightness, color, and color temperature of a light, the volume of a media player, and whether a device is paused",
         "parameters": {
             "type": "object",
             "properties": {
                 "entity_id": {
                     "type": "string",
-                    "description": "需要操作的设备id,homeassistant里的entity_id",
+                    "description": "ID of the device: its entity_id in Home Assistant",
                 }
             },
             "required": ["entity_id"],
@@ -32,7 +32,7 @@ hass_set_state_function_desc = {
     "type": "function",
     "function": {
         "name": "hass_set_state",
-        "description": "设置homeassistant里设备的状态,包括开、关,调整灯光亮度、颜色、色温,调整播放器的音量,设备的暂停、继续、静音操作",
+        "description": "Sets the state of a device in Home Assistant: turn it on or off, change the brightness, color, or color temperature of a light, change the volume of a player, or pause, resume, or mute a device",
         "parameters": {
             "type": "object",
             "properties": {
@@ -41,27 +41,27 @@ hass_set_state_function_desc = {
                     "properties": {
                         "type": {
                             "type": "string",
-                            "description": "需要操作的动作,打开设备:turn_on,关闭设备:turn_off,增加亮度:brightness_up,降低亮度:brightness_down,设置亮度:brightness_value,增加音量:volume_up,降低音量:volume_down,设置音量:volume_set,设置色温:set_kelvin,设置颜色:set_color,设备暂停:pause,设备继续:continue,静音/取消静音:volume_mute",
+                            "description": "Action to run. Turn on: turn_on, turn off: turn_off, brighter: brightness_up, dimmer: brightness_down, set the brightness: brightness_value, louder: volume_up, quieter: volume_down, set the volume: volume_set, set the color temperature: set_kelvin, set the color: set_color, pause: pause, resume: continue, mute or unmute: volume_mute",
                         },
                         "input": {
                             "type": "integer",
-                            "description": "只有在设置音量,设置亮度时候才需要,有效值为1-100,对应音量和亮度的1%-100%",
+                            "description": "Needed only when setting the volume or brightness. Valid values are 1 to 100, for 1% to 100%",
                         },
                         "is_muted": {
                             "type": "string",
-                            "description": "只有在设置静音操作时才需要,设置静音的时候该值为true,取消静音时该值为false",
+                            "description": "Needed only for muting: true to mute, false to unmute",
                         },
                         "rgb_color": {
                             "type": "array",
                             "items": {"type": "integer"},
-                            "description": "只有在设置颜色时需要,这里填目标颜色的rgb值",
+                            "description": "Needed only when setting the color: the RGB value of the target color",
                         },
                     },
                     "required": ["type"],
                 },
                 "entity_id": {
                     "type": "string",
-                    "description": "需要操作的设备id,homeassistant里的entity_id",
+                    "description": "ID of the device: its entity_id in Home Assistant",
                 },
             },
             "required": ["state", "entity_id"],
@@ -77,9 +77,9 @@ async def hass_get_state(conn: "ConnectionHandler", entity_id=""):
         return ActionResponse(Action.REQLLM, ha_response, None)
     except httpx.TimeoutException:
         logger.bind(tag=TAG).error("Timed out getting the Home Assistant state")
-        return ActionResponse(Action.ERROR, "请求超时", None)
+        return ActionResponse(Action.ERROR, "The request timed out", None)
     except Exception as e:
-        error_msg = f"执行Home Assistant操作失败"
+        error_msg = f"The Home Assistant operation failed"
         logger.bind(tag=TAG).error(error_msg)
         return ActionResponse(Action.ERROR, error_msg, None)
 
@@ -93,9 +93,9 @@ async def hass_set_state(conn: "ConnectionHandler", entity_id="", state=None):
         return ActionResponse(Action.REQLLM, ha_response, None)
     except httpx.TimeoutException:
         logger.bind(tag=TAG).error("Timed out setting the Home Assistant state")
-        return ActionResponse(Action.ERROR, "请求超时", None)
+        return ActionResponse(Action.ERROR, "The request timed out", None)
     except Exception as e:
-        error_msg = f"执行Home Assistant操作失败"
+        error_msg = f"The Home Assistant operation failed"
         logger.bind(tag=TAG).error(error_msg)
         return ActionResponse(Action.ERROR, error_msg, None)
 
@@ -111,13 +111,13 @@ async def handle_hass_get_state(conn: "ConnectionHandler", entity_id):
         response = await client.get(url, headers=headers)
 
     if response.status_code == 200:
-        responsetext = "设备状态:" + response.json()["state"] + " "
+        responsetext = "Device state: " + response.json()["state"] + " "
         logger.bind(tag=TAG).info(f"API response: {response.json()}")
 
         if "media_title" in response.json()["attributes"]:
             responsetext = (
                 responsetext
-                + "正在播放的是:"
+                + "Now playing: "
                 + str(response.json()["attributes"]["media_title"])
                 + " "
             )
@@ -125,18 +125,18 @@ async def handle_hass_get_state(conn: "ConnectionHandler", entity_id):
         if isinstance(volume_level, (int, float)):
             # volume_level ranges from 0 to 1. Convert it to a percentage (1 to 100,
             # same as volume_set)
-            responsetext = responsetext + "音量是:" + f"{round(volume_level * 100)}%" + " "
+            responsetext = responsetext + "Volume: " + f"{round(volume_level * 100)}%" + " "
         if "color_temp_kelvin" in response.json()["attributes"]:
             responsetext = (
                 responsetext
-                + "色温是:"
+                + "Color temperature: "
                 + str(response.json()["attributes"]["color_temp_kelvin"])
                 + " "
             )
         if "rgb_color" in response.json()["attributes"]:
             responsetext = (
                 responsetext
-                + "rgb颜色是:"
+                + "RGB color: "
                 + str(response.json()["attributes"]["rgb_color"])
                 + " "
             )
@@ -145,11 +145,11 @@ async def handle_hass_get_state(conn: "ConnectionHandler", entity_id):
             # brightness ranges from 0 to 255. Convert it to a percentage (1 to 100,
             # same as brightness_pct). A light that is on reports at least 1%
             percent = max(1, round(brightness * 100 / 255)) if brightness > 0 else 0
-            responsetext = responsetext + "亮度是:" + f"{percent}%" + " "
+            responsetext = responsetext + "Brightness: " + f"{percent}%" + " "
         logger.bind(tag=TAG).info(f"Query response: {responsetext}")
         return responsetext
     else:
-        return f"切换失败，错误码: {response.status_code}"
+        return f"Failed to get the state, error code: {response.status_code}"
 
 
 async def handle_hass_set_state(conn: "ConnectionHandler", entity_id, state):
@@ -163,12 +163,12 @@ async def handle_hass_set_state(conn: "ConnectionHandler", entity_id, state):
     if len(domains) > 1:
         domain = domains[0]
     else:
-        return "执行失败，错误的设备id"
+        return "Failed: the device ID is wrong"
     action = ""
     arg = ""
     value = ""
     if state["type"] == "turn_on":
-        description = "设备已打开"
+        description = "The device is on"
         if domain == "cover":
             action = "open_cover"
         elif domain == "vacuum":
@@ -176,7 +176,7 @@ async def handle_hass_set_state(conn: "ConnectionHandler", entity_id, state):
         else:
             action = "turn_on"
     elif state["type"] == "turn_off":
-        description = "设备已关闭"
+        description = "The device is off"
         if domain == "cover":
             action = "close_cover"
         elif domain == "vacuum":
@@ -184,50 +184,50 @@ async def handle_hass_set_state(conn: "ConnectionHandler", entity_id, state):
         else:
             action = "turn_off"
     elif state["type"] == "brightness_up":
-        description = "灯光已调亮"
+        description = "The light is brighter now"
         action = "turn_on"
         arg = "brightness_step_pct"
         value = 10
     elif state["type"] == "brightness_down":
-        description = "灯光已调暗"
+        description = "The light is dimmer now"
         action = "turn_on"
         arg = "brightness_step_pct"
         value = -10
     elif state["type"] == "brightness_value":
-        description = f"亮度已调整到{state['input']}"
+        description = f"The brightness is set to {state['input']}"
         action = "turn_on"
         arg = "brightness_pct"
         value = state["input"]
     elif state["type"] == "set_color":
-        description = f"颜色已调整到{state['rgb_color']}"
+        description = f"The color is set to {state['rgb_color']}"
         action = "turn_on"
         arg = "rgb_color"
         value = state["rgb_color"]
     elif state["type"] == "set_kelvin":
-        description = f"色温已调整到{state['input']}K"
+        description = f"The color temperature is set to {state['input']}K"
         action = "turn_on"
         arg = "kelvin"
         value = state["input"]
     elif state["type"] == "volume_up":
-        description = "音量已调大"
+        description = "The volume is up"
         action = state["type"]
     elif state["type"] == "volume_down":
-        description = "音量已调小"
+        description = "The volume is down"
         action = state["type"]
     elif state["type"] == "volume_set":
-        description = f"音量已调整到{state['input']}"
+        description = f"The volume is set to {state['input']}"
         action = state["type"]
         arg = "volume_level"
         value = state["input"]
         if state["input"] >= 1:
             value = state["input"] / 100
     elif state["type"] == "volume_mute":
-        description = f"设备已静音"
+        description = f"The device is muted"
         action = state["type"]
         arg = "is_volume_muted"
         value = state["is_muted"]
     elif state["type"] == "pause":
-        description = f"设备已暂停"
+        description = f"The device is paused"
         action = state["type"]
         if domain == "media_player":
             action = "media_pause"
@@ -236,13 +236,13 @@ async def handle_hass_set_state(conn: "ConnectionHandler", entity_id, state):
         if domain == "vacuum":
             action = "pause"
     elif state["type"] == "continue":
-        description = f"设备已继续"
+        description = f"The device has resumed"
         if domain == "media_player":
             action = "media_play"
         if domain == "vacuum":
             action = "start"
     else:
-        return f"{domain} {state['type']}功能尚未支持"
+        return f"{state['type']} is not supported for {domain} yet"
 
     if arg == "":
         data = {
@@ -262,4 +262,4 @@ async def handle_hass_set_state(conn: "ConnectionHandler", entity_id, state):
     if response.status_code == 200:
         return description
     else:
-        return f"设置失败，错误码: {response.status_code}"
+        return f"Failed to change the state, error code: {response.status_code}"

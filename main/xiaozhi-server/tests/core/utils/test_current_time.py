@@ -27,15 +27,16 @@ def test_get_current_date_format_is_iso():
 
 
 @freeze_time("2026-09-02 10:30:00")  # 2026-09-02 is a Wednesday
-def test_get_current_weekday_returns_chinese_label():
-    assert current_time.get_current_weekday() == "星期三"
+def test_get_current_weekday_returns_english_name():
+    assert current_time.get_current_weekday() == "Wednesday"
 
 
-def test_weekday_map_has_all_seven_days():
-    assert set(current_time.WEEKDAY_MAP.keys()) == {
-        "Monday", "Tuesday", "Wednesday", "Thursday",
-        "Friday", "Saturday", "Sunday",
-    }
+def test_weekday_names_start_on_monday():
+    assert len(current_time.WEEKDAY_NAMES) == 7
+    for day in range(7, 14):  # 2026-09-07 is a Monday
+        with freeze_time(f"2026-09-{day:02d} 10:30:00"):
+            expected = datetime(2026, 9, day).strftime("%A")
+            assert current_time.get_current_weekday() == expected
 
 
 @freeze_time("2026-09-02 10:30:00")
@@ -46,12 +47,19 @@ def test_get_current_time_info_returns_four_tuple():
     time_str, date_str, weekday, lunar = info
     assert time_str == "10:30"
     assert date_str == "2026-09-02"
-    assert weekday == "星期三"
-    assert "年" in lunar  # lunar output contains "年"
+    assert weekday == "Wednesday"
+    assert lunar == "Year of the Horse (2026), month 7, day 21"
 
 
 @freeze_time("2026-09-02 10:30:00")
-def test_get_current_lunar_date_contains_year():
-    """cnlunar should produce a string containing 年 character."""
+def test_get_current_lunar_date_is_in_english():
     lunar = current_time.get_current_lunar_date()
-    assert "年" in lunar
+    assert lunar == "Year of the Horse (2026), month 7, day 21"
+
+
+@freeze_time("2025-08-01 10:30:00")
+def test_lunar_leap_month_is_named():
+    assert (
+        current_time.get_current_lunar_date()
+        == "Year of the Snake (2025), leap month 6, day 8"
+    )

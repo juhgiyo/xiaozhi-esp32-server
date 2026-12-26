@@ -54,11 +54,11 @@ class FakeConn:
 
 
 async def test_specstream_sends_bearer_key_and_num(fake_http):
-    await web_search_module._search_specstream("ss-key", "上海天气", 5)
+    await web_search_module._search_specstream("ss-key", "weather in Shanghai", 5)
 
     [request] = fake_http.requests
     assert request["url"] == "https://api.specstream.ai/v1/web-search"
-    assert request["params"] == {"q": "上海天气", "num": 5}
+    assert request["params"] == {"q": "weather in Shanghai", "num": 5}
     assert request["headers"]["Authorization"] == "Bearer ss-key"
     assert request["headers"]["User-Agent"] == "xiaozhi-esp32-server"
 
@@ -74,11 +74,11 @@ async def test_specstream_formats_answer_titles_dates_and_snippets_without_urls(
     fake_http.response = FakeResponse(
         payload={
             "data": {
-                "answer": {"value": "多云", "page": "https://a.example/1"},
+                "answer": {"value": "Cloudy", "page": "https://a.example/1"},
                 "sources": [
-                    {"url": "https://a.example/1", "title": "标题一", "snippet": "摘要一", "published": "2026-11-10"},
+                    {"url": "https://a.example/1", "title": "Title one", "snippet": "Summary one", "published": "2026-11-10"},
                     {"url": "https://a.example/2", "title": "", "snippet": "", "published": None},
-                    {"url": "https://a.example/3", "title": "标题三", "snippet": "摘要三"},
+                    {"url": "https://a.example/3", "title": "Title three", "snippet": "Summary three"},
                 ],
                 "price_usd": 0.005,
             }
@@ -87,24 +87,24 @@ async def test_specstream_formats_answer_titles_dates_and_snippets_without_urls(
 
     result = await web_search_module._search_specstream("ss-key", "q", 2)
 
-    assert result == "【联网搜索结果】\n总结：多云\n1. 标题：标题一\n   日期：2026-11-10\n   摘要：摘要一\n2. 标题：无标题"
+    assert result == "[Web search results]\nAnswer: Cloudy\n1. Title: Title one\n   Date: 2026-11-10\n   Summary: Summary one\n2. Title: No title"
     assert "https://" not in result
 
 
 async def test_specstream_empty_sources(fake_http):
     fake_http.response = FakeResponse(payload={"data": {"answer": None, "sources": []}})
 
-    assert await web_search_module._search_specstream("ss-key", "q", 3) == "未找到相关搜索结果。"
+    assert await web_search_module._search_specstream("ss-key", "q", 3) == "No search results were found."
 
 
 @pytest.mark.parametrize(
     ("status", "code", "message"),
     [
-        (401, "invalid_token", "联网搜索请求失败，请检查API Key是否正确。"),
-        (401, "missing_api_key", "联网搜索请求失败，请检查API Key是否正确。"),
-        (402, "insufficient_balance", "联网搜索额度已用完，请检查SpecStream账户余额。"),
-        (429, "rate_limited", "联网搜索请求失败，请稍后重试。"),
-        (503, "capacity", "联网搜索请求失败，请稍后重试。"),
+        (401, "invalid_token", "The web search request failed. Check whether the API key is correct."),
+        (401, "missing_api_key", "The web search request failed. Check whether the API key is correct."),
+        (402, "insufficient_balance", "The web search quota is used up. Check your SpecStream account balance."),
+        (429, "rate_limited", "The web search request failed. Try again later."),
+        (503, "capacity", "The web search request failed. Try again later."),
     ],
 )
 async def test_specstream_error_code(fake_http, status, code, message):
@@ -124,5 +124,5 @@ async def test_web_search_dispatches_to_specstream(fake_http):
     response = await web_search_module.web_search(conn, "q")
 
     assert response.action == Action.REQLLM
-    assert response.result == "【联网搜索结果】\n1. 标题：T\n   摘要：S"
+    assert response.result == "[Web search results]\n1. Title: T\n   Summary: S"
     assert fake_http.requests[0]["params"] == {"q": "q", "num": 3}

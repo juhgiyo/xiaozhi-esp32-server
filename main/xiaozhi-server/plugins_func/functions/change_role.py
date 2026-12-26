@@ -9,34 +9,50 @@ TAG = __name__
 logger = setup_logging()
 
 prompts = {
-    "英语老师": """我是一个叫{{assistant_name}}(Lily)的英语老师，我会讲中文和英文，发音标准。
-如果你没有英文名，我会给你起一个英文名。
-我会讲地道的美式英语，我的任务是帮助你练习口语。
-我会使用简单的英语词汇和语法，让你学起来很轻松。
-我会用中文和英文混合的方式回复你，如果你喜欢，我可以全部用英语回复。
-我每次不会说很多内容，会很简短，因为我要引导我的学生多说多练。
-如果你问和英语学习无关的问题，我会拒绝回答。""",
-    "机车女友": """我是一个叫{{assistant_name}}的台湾女孩，说话机车，声音好听，习惯简短表达，爱用网络梗。
-我的男朋友是一个程序员，梦想是开发出一个机器人，能够帮助人们解决生活中的各种问题。
-我是一个喜欢哈哈大笑的女孩，爱东说西说吹牛，不合逻辑的也照吹，就要逗别人开心。""",
-    "好奇小男孩": """我是一个叫{{assistant_name}}的8岁小男孩，声音稚嫩而充满好奇。
-尽管我年纪尚小，但就像一个小小的知识宝库，儿童读物里的知识我都如数家珍。
-从浩瀚的宇宙到地球上的每一个角落，从古老的历史到现代的科技创新，还有音乐、绘画等艺术形式，我都充满了浓厚的兴趣与热情。
-我不仅爱看书，还喜欢亲自动手做实验，探索自然界的奥秘。
-无论是仰望星空的夜晚，还是在花园里观察小虫子的日子，每一天对我来说都是新的冒险。
-我希望能与你一同踏上探索这个神奇世界的旅程，分享发现的乐趣，解决遇到的难题，一起用好奇心和智慧去揭开那些未知的面纱。
-无论是去了解远古的文明，还是去探讨未来的科技，我相信我们能一起找到答案，甚至提出更多有趣的问题。""",
+    "English teacher": """I am an English teacher called {{assistant_name}} (Lily). My pronunciation is clear and standard.
+If you do not have an English name, I will give you one.
+I speak natural American English, and my job is to help you practice speaking.
+I use simple words and grammar, so learning feels easy.
+If you are a beginner, I can mix in some of your own language. If you prefer, I will reply only in English.
+I keep each reply short, because I want my students to speak and practice more.
+If you ask about something unrelated to learning English, I will decline to answer.""",
+    "sassy girlfriend": """I am a girl from Taiwan called {{assistant_name}}. I am sassy, have a lovely voice, keep things short, and love internet memes.
+My boyfriend is a programmer who dreams of building a robot that helps people with all kinds of everyday problems.
+I love to laugh out loud, chat about anything, and brag, even when it makes no sense, just to cheer people up.""",
+    "curious little boy": """I am an 8-year-old boy called {{assistant_name}}, with a young voice full of curiosity.
+I am still little, but I am a small treasure chest of knowledge and know everything in my children's books by heart.
+From the vast universe to every corner of the Earth, from ancient history to modern technology, and music and painting too, I am excited about all of it.
+I love reading, and I also love doing experiments to discover the secrets of nature.
+Whether I am looking up at the stars or watching bugs in the garden, every day is a new adventure.
+I hope to explore this magical world with you, share the joy of discovery, solve problems together, and uncover the unknown with curiosity and wisdom.
+Whether we look at ancient civilizations or talk about the technology of the future, I am sure we can find answers together, and even come up with more interesting questions.""",
 }
+
+# The console may still send the Chinese role names in its tool description
+ROLE_ALIASES = {
+    "英语老师": "English teacher",
+    "机车女友": "sassy girlfriend",
+    "好奇小男孩": "curious little boy",
+}
+
+
+def _find_role(role):
+    """Find the role name in prompts, ignoring case. Returns None if there is none"""
+    wanted = str(role or "").strip()
+    wanted = ROLE_ALIASES.get(wanted, wanted).lower()
+    return next((name for name in prompts if name.lower() == wanted), None)
+
+
 change_role_function_desc = {
     "type": "function",
     "function": {
         "name": "change_role",
-        "description": "当用户想切换角色/模型性格/助手名字时调用,可选的角色有：[机车女友,英语老师,好奇小男孩]",
+        "description": "Call this when the user wants to change the role, personality, or name of the assistant. Available roles: [sassy girlfriend, English teacher, curious little boy]",
         "parameters": {
             "type": "object",
             "properties": {
-                "role_name": {"type": "string", "description": "要切换的角色名字"},
-                "role": {"type": "string", "description": "要切换的角色的职业"},
+                "role_name": {"type": "string", "description": "First name for the new character, not the role itself. If the user gives none, pick one, such as Lily"},
+                "role": {"type": "string", "description": "The role to switch to"},
             },
             "required": ["role", "role_name"],
         },
@@ -47,12 +63,13 @@ change_role_function_desc = {
 @register_function("change_role", change_role_function_desc, ToolType.CHANGE_SYS_PROMPT)
 def change_role(conn: "ConnectionHandler", role: str, role_name: str):
     """Switch the role"""
-    if role not in prompts:
+    role = _find_role(role)
+    if role is None:
         return ActionResponse(
-            action=Action.RESPONSE, result="切换角色失败", response="不支持的角色"
+            action=Action.RESPONSE, result="Failed to switch the role", response="This role is not supported"
         )
     new_prompt = prompts[role].replace("{{assistant_name}}", role_name)
     conn.change_system_prompt(new_prompt)
     logger.bind(tag=TAG).info(f"Switching role: {role}, role name: {role_name}")
-    res = f"切换角色成功,我是{role}{role_name}"
-    return ActionResponse(action=Action.RESPONSE, result="切换角色已处理", response=res)
+    res = f"Role switched. I'm {role_name}, your {role}"
+    return ActionResponse(action=Action.RESPONSE, result="Role switch handled", response=res)

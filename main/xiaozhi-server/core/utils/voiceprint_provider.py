@@ -13,7 +13,7 @@ logger = setup_logging()
 
 # Display name used when no voiceprint matches. It is only passed to the LLM and never
 # treated as a real identity.
-UNKNOWN_SPEAKER_NAME = "未知说话人"
+UNKNOWN_SPEAKER_NAME = "Unknown speaker"
 
 
 class SpeakerIdentification(NamedTuple):

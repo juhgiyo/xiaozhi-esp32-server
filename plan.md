@@ -14,17 +14,20 @@ One PR per task. Confirm that a task has landed before starting the next.
   - Change placeholders to `your-...` **and** update every check that looks for `你` or `你的`, in one PR. Keep accepting the Chinese placeholders, because existing user configs contain them
   - Python checks now share `config/placeholder.py`, and the Java check is in `RAGFlowAdapter.java`. Checks were in: `app.py`, `config/manage_api_client.py`, `core/http_server.py`, `core/api/ota_handler.py`, `core/api/shared_mcp_handler.py`, `core/utils/util.py`, `core/providers/tools/unified_tool_handler.py`, `core/providers/tools/mcp_endpoint/mcp_endpoint_handler.py`, `performance_tester/`, and `tests/`
   - Add English wake words and exit commands alongside the Chinese ones, and match them without regard to case, spaces, or punctuation
-- [ ] **3. Python server (`main/xiaozhi-server`)** (#3). Blocked by: 2
+- [x] **3. Python server (`main/xiaozhi-server`)** (#3). Blocked by: 2
   - Two PRs: 3a, then 3b
   - [x] 3a. Comments, docstrings, logs, error messages, tests, and the performance tester
-  - [ ] 3b. Prompts, tool descriptions, and spoken replies (changes behavior, so test conversations). Blocked by: 3a
-  - The default reply language is still Chinese: `prompt_manager.py` falls back to `中文` when the TTS `language` is not set. Change it in 3b
-  - Also in 3b: tool results returned to the LLM, the test sentences in `performance_tester/`, and its check for `异常` / `错误` in LLM output, which must change together with the provider replies it detects
+  - [x] 3b. Prompts, tool descriptions, and spoken replies (changes behavior, so test conversations). Blocked by: 3a
+  - Replies are in English unless the TTS setting `language` says otherwise. The default Edge voice and the recorded prompts in `config/assets` are English too
+  - Text to speech now also splits sentences at the English period
+  - Chinese role names and news categories still work as input
   - Log and endpoint messages must match the samples in the docs (see below)
 - [ ] **4. Java API (`main/manager-api`)** (#4). Blocked by: 2
   - Comments, logs, and messages, including `application.yml` and `application-dev.yml`
   - Update the failure messages compared in `AgentChatSummaryServiceImpl.java` together with where they are produced
   - New Liquibase migration for the Chinese model, provider, and plugin names in the database. It also adds the English wake words and exit commands from task 2, because deployments with the console read them from `sys_params`. **Never edit existing changelog files**: Liquibase checks their checksums
+  - Deployments with the console also get the reply language, agent prompts, and tool descriptions from the console (`ConfigServiceImpl.java` and the database), so they can still reply in Chinese until this task is done. Change the defaults to English here
+  - Translate `DEFAULT_SUMMARY_PROMPT` in `OpenAIStyleLLMServiceImpl.java`
 - [ ] **5. Web, mobile, and test page** (#5). Blocked by: 4
   - `manager-web`, `manager-mobile`, `test-voice`, including their `.env` files
   - Change the web fallback locale from `zh_CN` to `en`
@@ -43,12 +46,13 @@ One PR per task. Confirm that a task has landed before starting the next.
 - Language-specific logic (such as Chinese punctuation splitting for TTS) and its test inputs
 - News source names in `CHANNEL_MAP`, which are configuration keys (also `news_sources` in `config.yaml`)
 - Transcripts that must match reference audio
+- Chinese role names and news categories accepted as input, and the zodiac names used to read lunar dates
 
 ## Text the docs already show in English
 
 The docs from task 1 quote these messages in English, but the code still prints Chinese until the task shown.
 
-Task 3a is done, so only the task 4 row is still open.
+Task 3 is done, so only the task 4 row is still open.
 
 | Message in the docs | Printed by | Task |
 | --- | --- | --- |

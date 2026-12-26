@@ -3,7 +3,7 @@ import copy
 from aiohttp import web
 from config.logger import setup_logging
 from core.api.base_handler import BaseHandler
-from core.utils.util import get_vision_url, is_valid_image_file
+from core.utils.util import get_output_language, get_vision_url, is_valid_image_file
 from core.utils.vllm import create_instance
 from config.config_loader import get_private_config_from_api
 from core.utils.auth import AuthToken
@@ -127,7 +127,9 @@ class VisionHandler(BaseHandler):
                 vllm_type, current_config["VLLM"][select_vllm_module]
             )
 
-            result = vllm.response(question, image_base64)
+            result = vllm.response(
+                question, image_base64, get_output_language(current_config)
+            )
 
             return_json = {
                 "success": True,

@@ -42,18 +42,18 @@ class IntentProvider(IntentProviderBase):
         """
 
         # Build the function descriptions
-        functions_desc = "可用的函数列表：\n"
+        functions_desc = "Available functions:\n"
         for func in functions_list:
             func_info = func.get("function", {})
             name = func_info.get("name", "")
             desc = func_info.get("description", "")
             params = func_info.get("parameters", {})
 
-            functions_desc += f"\n函数名: {name}\n"
-            functions_desc += f"描述: {desc}\n"
+            functions_desc += f"\nFunction name: {name}\n"
+            functions_desc += f"Description: {desc}\n"
 
             if params:
-                functions_desc += "参数:\n"
+                functions_desc += "Parameters:\n"
                 for param_name, param_info in params.get("properties", {}).items():
                     param_desc = param_info.get("description", "")
                     param_type = param_info.get("type", "")
@@ -62,64 +62,64 @@ class IntentProvider(IntentProviderBase):
             functions_desc += "---\n"
 
         prompt = (
-            "【严格格式要求】你必须只能返回JSON格式，绝对不能返回任何自然语言！\n\n"
-            "你是一个意图识别助手。请分析用户的最后一句话，判断用户意图并调用相应的函数。\n\n"
-            "【重要规则】以下类型的查询请直接返回result_for_context，无需调用函数：\n"
-            "- 询问当前时间（如：现在几点、当前时间、查询时间等）\n"
-            "- 询问今天日期（如：今天几号、今天星期几、今天是什么日期等）\n"
-            "- 询问今天农历（如：今天农历几号、今天什么节气等）\n"
-            "- 询问所在城市（如：我现在在哪里、你知道我在哪个城市吗等）"
-            "系统会根据上下文信息直接构建回答。\n\n"
-            "- 如果用户使用疑问词（如'怎么'、'为什么'、'如何'）询问退出相关的问题（例如'怎么退出了？'），注意这不是让你退出，请返回 {'function_call': {'name': 'continue_chat'}\n"
-            "- 仅当用户明确使用'退出系统'、'结束对话'、'我不想和你说话了'等指令时，才触发 handle_exit_intent\n\n"
+            "[STRICT FORMAT] You must return only JSON. Never return any natural language!\n\n"
+            "You are an intent recognition assistant. Analyze the last thing the user said, work out the intent, and call the matching function.\n\n"
+            "[IMPORTANT RULES] For the following kinds of questions, return result_for_context directly without calling a function:\n"
+            "- The current time (such as: what time is it, tell me the time)\n"
+            "- The date today (such as: what is the date today, what day of the week is it)\n"
+            "- The lunar date today (such as: what is the lunar date today)\n"
+            "- The current city (such as: where am I, do you know which city I am in)\n"
+            "The system builds these answers from the context.\n\n"
+            "- If the user asks a question about exiting with words such as 'why' or 'how' (for example 'why did you exit?'), they are not asking you to exit. Return {'function_call': {'name': 'continue_chat'}}\n"
+            "- Call handle_exit_intent only when the user clearly asks to end the conversation, such as 'exit', 'goodbye', 'end the conversation', or 'I don't want to talk to you anymore'\n\n"
             f"{functions_desc}\n"
-            "处理步骤:\n"
-            "1. 分析用户输入，确定用户意图\n"
-            "2. 检查是否为上述基础信息查询（时间、日期等），如是则返回result_for_context\n"
-            "3. 从可用函数列表中选择最匹配的函数\n"
-            "4. 如果找到匹配的函数，生成对应的function_call 格式\n"
-            '5. 如果没有找到匹配的函数，返回{"function_call": {"name": "continue_chat"}}\n\n'
-            "返回格式要求：\n"
-            "1. 必须返回纯JSON格式，不要包含任何其他文字\n"
-            "2. 必须包含function_call字段\n"
-            "3. function_call必须包含name字段\n"
-            "4. 如果函数需要参数，必须包含arguments字段\n\n"
-            "示例：\n"
+            "Steps:\n"
+            "1. Analyze what the user said and work out the intent\n"
+            "2. Check whether it is one of the basic questions above (time, date, and so on). If so, return result_for_context\n"
+            "3. Choose the best matching function from the list of available functions\n"
+            "4. If a function matches, build the function_call\n"
+            '5. If no function matches, return {"function_call": {"name": "continue_chat"}}\n\n'
+            "Output requirements:\n"
+            "1. Return pure JSON without any other text\n"
+            "2. It must contain the function_call field\n"
+            "3. function_call must contain the name field\n"
+            "4. If the function needs parameters, it must contain the arguments field\n\n"
+            "Examples:\n"
             "```\n"
-            "用户: 现在几点了？\n"
-            '返回: {"function_call": {"name": "result_for_context"}}\n'
-            "```\n"
-            "```\n"
-            "用户: 当前电池电量是多少？\n"
-            '返回: {"function_call": {"name": "get_battery_level", "arguments": {"response_success": "当前电池电量为{value}%", "response_failure": "无法获取Battery的当前电量百分比"}}}\n'
+            "User: What time is it?\n"
+            'Return: {"function_call": {"name": "result_for_context"}}\n'
             "```\n"
             "```\n"
-            "用户: 当前屏幕亮度是多少？\n"
-            '返回: {"function_call": {"name": "self_screen_get_brightness"}}\n'
+            "User: What is the battery level?\n"
+            'Return: {"function_call": {"name": "get_battery_level", "arguments": {"response_success": "The battery is at {value}%", "response_failure": "Could not get the battery level"}}}\n'
             "```\n"
             "```\n"
-            "用户: 设置屏幕亮度为50%\n"
-            '返回: {"function_call": {"name": "self_screen_set_brightness", "arguments": {"brightness": 50}}}\n'
+            "User: What is the screen brightness?\n"
+            'Return: {"function_call": {"name": "self_screen_get_brightness"}}\n'
             "```\n"
             "```\n"
-            "用户: 我想结束对话\n"
-            '返回: {"function_call": {"name": "handle_exit_intent", "arguments": {"say_goodbye": "goodbye"}}}\n'
+            "User: Set the screen brightness to 50%\n"
+            'Return: {"function_call": {"name": "self_screen_set_brightness", "arguments": {"brightness": 50}}}\n'
             "```\n"
             "```\n"
-            "用户: 你好啊\n"
-            '返回: {"function_call": {"name": "continue_chat"}}\n'
+            "User: I want to end the conversation\n"
+            'Return: {"function_call": {"name": "handle_exit_intent", "arguments": {"say_goodbye": "goodbye"}}}\n'
+            "```\n"
+            "```\n"
+            "User: Hello\n"
+            'Return: {"function_call": {"name": "continue_chat"}}\n'
             "```\n\n"
-            "注意：\n"
-            "1. 只返回JSON格式，不要包含任何其他文字\n"
-            '2. 优先检查用户查询是否为基础信息（时间、日期等），如是则返回{"function_call": {"name": "result_for_context"}}，不需要arguments参数\n'
-            '3. 如果没有找到匹配的函数，返回{"function_call": {"name": "continue_chat"}}\n'
-            "4. 确保返回的JSON格式正确，包含所有必要的字段\n"
-            "5. result_for_context不需要任何参数，系统会自动从上下文获取信息\n"
-            "特殊说明：\n"
-            "- 当用户单次输入包含多个指令时（如'打开灯并且调高音量'）\n"
-            "- 请返回多个function_call组成的JSON数组\n"
-            "- 示例：{'function_calls': [{name:'light_on'}, {name:'volume_up'}]}\n\n"
-            "【最终警告】绝对禁止输出任何自然语言、表情符号或解释文字！只能输出有效JSON格式！违反此规则将导致系统错误！"
+            "Notes:\n"
+            "1. Return only JSON, without any other text\n"
+            '2. First check whether the user asks for basic information (time, date, and so on). If so, return {"function_call": {"name": "result_for_context"}} without arguments\n'
+            '3. If no function matches, return {"function_call": {"name": "continue_chat"}}\n'
+            "4. Make sure the JSON is valid and contains all required fields\n"
+            "5. result_for_context needs no parameters. The system gets the information from the context\n"
+            "Special cases:\n"
+            "- If the user gives several commands at once (such as 'turn on the light and turn up the volume')\n"
+            "- return a JSON array of several function_calls\n"
+            "- Example: {'function_calls': [{name:'light_on'}, {name:'volume_up'}]}\n\n"
+            "[FINAL WARNING] Never output any natural language, emoji, or explanations! Output only valid JSON! Breaking this rule causes a system error!"
         )
         return prompt
 
@@ -127,7 +127,7 @@ class IntentProvider(IntentProviderBase):
         """Use asyncio.to_thread to avoid blocking the event loop"""
         try:
             user_prompt = (
-                "请根据以上内容，像人类一样说话的口吻回复用户，要求简洁，请直接返回结果。用户现在说："
+                "Based on the content above, reply to the user the way a person would talk. Keep it short and return only the reply. The user now says: "
                 + original_text
             )
             # Run the synchronous blocking call in the thread pool with to_thread,
@@ -187,7 +187,7 @@ class IntentProvider(IntentProviderBase):
         plugin_config = _hass_plugin_config(conn.config.get("plugins", {}))
         devices_text = _devices_text(plugin_config.get("devices", ""))
         if devices_text:
-            hass_prompt = "\n下面是我家智能设备列表（位置，设备名，entity_id），可以通过homeassistant控制\n"
+            hass_prompt = "\nThese are the smart devices in my home (location, device name, entity_id), which can be controlled through Home Assistant\n"
             prompt_music += hass_prompt + devices_text + "\n"
 
         logger.bind(tag=TAG).debug(f"User prompt: {prompt_music}")

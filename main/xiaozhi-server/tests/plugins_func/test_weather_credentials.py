@@ -87,16 +87,17 @@ def _web_page(date_text, temp_high="13°", temp_low="9°", current_time=None):
     )
     return f"""
     <html>
-      <h1 class="c-submenu__location">杭州市</h1>
+      <h1 class="c-submenu__location">Hangzhou</h1>
       <div class="c-city-weather-current">
-        <div class="current-abstract">多云</div>
+        <div class="current-abstract">Cloudy</div>
         <div class="current-basic">
-          <div class="current-basic___item">4级 西北风</div>
-          <div class="current-basic___item">97% 相对湿度</div>
-          <div class="current-basic___item">13° 体感温度</div>
-          <div class="current-basic___item">9km 能见度</div>
-          <div class="current-basic___item">0.0mm 降水量</div>
-          <div class="current-basic___item">1009hPa 大气压</div>
+          <div class="current-basic___item">11KM/H NW</div>
+          <div class="current-basic___item">97% Humidity</div>
+          <div class="current-basic___item">Very High UV</div>
+          <div class="current-basic___item">13° Feels Like</div>
+          <div class="current-basic___item">9km Visibility</div>
+          <div class="current-basic___item">0.0mm Precipitation</div>
+          <div class="current-basic___item">1009hPa Pressure</div>
         </div>
       </div>
       {time_block}
@@ -141,32 +142,32 @@ class RecordingLogger:
 
 async def test_missing_api_key_points_at_the_application_doc():
     response = await weather_module.get_weather(
-        FakeConn({"get_weather": {"api_host": "h"}}), location="没配密钥市"
+        FakeConn({"get_weather": {"api_host": "h"}}), location="No key city"
     )
 
     assert response.action == Action.RESPONSE
     assert response.response == (
-        "尚未配置和风天气 api_key，请参考 docs/weather-integration.md 申请后填入"
+        "The QWeather api_key is not configured. See docs/weather-integration.md for how to apply for one and enter it"
     )
 
 
 async def test_missing_api_host_points_at_the_application_doc():
     response = await weather_module.get_weather(
-        FakeConn({"get_weather": {"api_key": "k"}}), location="没配主机市"
+        FakeConn({"get_weather": {"api_key": "k"}}), location="No host city"
     )
 
     assert response.action == Action.RESPONSE
     assert response.response == (
-        "尚未配置和风天气 api_host，请参考 docs/weather-integration.md 申请后填入"
+        "The QWeather api_host is not configured. See docs/weather-integration.md for how to find it and enter it"
     )
 
 
 async def test_blank_api_key_counts_as_missing():
     response = await weather_module.get_weather(
-        FakeConn({"get_weather": {"api_key": "   ", "api_host": "h"}}), location="空密钥市"
+        FakeConn({"get_weather": {"api_key": "   ", "api_host": "h"}}), location="Blank key city"
     )
 
-    assert "尚未配置和风天气 api_key" in response.response
+    assert "The QWeather api_key is not configured" in response.response
 
 
 async def test_missing_credentials_are_logged_with_the_doc_path(monkeypatch):
@@ -176,7 +177,7 @@ async def test_missing_credentials_are_logged_with_the_doc_path(monkeypatch):
     monkeypatch.setattr(weather_module, "logger", recorder)
 
     await weather_module.get_weather(
-        FakeConn({"get_weather": {"api_host": "h"}}), location="没配密钥市"
+        FakeConn({"get_weather": {"api_host": "h"}}), location="No key city"
     )
 
     assert recorder.messages, "Nothing was logged when the credentials were missing"
@@ -192,10 +193,10 @@ async def test_missing_credentials_are_not_cached():
     from core.utils.cache.manager import cache_manager, CacheType
 
     await weather_module.get_weather(
-        FakeConn({"get_weather": {"api_host": "h"}}), location="没配密钥市"
+        FakeConn({"get_weather": {"api_host": "h"}}), location="No key city"
     )
 
-    assert cache_manager.get(CacheType.WEATHER, "failed_weather_没配密钥市_zh_CN") is None
+    assert cache_manager.get(CacheType.WEATHER, "failed_weather_No key city_en_US") is None
 
 
 async def test_no_credential_leaves_the_request_out(monkeypatch):
@@ -209,7 +210,7 @@ async def test_no_credential_leaves_the_request_out(monkeypatch):
 
     monkeypatch.setattr(weather_module, "fetch_city_info", fake_city_info)
 
-    await weather_module.get_weather(FakeConn(), location="无凭据市")
+    await weather_module.get_weather(FakeConn(), location="No credentials city")
 
     assert called == []
 
@@ -222,16 +223,16 @@ async def test_no_credential_leaves_the_request_out(monkeypatch):
 def test_parse_weather_info_returns_none_when_city_name_missing():
     """Must return None when the page structure changes. If it raised, Python's message
     would be read out to the user"""
-    soup = BeautifulSoup("<html><div>没有城市名</div></html>", "html.parser")
+    soup = BeautifulSoup("<html><div>no city name</div></html>", "html.parser")
 
     assert weather_module.parse_weather_info(soup) is None
 
 
 def test_parse_weather_info_returns_none_when_forecast_icon_missing():
     html = """
-    <h1 class="c-submenu__location">杭州市</h1>
+    <h1 class="c-submenu__location">Hangzhou</h1>
     <div class="city-forecast-tabs__row">
-      <div class="date-bg"><span class="date">今天10月24日</span></div>
+      <div class="date-bg"><span class="date">Today 24 Oct</span></div>
     </div>
     """
     soup = BeautifulSoup(html, "html.parser")
@@ -245,7 +246,7 @@ def test_parse_weather_info_returns_none_when_soup_is_missing():
 
 async def test_broken_web_page_gives_a_neutral_message(monkeypatch):
     async def fake_city_info(*args, **kwargs):
-        return {"id": "1", "name": "杭州", "fxLink": "https://example.com/x.html"}
+        return {"id": "1", "name": "Hangzhou", "fxLink": "https://example.com/x.html"}
 
     async def fake_weather_data(*args, **kwargs):
         return None
@@ -258,10 +259,10 @@ async def test_broken_web_page_gives_a_neutral_message(monkeypatch):
     monkeypatch.setattr(weather_module, "fetch_weather_page", fake_page)
 
     response = await weather_module.get_weather(
-        FakeConn({"get_weather": {"api_key": "k", "api_host": "h"}}), location="页面变了市"
+        FakeConn({"get_weather": {"api_key": "k", "api_host": "h"}}), location="Changed page city"
     )
 
-    assert response.result == "暂时查不到天气数据，请稍后再试"
+    assert response.result == "No weather data is available right now. Please try again later"
     assert "AttributeError" not in str(response.result)
     assert "NoneType" not in str(response.result)
 
@@ -273,48 +274,48 @@ async def test_broken_web_page_gives_a_neutral_message(monkeypatch):
 
 def test_report_carries_the_observation_time():
     report = weather_module.build_weather_report(
-        {"name": "杭州"},
-        {"now": {"text": "多云", "obsTime": "2026-10-24T09:52+08:00"}},
+        {"name": "Hangzhou"},
+        {"now": {"text": "Cloudy", "obsTime": "2026-10-24T09:52+08:00"}},
         {"daily": []},
     )
 
-    assert "观测时间：2026-10-24 09:52+08:00" in report
+    assert "Observed at: 2026-10-24 09:52+08:00" in report
 
 
 def test_report_falls_back_to_the_top_level_update_time():
     """Without an observation time, the top-level one is when the data was updated, so
     the label must not say observation time"""
     report = weather_module.build_weather_report(
-        {"name": "杭州"},
-        {"updateTime": "2026-10-24T10:00+08:00", "now": {"text": "多云"}},
+        {"name": "Hangzhou"},
+        {"updateTime": "2026-10-24T10:00+08:00", "now": {"text": "Cloudy"}},
         {"daily": []},
     )
 
-    assert "数据更新时间：2026-10-24 10:00+08:00" in report
-    assert "观测时间" not in report
+    assert "Data updated at: 2026-10-24 10:00+08:00" in report
+    assert "Observed at" not in report
 
 
 def test_report_prefers_the_observation_time_over_the_update_time():
     report = weather_module.build_weather_report(
-        {"name": "杭州"},
+        {"name": "Hangzhou"},
         {
             "updateTime": "2026-10-24T10:00+08:00",
-            "now": {"text": "多云", "obsTime": "2026-10-24T09:52+08:00"},
+            "now": {"text": "Cloudy", "obsTime": "2026-10-24T09:52+08:00"},
         },
         {"daily": []},
     )
 
-    assert "观测时间：2026-10-24 09:52+08:00" in report
-    assert "数据更新时间" not in report
+    assert "Observed at: 2026-10-24 09:52+08:00" in report
+    assert "Data updated at" not in report
 
 
 def test_report_without_any_time_has_no_empty_line():
     report = weather_module.build_weather_report(
-        {"name": "杭州"}, {"now": {"text": "多云"}}, {"daily": []}
+        {"name": "Hangzhou"}, {"now": {"text": "Cloudy"}}, {"daily": []}
     )
 
-    assert "观测时间" not in report
-    assert "数据更新时间" not in report
+    assert "Observed at" not in report
+    assert "Data updated at" not in report
 
 
 # ---------------------------------------------------------------------------
@@ -355,9 +356,9 @@ def test_today_follows_beijing_time_not_the_server_clock(monkeypatch):
 
     assert weather_module.beijing_today() == datetime.date(2026, 10, 24)
     assert (
-        weather_module.format_forecast_date("2026-10-24") == "今天10月24日"
+        weather_module.format_forecast_date("2026-10-24") == "Today (Oct 24)"
     ), "It is already the next day in Beijing, but the report still says the 23rd"
-    assert weather_module.format_forecast_date("2026-10-25") == "明天10月25日"
+    assert weather_module.format_forecast_date("2026-10-25") == "Tomorrow (Oct 25)"
 
 
 
@@ -368,36 +369,38 @@ def test_today_follows_beijing_time_not_the_server_clock(monkeypatch):
 
 def test_forecast_date_writing_is_the_same_on_both_paths():
     today = datetime.date(2026, 10, 24)
+    fmt = weather_module.format_forecast_date
 
-    assert weather_module.format_forecast_date("2026-10-24", today) == "今天10月24日"
-    assert weather_module.format_forecast_date("今天10月24日", today) == "今天10月24日"
-    assert weather_module.format_forecast_date("2026-10-25", today) == "明天10月25日"
-    assert weather_module.format_forecast_date("周日10月25日", today) == "明天10月25日"
-    assert weather_module.format_forecast_date("2026-10-27", today) == "周二10月27日"
-    assert weather_module.format_forecast_date("周二10月27日", today) == "周二10月27日"
+    assert fmt("2026-10-24", today) == fmt("Today 24 Oct", today) == "Today (Oct 24)"
+    assert fmt("2026-10-25", today) == fmt("Sun 25 Oct", today) == "Tomorrow (Oct 25)"
+    assert fmt("2026-10-26", today) == "Day after tomorrow (Oct 26)"
+    assert fmt("2026-10-27", today) == fmt("Tue 27 Oct", today) == "Tue (Oct 27)"
 
     # Around New Year: dates on the web page have no year. If this year gives a date
     # before today, it belongs to next year
     new_year_eve = datetime.date(2026, 12, 31)
-    assert weather_module.format_forecast_date("明天1月1日", new_year_eve) == "明天1月1日"
-    assert weather_module.format_forecast_date("1月2日", new_year_eve) == "后天1月2日"
-    assert weather_module.format_forecast_date("2027-01-01", new_year_eve) == "明天1月1日"
+    assert fmt("Fri 1 Jan", new_year_eve) == "Tomorrow (Jan 1)"
+    assert fmt("2 Jan", new_year_eve) == "Day after tomorrow (Jan 2)"
+    assert fmt("2027-01-01", new_year_eve) == "Tomorrow (Jan 1)"
+
+    assert fmt("not a date", today) == "not a date"
 
 
 def test_both_paths_write_the_same_date_and_units():
     today = _today()
     iso_date = today.isoformat()
-    web_date = f"今天{today.month}月{today.day}日"
+    web_date = f"Today {today.day} {weather_module.MONTH_NAMES[today.month - 1]}"
+    report_date = weather_module.format_forecast_date(iso_date)
 
     json_report = weather_module.build_weather_report(
-        {"name": "杭州市"},
+        {"name": "Hangzhou"},
         {
             "now": {
-                "text": "多云",
+                "text": "Cloudy",
                 "temp": "13",
                 "feelsLike": "13",
                 "humidity": "97",
-                "windDir": "西北风",
+                "windDir": "NW",
                 "windScale": "4",
                 "vis": "9",
                 "pressure": "1009",
@@ -408,7 +411,7 @@ def test_both_paths_write_the_same_date_and_units():
             "daily": [
                 {
                     "fxDate": iso_date,
-                    "textDay": "中雨",
+                    "textDay": "Moderate rain",
                     "iconDay": "306",
                     "tempMax": "13",
                     "tempMin": "9",
@@ -422,35 +425,38 @@ def test_both_paths_write_the_same_date_and_units():
     )
     web_report = weather_module.format_weather_report(*parsed)
 
+    # The API gives the wind force, and the web page gives the wind speed
+    assert "Wind force: level 4" in json_report
+    assert "Wind speed: 11 km/h" in web_report
     for report in (json_report, web_report):
-        assert f"{web_date}" in report
-        assert "气温 9~13℃" in report
-        assert "能见度: 9公里" in report
-        assert "气压: 1009百帕" in report
-        assert "降水量: 0.0毫米" in report
-        assert "湿度: 97%" in report
-        assert "体感温度: 13℃" in report
-        assert "风力: 4级" in report
+        assert report_date in report
+        assert ", 9~13℃" in report
+        assert "Visibility: 9 km" in report
+        assert "Pressure: 1009 hPa" in report
+        assert "Precipitation: 0.0 mm" in report
+        assert "Humidity: 97%" in report
+        assert "Feels like: 13℃" in report
 
 
-def test_web_page_units_are_written_in_chinese():
+def test_web_page_items_use_the_names_and_units_of_the_report():
     parsed = weather_module.parse_weather_info(
-        BeautifulSoup(_web_page("今天10月24日"), "html.parser")
+        BeautifulSoup(_web_page("Today 24 Oct"), "html.parser")
     )
 
     _, _, current_basic, _, _ = parsed
-    assert current_basic["能见度"] == "9公里"
-    assert current_basic["气压"] == "1009百帕"
-    assert current_basic["降水量"] == "0.0毫米"
-    assert current_basic["湿度"] == "97%"
-    assert current_basic["体感温度"] == "13℃"
-    assert current_basic["风向"] == "西北风"
-    assert current_basic["风力"] == "4级"
+    assert current_basic["Visibility"] == "9 km"
+    assert current_basic["Pressure"] == "1009 hPa"
+    assert current_basic["Precipitation"] == "0.0 mm"
+    assert current_basic["Humidity"] == "97%"
+    assert current_basic["Feels like"] == "13℃"
+    assert current_basic["Wind direction"] == "NW"
+    assert current_basic["Wind speed"] == "11 km/h"
+    assert current_basic["UV"] == "Very High"
 
 
 def test_web_page_temperature_uses_the_same_unit_as_the_api_path():
     parsed = weather_module.parse_weather_info(
-        BeautifulSoup(_web_page("今天10月24日"), "html.parser")
+        BeautifulSoup(_web_page("Today 24 Oct"), "html.parser")
     )
 
     _, _, _, temps_list, _ = parsed
@@ -462,29 +468,29 @@ def test_web_page_carries_the_observation_time():
     """The web page path must have an observation time too, so both reports match"""
     parsed = weather_module.parse_weather_info(
         BeautifulSoup(
-            _web_page("今天10月24日", current_time="10月24日 09:52"), "html.parser"
+            _web_page("Today 24 Oct", current_time="2026-10-24 09:52"), "html.parser"
         )
     )
 
-    assert parsed[4] == "10月24日 09:52"
-    assert "观测时间：10月24日 09:52" in weather_module.format_weather_report(*parsed)
+    assert parsed[4] == "2026-10-24 09:52"
+    assert "Observed at: 2026-10-24 09:52" in weather_module.format_weather_report(*parsed)
 
 
 def test_web_page_without_a_time_element_is_not_an_error():
     """If the page structure changes and the time cannot be found, treat it as missing
     without raising"""
     parsed = weather_module.parse_weather_info(
-        BeautifulSoup(_web_page("今天10月24日"), "html.parser")
+        BeautifulSoup(_web_page("Today 24 Oct"), "html.parser")
     )
 
     assert parsed[4] is None
-    assert "观测时间" not in weather_module.format_weather_report(*parsed)
+    assert "Observed at" not in weather_module.format_weather_report(*parsed)
 
 
 def test_parse_weather_info_returns_none_without_forecast_rows():
     """If no forecast rows are found, return None as with a missing city name, instead
     of a report with an empty forecast"""
-    soup = BeautifulSoup('<h1 class="c-submenu__location">杭州市</h1>', "html.parser")
+    soup = BeautifulSoup('<h1 class="c-submenu__location">Hangzhou</h1>', "html.parser")
     assert weather_module.parse_weather_info(soup) is None
 
 
@@ -497,7 +503,7 @@ async def test_network_errors_return_none_instead_of_raising(fake_http):
 
     fake_http.responder = boom
 
-    assert await weather_module.fetch_city_info("杭州", "k", "h.example.com") is None
+    assert await weather_module.fetch_city_info("Hangzhou", "k", "h.example.com") is None
     assert await weather_module.fetch_weather_page("https://example.com/weather") is None
 
 
@@ -526,8 +532,19 @@ async def test_failure_is_remembered_so_the_next_ask_does_not_wait(monkeypatch):
     monkeypatch.setattr(weather_module, "fetch_city_info", fake_city_info)
     conn = FakeConn({"get_weather": {"api_key": "k", "api_host": "h"}})
 
-    first = await weather_module.get_weather(conn, location="失败标记市")
-    second = await weather_module.get_weather(conn, location="失败标记市")
+    first = await weather_module.get_weather(conn, location="Failure city")
+    second = await weather_module.get_weather(conn, location="Failure city")
 
     assert calls == [1]
     assert first.result == second.result
+
+
+def test_web_fallback_uses_the_english_page():
+    assert (
+        weather_module.english_page_url(
+            "https://www.qweather.com/weather/hangzhou-101210101.html"
+        )
+        == "https://www.qweather.com/en/weather/hangzhou-101210101.html"
+    )
+    english = "https://www.qweather.com/en/weather/paris-1B6D3.html"
+    assert weather_module.english_page_url(english) == english

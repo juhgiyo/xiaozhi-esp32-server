@@ -1,5 +1,6 @@
 from datetime import datetime
 import cnlunar
+from core.utils.current_time import ZODIAC_NAMES, format_lunar_date
 from plugins_func.register import register_function, ToolType, ActionResponse, Action
 
 get_lunar_function_desc = {
@@ -7,21 +8,21 @@ get_lunar_function_desc = {
     "function": {
         "name": "get_lunar",
         "description": (
-            "用于具体日期的阴历/农历和黄历信息。"
-            "用户可以指定查询内容，如：阴历日期、天干地支、节气、生肖、星座、八字、宜忌等。"
-            "如果没有指定查询内容，则默认查询干支年和农历日期。"
-            "对于'今天农历是多少'、'今天农历日期'这样的基本查询，请直接使用context中的信息，不要调用此工具。"
+            "Gets lunar calendar and Chinese almanac information for a specific date. "
+            "The user can say what to look up, such as the lunar date, heavenly stems and earthly branches, solar terms, Chinese zodiac, constellation, eight characters, or what is favorable or to be avoided. "
+            "If nothing specific is asked, look up the stem-branch year and the lunar date. "
+            "For basic questions such as 'what is the lunar date today', use the information in the context directly and do not call this tool."
         ),
         "parameters": {
             "type": "object",
             "properties": {
                 "date": {
                     "type": "string",
-                    "description": "要查询的日期，格式为YYYY-MM-DD，例如2024-01-01。如果不提供，则使用当前日期",
+                    "description": "Date to look up, in the format YYYY-MM-DD, such as 2024-01-01. The current date is used if omitted",
                 },
                 "query": {
                     "type": "string",
-                    "description": "要查询的内容，例如阴历日期、天干地支、节日、节气、生肖、星座、八字、宜忌等",
+                    "description": "What to look up, such as the lunar date, heavenly stems and earthly branches, holidays, solar terms, Chinese zodiac, constellation, eight characters, or what is favorable or to be avoided",
                 },
             },
             "required": [],
@@ -46,7 +47,7 @@ def get_lunar(date=None, query=None):
         except ValueError:
             return ActionResponse(
                 Action.REQLLM,
-                f"日期格式错误，请使用YYYY-MM-DD格式，例如：2024-01-01",
+                f"The date format is wrong. Use the format YYYY-MM-DD, such as 2024-01-01",
                 None,
             )
     else:
@@ -56,7 +57,7 @@ def get_lunar(date=None, query=None):
 
     # If query is None, use the default text
     if query is None:
-        query = "默认查询干支年和农历日期"
+        query = "the stem-branch year and the lunar date"
 
     # Try to get the lunar information from the cache
     lunar_cache_key = f"lunar_info_{current_date}"
@@ -64,21 +65,22 @@ def get_lunar(date=None, query=None):
     if cached_lunar_info:
         return ActionResponse(Action.REQLLM, cached_lunar_info, None)
 
-    response_text = f"根据以下信息回应用户的查询请求，并提供与{query}相关的信息：\n"
+    response_text = f"Answer the user's question with the information below, and give the information related to {query}. Some values are in Chinese. Translate them into the language of your reply:\n"
 
     lunar = cnlunar.Lunar(now, godType="8char")
     response_text += (
-        "农历信息：\n"
-        "%s年%s%s\n" % (lunar.lunarYearCn, lunar.lunarMonthCn[:-1], lunar.lunarDayCn)
-        + "干支: %s年 %s月 %s日\n" % (lunar.year8Char, lunar.month8Char, lunar.day8Char)
-        + "生肖: 属%s\n" % (lunar.chineseYearZodiac)
-        + "八字: %s\n"
+        "Lunar calendar:\n"
+        + format_lunar_date(lunar)
+        + "\n"
+        + "Stems and branches: year %s, month %s, day %s\n" % (lunar.year8Char, lunar.month8Char, lunar.day8Char)
+        + "Chinese zodiac: %s\n" % ZODIAC_NAMES.get(lunar.chineseYearZodiac, lunar.chineseYearZodiac)
+        + "Eight characters: %s\n"
         % (
             " ".join(
                 [lunar.year8Char, lunar.month8Char, lunar.day8Char, lunar.twohour8Char]
             )
         )
-        + "今日节日: %s\n"
+        + "Holidays today: %s\n"
         % (
             ",".join(
                 filter(
@@ -91,36 +93,36 @@ def get_lunar(date=None, query=None):
                 )
             )
         )
-        + "今日节气: %s\n" % (lunar.todaySolarTerms)
-        + "下一节气: %s %s年%s月%s日\n"
+        + "Solar term today: %s\n" % (lunar.todaySolarTerms)
+        + "Next solar term: %s %s-%s-%s\n"
         % (
             lunar.nextSolarTerm,
             lunar.nextSolarTermYear,
             lunar.nextSolarTermDate[0],
             lunar.nextSolarTermDate[1],
         )
-        + "今年节气表: %s\n"
+        + "Solar terms this year: %s\n"
         % (
             ", ".join(
                 [
-                    f"{term}({date[0]}月{date[1]}日)"
+                    f"{term}({date[0]}-{date[1]})"
                     for term, date in lunar.thisYearSolarTermsDic.items()
                 ]
             )
         )
-        + "生肖冲煞: %s\n" % (lunar.chineseZodiacClash)
-        + "星座: %s\n" % (lunar.starZodiac)
-        + "纳音: %s\n" % lunar.get_nayin()
-        + "彭祖百忌: %s\n" % (lunar.get_pengTaboo(delimit=", "))
-        + "值日: %s执位\n" % lunar.get_today12DayOfficer()[0]
-        + "值神: %s(%s)\n"
+        + "Zodiac clash: %s\n" % (lunar.chineseZodiacClash)
+        + "Constellation: %s\n" % (lunar.starZodiac)
+        + "Nayin element: %s\n" % lunar.get_nayin()
+        + "Pengzu taboos: %s\n" % (lunar.get_pengTaboo(delimit=", "))
+        + "Day officer: %s\n" % lunar.get_today12DayOfficer()[0]
+        + "Day god: %s (%s)\n"
         % (lunar.get_today12DayOfficer()[1], lunar.get_today12DayOfficer()[2])
-        + "廿八宿: %s\n" % lunar.get_the28Stars()
-        + "吉神方位: %s\n" % " ".join(lunar.get_luckyGodsDirection())
-        + "今日胎神: %s\n" % lunar.get_fetalGod()
-        + "宜: %s\n" % "、".join(lunar.goodThing[:10])
-        + "忌: %s\n" % "、".join(lunar.badThing[:10])
-        + "(默认返回干支年和农历日期；仅在要求查询宜忌信息时才返回本日宜忌)"
+        + "Lunar mansion: %s\n" % lunar.get_the28Stars()
+        + "Directions of the lucky gods: %s\n" % " ".join(lunar.get_luckyGodsDirection())
+        + "Fetal god today: %s\n" % lunar.get_fetalGod()
+        + "Favorable: %s\n" % ", ".join(lunar.goodThing[:10])
+        + "To be avoided: %s\n" % ", ".join(lunar.badThing[:10])
+        + "(By default, give the stem-branch year and the lunar date. Mention what is favorable or to be avoided only if the user asks for it)"
     )
 
     # Cache the lunar information

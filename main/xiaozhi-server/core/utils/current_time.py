@@ -6,14 +6,29 @@ Provides one way to get the time
 import cnlunar
 from datetime import datetime
 
-WEEKDAY_MAP = {
-    "Monday": "星期一",
-    "Tuesday": "星期二", 
-    "Wednesday": "星期三",
-    "Thursday": "星期四",
-    "Friday": "星期五",
-    "Saturday": "星期六",
-    "Sunday": "星期日",
+WEEKDAY_NAMES = (
+    "Monday",
+    "Tuesday",
+    "Wednesday",
+    "Thursday",
+    "Friday",
+    "Saturday",
+    "Sunday",
+)
+
+ZODIAC_NAMES = {
+    "鼠": "Rat",
+    "牛": "Ox",
+    "虎": "Tiger",
+    "兔": "Rabbit",
+    "龙": "Dragon",
+    "蛇": "Snake",
+    "马": "Horse",
+    "羊": "Goat",
+    "猴": "Monkey",
+    "鸡": "Rooster",
+    "狗": "Dog",
+    "猪": "Pig",
 }
 
 
@@ -35,8 +50,20 @@ def get_current_weekday() -> str:
     """
     Get today's day of the week
     """
-    now = datetime.now()
-    return WEEKDAY_MAP[now.strftime("%A")]
+    return WEEKDAY_NAMES[datetime.now().weekday()]
+
+
+def format_lunar_date(lunar) -> str:
+    """
+    Format a cnlunar date in English, such as
+    "Year of the Snake (2025), leap month 6, day 8"
+    """
+    zodiac = ZODIAC_NAMES.get(lunar.chineseYearZodiac, lunar.chineseYearZodiac)
+    leap = "leap " if lunar.isLunarLeapMonth else ""
+    return (
+        f"Year of the {zodiac} ({lunar.lunarYear}), "
+        f"{leap}month {lunar.lunarMonth}, day {lunar.lunarDay}"
+    )
 
 
 def get_current_lunar_date() -> str:
@@ -46,13 +73,9 @@ def get_current_lunar_date() -> str:
     try:
         now = datetime.now()
         today_lunar = cnlunar.Lunar(now, godType="8char")
-        return "%s年%s%s" % (
-            today_lunar.lunarYearCn,
-            today_lunar.lunarMonthCn[:-1],
-            today_lunar.lunarDayCn,
-        )
+        return format_lunar_date(today_lunar)
     except Exception:
-        return "农历获取失败"
+        return "Could not get the lunar date"
 
 
 def get_current_time_info() -> tuple:

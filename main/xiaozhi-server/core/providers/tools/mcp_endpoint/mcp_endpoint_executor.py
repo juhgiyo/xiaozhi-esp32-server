@@ -53,19 +53,19 @@ class MCPEndpointExecutor(ToolExecutor):
         if self._is_disabled(tool_name):
             return ActionResponse(
                 action=Action.NOTFOUND,
-                response=f"工具 {tool_name} 已禁用，未发送调用",
+                response=f"Tool {tool_name} is disabled, the call was not sent",
             )
 
         if not hasattr(conn, "mcp_endpoint_client") or not conn.mcp_endpoint_client:
             return ActionResponse(
                 action=Action.ERROR,
-                response="MCP接入点客户端未初始化",
+                response="The MCP access point client is not initialized",
             )
 
         if not await conn.mcp_endpoint_client.is_ready():
             return ActionResponse(
                 action=Action.ERROR,
-                response="MCP接入点客户端未准备就绪",
+                response="The MCP access point client is not ready",
             )
 
         try:

@@ -110,11 +110,11 @@ async def process_intent_result(
                     )
 
                     # Build the basic prompt with context
-                    context_prompt = f"""当前时间：{current_time}
-                                        今天日期：{today_date} ({today_weekday})
-                                        今天农历：{lunar_date}
+                    context_prompt = f"""Current time: {current_time}
+                                        Today's date: {today_date} ({today_weekday})
+                                        Today's lunar date: {lunar_date}
 
-                                        请根据以上信息回答用户的问题：{original_text}"""
+                                        Answer the user's question based on the information above: {original_text}"""
 
                     # Call asynchronously to avoid blocking the event loop and the audio
                     # of other devices
@@ -178,7 +178,7 @@ async def process_intent_result(
                 except Exception as e:
                     conn.logger.bind(tag=TAG).error(f"Tool call failed: {e}")
                     result = ActionResponse(
-                        action=Action.ERROR, result="工具调用超时，请一会再试下哈", response="工具调用超时，请一会再试下哈"
+                        action=Action.ERROR, result="The tool call timed out. Please try again in a moment.", response="The tool call timed out. Please try again in a moment."
                     )
 
                 # Report the tool call result
