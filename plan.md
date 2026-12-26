@@ -54,6 +54,19 @@ One PR per task. Confirm that a task has landed before starting the next.
   - Text that the server sends in the role of the user, such as the closing prompt, must not change the language
   - The prompt cache takes the language into account
 
+- [ ] **7. Stop sending data to third parties by default** (#16). Blocked by: 6
+  - Replace the IP lookup with an optional city and time zone setting, and remove the weather lookup on connection
+  - Remove the default server addresses of the mobile app
+  - The Java API sends no requests with placeholder keys. The small model follows the agent's main LLM
+- [ ] **8. Use OpenAI's built-in web search** (#17). Blocked by: 7
+  - The OpenAI LLM uses the Responses API with `web_search` and `store: false`. Other OpenAI-compatible services stay on Chat Completions
+  - Needs a test with a real OpenAI key, together with our own functions
+- [ ] **9. Make OpenAI the default provider** (#18). Blocked by: 8
+  - LLM, small model, vision, voice, and any memory or intent model. Speech recognition stays local. Existing agents keep their models
+- [ ] **10. Remove the weather, news, and web search plugins** (#19). Blocked by: 9
+  - Last, so that no default setup is left without search
+  - Existing agents lose these plugins. Agents on other LLMs then have no weather, news, or web search
+
 ## Open decision: Docker images
 
 `docker-compose.yml`, `docker-compose_all.yml`, and `docker-setup.sh` still use the images and downloads published by upstream. Those images do not contain this fork's changes, and they do not recognize `your-...` placeholders. The fork needs to publish its own images and point these files to them.
