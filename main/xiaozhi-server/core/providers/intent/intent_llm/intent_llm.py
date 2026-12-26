@@ -123,12 +123,12 @@ class IntentProvider(IntentProviderBase):
         )
         return prompt
 
-    async def replyResult(self, text: str, original_text: str):
+    async def replyResult(self, text: str, original_text: str, language: str):
         """Use asyncio.to_thread to avoid blocking the event loop"""
         try:
             user_prompt = (
-                "Based on the content above, reply to the user the way a person would talk. Keep it short and return only the reply. The user now says: "
-                + original_text
+                "Based on the content above, reply to the user the way a person would talk. Keep it short and return only the reply. "
+                f"Reply in {language}. The user now says: {original_text}"
             )
             # Run the synchronous blocking call in the thread pool with to_thread,
             # without blocking the event loop

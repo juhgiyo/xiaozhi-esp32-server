@@ -7,6 +7,7 @@ import concurrent.futures
 from typing import Dict, Optional
 import yaml
 import aiohttp
+from jinja2 import Template
 from tabulate import tabulate
 from core.utils.llm import create_instance as create_llm_instance
 from config.placeholder import is_placeholder
@@ -47,21 +48,19 @@ class LLMPerformanceTester:
                 os.path.dirname(os.path.dirname(__file__)), self.config.get("prompt_template", "agent-base-prompt.txt")
             )
             with open(prompt_file, "r", encoding="utf-8") as f:
-                content = f.read()
-                # Replace the template variables with test values
-                content = content.replace(
-                    "{{base_prompt}}", "You are Xiaozhi, a smart and lovable AI assistant"
+                template = Template(f.read())
+                # Fill in the template variables with test values
+                content = template.render(
+                    base_prompt="You are Xiaozhi, a smart and lovable AI assistant",
+                    language="English",
+                    emojiList="😀,😃,😄,😁,😊,😍,🤔,😮,😱,😢,😭,😴,😵,🤗,🙄",
+                    current_time="12:30",
+                    today_date="2024-08-17",
+                    today_weekday="Saturday",
+                    lunar_date="Year of the Dragon (2024), month 7, day 14",
+                    local_address="Beijing",
+                    weather_info="Sunny today, 25-32℃",
                 )
-                content = content.replace("{{language}}", "English")
-                content = content.replace(
-                    "{{emojiList}}", "😀,😃,😄,😁,😊,😍,🤔,😮,😱,😢,😭,😴,😵,🤗,🙄"
-                )
-                content = content.replace("{{current_time}}", "12:30")
-                content = content.replace("{{today_date}}", "2024-08-17")
-                content = content.replace("{{today_weekday}}", "Saturday")
-                content = content.replace("{{lunar_date}}", "Year of the Dragon (2024), month 7, day 14")
-                content = content.replace("{{local_address}}", "Beijing")
-                content = content.replace("{{weather_info}}", "Sunny today, 25-32℃")
                 return content
         except Exception as e:
             print(f"Could not load the system prompt file: {e}")

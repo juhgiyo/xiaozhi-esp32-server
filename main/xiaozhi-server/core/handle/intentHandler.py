@@ -11,7 +11,11 @@ from core.handle.helloHandle import checkWakeupWords
 from plugins_func.register import Action, ActionResponse
 from core.handle.sendAudioHandle import send_stt_message
 from core.handle.reportHandle import enqueue_tool_report
-from core.utils.util import matches_phrase, remove_punctuation_and_length
+from core.utils.util import (
+    get_output_language,
+    matches_phrase,
+    remove_punctuation_and_length,
+)
 from core.providers.tts.dto.dto import TTSMessageDTO, SentenceType
 
 TAG = __name__
@@ -120,7 +124,9 @@ async def process_intent_result(
                     # of other devices
                     try:
                         response = asyncio.run_coroutine_threadsafe(
-                            conn.intent.replyResult(context_prompt, original_text),
+                            conn.intent.replyResult(
+                                context_prompt, original_text, get_output_language(conn.config)
+                            ),
                             conn.loop,
                         ).result()
                     except Exception as e:
@@ -196,7 +202,9 @@ async def process_intent_result(
                         # audio of other devices
                         try:
                             llm_result = asyncio.run_coroutine_threadsafe(
-                                conn.intent.replyResult(text, original_text),
+                                conn.intent.replyResult(
+                                    text, original_text, get_output_language(conn.config)
+                                ),
                                 conn.loop,
                             ).result()
                         except Exception as e:

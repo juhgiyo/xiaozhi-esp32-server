@@ -6,7 +6,7 @@ from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
     from core.connection import ConnectionHandler
-from core.utils.util import audio_to_conn_data
+from core.utils.util import audio_to_conn_data, get_end_prompt
 from core.handle.abortHandle import handleAbortMessage
 from core.handle.intentHandler import handle_user_intent
 from core.utils.output_counter import check_device_output_limit
@@ -142,10 +142,7 @@ async def no_voice_close_connect(conn: "ConnectionHandler", have_voice):
                 conn.logger.bind(tag=TAG).info("Ending the conversation, no closing message needed")
                 await conn.close()
                 return
-            prompt = end_prompt.get("prompt")
-            if not prompt:
-                prompt = "Start with ```Time flies``` and end this conversation with warm words that show how reluctant you are to say goodbye!"
-            await startToChat(conn, prompt)
+            await startToChat(conn, get_end_prompt(conn.config))
 
 
 async def max_out_size(conn: "ConnectionHandler"):

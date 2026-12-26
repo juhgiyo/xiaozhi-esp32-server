@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING
 if TYPE_CHECKING:
     from core.connection import ConnectionHandler
 from core.utils import textUtils
-from core.utils.util import audio_to_conn_data
+from core.utils.util import audio_to_conn_data, get_end_prompt
 from core.providers.tts.dto.dto import SentenceType
 from core.utils.audioRateController import AudioRateController
 
@@ -338,8 +338,7 @@ async def send_tts_message(conn: "ConnectionHandler", state, text=None, sentence
 
 async def send_stt_message(conn: "ConnectionHandler", text):
     """Send an STT state message"""
-    end_prompt_str = conn.config.get("end_prompt", {}).get("prompt")
-    if end_prompt_str and end_prompt_str == text:
+    if text == get_end_prompt(conn.config):
         await send_tts_message(conn, "start")
         return
 

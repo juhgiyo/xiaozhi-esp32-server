@@ -797,7 +797,9 @@ TTS:
     type: edge
     voice: en-US-AvaMultilingualNeural  # Speaks many languages. For Chinese only: zh-CN-XiaoxiaoNeural
     output_dir: tmp/
-    # language: "English"  # Output language, such as English, Japanese, or Korean. The selected voice must support it. Default: English
+    # Output language. Auto replies in the language the user speaks, which needs a voice that speaks many languages.
+    # Set a language, such as English, Japanese, or Korean, to always reply in it
+    language: Auto
   DoubaoTTS:
     # TTS API type
     type: doubao
@@ -816,7 +818,7 @@ TTS:
     speed_ratio: 1.0
     volume_ratio: 1.0
     pitch_ratio: 1.0
-    # language: "English"  # Output language, such as English, Japanese, or Korean. The selected voice must support it. Default: English
+    # language: "English"  # Output language, such as English, Japanese, or Korean, or Auto for the language the user speaks. The selected voice must support it. Default: English
   # Volcano Engine TTS with bidirectional streaming
   HuoshanDoubleStreamTTS:
     type: huoshan_double_stream
@@ -857,7 +859,7 @@ TTS:
     #       mix_factor: 0.3
     #     - source_speaker: zh_male_ahu_conversation_wvae_bigtts
     #       mix_factor: 0.4
-    # language: "English"  # Output language, such as English, Japanese, or Korean. The selected voice must support it. Default: English
+    # language: "English"  # Output language, such as English, Japanese, or Korean, or Auto for the language the user speaks. The selected voice must support it. Default: English
   # Doubao speech synthesis model 2.0 with bidirectional streaming (based on the seed-tts-2.0 resource)
   HuoshanDoubleStreamTTSV2:
     type: huoshan_double_stream
@@ -882,7 +884,7 @@ TTS:
     additions:
       post_process:
         pitch: 0  # Pitch (-12 to 12)
-    # language: "English"  # Output language, such as English, Japanese, or Korean. The selected voice must support it. Default: English
+    # language: "English"  # Output language, such as English, Japanese, or Korean, or Auto for the language the user speaks. The selected voice must support it. Default: English
   CosyVoiceSiliconflow:
     type: siliconflow
     # SiliconFlow TTS
@@ -892,7 +894,7 @@ TTS:
     output_dir: tmp/
     access_token: your-siliconflow-api-key
     response_format: wav
-    # language: "English"  # Output language, such as English, Japanese, or Korean. The selected voice must support it. Default: English
+    # language: "English"  # Output language, such as English, Japanese, or Korean, or Auto for the language the user speaks. The selected voice must support it. Default: English
   CozeCnTTS:
     type: cozecn
     # COZECN TTS
@@ -901,7 +903,7 @@ TTS:
     output_dir: tmp/
     access_token: your-coze-access-token
     response_format: wav
-    # language: "English"  # Output language, such as English, Japanese, or Korean. The selected voice must support it. Default: English
+    # language: "English"  # Output language, such as English, Japanese, or Korean, or Auto for the language the user speaks. The selected voice must support it. Default: English
     # The settings below are optional and have defaults
     # speed: 1  # Speech rate: -0.5 to 2
     # loudness_rate: 0  # Volume: -50 to 100
@@ -919,7 +921,7 @@ TTS:
     voice: zh_male_shaonianzixin_moon_bigtts
     speed: 1
     output_dir: tmp/
-    # language: "English"  # Output language, such as English, Japanese, or Korean. The selected voice must support it. Default: English
+    # language: "English"  # Output language, such as English, Japanese, or Korean, or Auto for the language the user speaks. The selected voice must support it. Default: English
   FishSpeech:
     # Tutorial: https://github.com/xinnan-tech/xiaozhi-esp32-server/blob/main/docs/fish-speech-integration.md
     type: fishspeech
@@ -942,7 +944,7 @@ TTS:
     rate: 44100
     api_key: "your-api-key"
     api_url: "http://127.0.0.1:8080/v1/tts"
-    # language: "English"  # Output language, such as English, Japanese, or Korean. The selected voice must support it. Default: English
+    # language: "English"  # Output language, such as English, Japanese, or Korean, or Auto for the language the user speaks. The selected voice must support it. Default: English
   GPT_SOVITS_V2:
     # TTS API type
     # Start the TTS service:
@@ -968,7 +970,7 @@ TTS:
     parallel_infer: true
     repetition_penalty: 1.35
     aux_ref_audio_paths: []
-    # language: "English"  # Output language, such as English, Japanese, or Korean. The selected voice must support it. Default: English
+    # language: "English"  # Output language, such as English, Japanese, or Korean, or Auto for the language the user speaks. The selected voice must support it. Default: English
   GPT_SOVITS_V3:
     # TTS API type: GPT-SoVITS-v3lora-20250228
     # Start the TTS service:
@@ -988,7 +990,7 @@ TTS:
     inp_refs: []
     sample_steps: 32
     if_sr: false
-    # language: "English"  # Output language, such as English, Japanese, or Korean. The selected voice must support it. Default: English
+    # language: "English"  # Output language, such as English, Japanese, or Korean, or Auto for the language the user speaks. The selected voice must support it. Default: English
   MinimaxTTSHTTPStream:
   # Minimax streaming speech synthesis
     type: minimax_httpstream
@@ -1020,7 +1022,7 @@ TTS:
     #     voice_id: female-shaonv
     #     weight: 1
     # language_boost: auto
-    # language: "English"  # Output language, such as English, Japanese, or Korean. The selected voice must support it. Default: English
+    # language: "English"  # Output language, such as English, Japanese, or Korean, or Auto for the language the user speaks. The selected voice must support it. Default: English
   AliyunTTS:
     # Alibaba Cloud Intelligent Speech Interaction. Activate the service on Alibaba Cloud first, then get your credentials
     # Platform: https://nls-portal.console.aliyun.com/
@@ -1040,7 +1042,7 @@ TTS:
     # volume: 50
     # speech_rate: 0
     # pitch_rate: 0
-    # language: "English"  # Output language, such as English, Japanese, or Korean. The selected voice must support it. Default: English
+    # language: "English"  # Output language, such as English, Japanese, or Korean, or Auto for the language the user speaks. The selected voice must support it. Default: English
   AliyunStreamTTS:
     # Alibaba Cloud CosyVoice streaming text-to-speech
     # Uses the FlowingSpeechSynthesizer interface for lower latency and more natural speech
@@ -1064,7 +1066,7 @@ TTS:
     # volume: 50  # Volume: 0-100
     # speech_rate: 0  # Speech rate: -500 to 500
     # pitch_rate: 0  # Pitch: -500 to 500
-    # language: "English"  # Output language, such as English, Japanese, or Korean. The selected voice must support it. Default: English
+    # language: "English"  # Output language, such as English, Japanese, or Korean, or Auto for the language the user speaks. The selected voice must support it. Default: English
   TencentTTS:
     # Tencent Cloud speech synthesis. Activate the service on Tencent Cloud first
     # Get the appid, secret_id, and secret_key: https://console.cloud.tencent.com/cam/capi
@@ -1076,7 +1078,7 @@ TTS:
     secret_key: your-tencent-cloud-secret-key
     region: ap-guangzhou
     voice: 101001
-    # language: "English"  # Output language, such as English, Japanese, or Korean. The selected voice must support it. Default: English
+    # language: "English"  # Output language, such as English, Japanese, or Korean, or Auto for the language the user speaks. The selected voice must support it. Default: English
     # The settings below are optional and have defaults
     # format: wav  # Audio format: pcm, wav, mp3
     # volume: 0  # Volume: -10 to 10
@@ -1094,7 +1096,7 @@ TTS:
     voice: "zh_female_wanwanxiaohe_moon_bigtts"
     output_dir: tmp/
     access_token: "your-302ai-api-key"
-    # language: "English"  # Output language, such as English, Japanese, or Korean. The selected voice must support it. Default: English
+    # language: "English"  # Output language, such as English, Japanese, or Korean, or Auto for the language the user speaks. The selected voice must support it. Default: English
   OpenAITTS:
     # OpenAI text-to-speech. Supports most of the world's languages
     type: openai
@@ -1110,7 +1112,7 @@ TTS:
     # Speech rate: 0.25-4.0
     speed: 1
     output_dir: tmp/
-    # language: "English"  # Output language, such as English, Japanese, or Korean. The selected voice must support it. Default: English
+    # language: "English"  # Output language, such as English, Japanese, or Korean, or Auto for the language the user speaks. The selected voice must support it. Default: English
   CustomTTS:
     # Custom TTS service with custom request parameters. Works with many TTS services
     # This example uses a local KokoroTTS deployment
@@ -1133,7 +1135,7 @@ TTS:
       # Authorization: Bearer xxxx
     format: mp3 # Audio format returned by the service
     output_dir: tmp/
-    # language: "English"  # Output language, such as English, Japanese, or Korean. The selected voice must support it. Default: English
+    # language: "English"  # Output language, such as English, Japanese, or Korean, or Auto for the language the user speaks. The selected voice must support it. Default: English
   PaddleSpeechTTS:
     # Baidu PaddleSpeech. Supports local offline deployment and model training
     # Framework: https://www.paddlepaddle.org.cn/
@@ -1147,7 +1149,7 @@ TTS:
     speed: 1.0  # Speech rate. 1.0 is normal, >1 is faster, <1 is slower
     volume: 1.0  # Volume. 1.0 is normal, >1 is louder, <1 is quieter
     save_path:   # Save path
-    # language: "English"  # Output language, such as English, Japanese, or Korean. The selected voice must support it. Default: English
+    # language: "English"  # Output language, such as English, Japanese, or Korean, or Auto for the language the user speaks. The selected voice must support it. Default: English
   IndexStreamTTS:
     # TTS service based on the Index-TTS-vLLM project
     # Tutorial: https://github.com/Ksuriuri/index-tts-vllm/blob/master/README.md
@@ -1157,7 +1159,7 @@ TTS:
     # Default voice. Register other voices in the project's assets folder
     voice: "jay_klee"
     output_dir: tmp/
-    # language: "English"  # Output language, such as English, Japanese, or Korean. The selected voice must support it. Default: English
+    # language: "English"  # Output language, such as English, Japanese, or Korean, or Auto for the language the user speaks. The selected voice must support it. Default: English
   AliBLTTS:
     # Alibaba Cloud Bailian CosyVoice streaming text-to-speech
     # Find your api_key here: https://bailian.console.aliyun.com/?apiKey=1#/api-key
@@ -1174,7 +1176,7 @@ TTS:
     # volume: 50  # Volume: 0-100
     # rate: 1  # Speech rate: 0.5-2
     # pitch: 1  # Pitch: 0.5-2
-    # language: "English"  # Output language, such as English, Japanese, or Korean. The selected voice must support it. Default: English
+    # language: "English"  # Output language, such as English, Japanese, or Korean, or Auto for the language the user speaks. The selected voice must support it. Default: English
   XunFeiTTS:
     # iFlytek TTS. Website: https://www.xfyun.cn/
     # Create an application on the iFlytek platform: https://console.xfyun.cn/app/myapp
@@ -1196,4 +1198,4 @@ TTS:
     # volume: 50  # Volume: 0-100
     # speed: 50  # Speech rate: 0-100
     # pitch: 50  # Pitch: 0-100
-    # language: "English"  # Output language, such as English, Japanese, or Korean. The selected voice must support it. Default: English
+    # language: "English"  # Output language, such as English, Japanese, or Korean, or Auto for the language the user speaks. The selected voice must support it. Default: English

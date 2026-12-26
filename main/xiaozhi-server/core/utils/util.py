@@ -764,14 +764,44 @@ def validate_mcp_endpoint(mcp_endpoint: str) -> bool:
     return True
 
 DEFAULT_OUTPUT_LANGUAGE = "English"
+DEFAULT_END_PROMPT = "Start with \"Time flies\", and end this conversation with warm words that show how reluctant you are to say goodbye!"
+# Marks messages that the server sends to the LLM in the role of the user.
+# agent-base-prompt.txt refers to it
+SYSTEM_NOTICE = "[System notice]"
+# TTS language that makes the assistant reply in the language the user speaks
+AUTO_OUTPUT_LANGUAGE = "auto"
+
+
+def _get_tts_language(config: dict) -> str:
+    """Get the language set for the selected TTS, or an empty string"""
+    tts_name = (config.get("selected_module") or {}).get("TTS", "")
+    tts_config = (config.get("TTS") or {}).get(tts_name) or {}
+    return str(tts_config.get("language") or "").strip()
+
+
+def is_auto_language(config: dict) -> bool:
+    """Check whether the assistant replies in the language the user speaks"""
+    return _get_tts_language(config).lower() == AUTO_OUTPUT_LANGUAGE
 
 
 def get_output_language(config: dict) -> str:
-    """Get the language of the assistant's replies: the language of the selected TTS, or
-    English if it is not set"""
-    tts_name = (config.get("selected_module") or {}).get("TTS", "")
-    tts_config = (config.get("TTS") or {}).get(tts_name) or {}
-    return tts_config.get("language") or DEFAULT_OUTPUT_LANGUAGE
+    """Get the language of the assistant's replies, worded for use in a prompt: the
+    language of the selected TTS, or English if it is not set"""
+    if is_auto_language(config):
+        return "the language the user speaks"
+    return _get_tts_language(config) or DEFAULT_OUTPUT_LANGUAGE
+
+
+def get_end_prompt(config: dict) -> str:
+    """Get the prompt for the closing words when the user has been silent for too long"""
+    prompt = (config.get("end_prompt") or {}).get("prompt") or DEFAULT_END_PROMPT
+    if is_auto_language(config):
+        # The prompt is sent as a user message, so its own language must not count
+        prompt = (
+            f"{SYSTEM_NOTICE} {prompt.strip()} Say all of it in the language of the "
+            "conversation so far, and translate the quoted words into that language too."
+        )
+    return prompt
 
 
 def get_system_error_response(config: dict) -> str:
