@@ -20,7 +20,7 @@ from core.providers.tts.dto.dto import ContentType, TTSMessageDTO, SentenceType
 TAG = __name__
 
 class ListenTextMessageHandler(TextMessageHandler):
-    """Listen消息处理器"""
+    """Listen message handler"""
 
     @property
     def message_type(self) -> TextMessageType:
@@ -30,26 +30,27 @@ class ListenTextMessageHandler(TextMessageHandler):
         if "mode" in msg_json:
             conn.client_listen_mode = msg_json["mode"]
             conn.logger.bind(tag=TAG).debug(
-                f"客户端拾音模式：{conn.client_listen_mode}"
+                f"Client listening mode: {conn.client_listen_mode}"
             )
         if msg_json["state"] == "start":
-            # 设备从播放模式切回录音模式,清除所有音频状态和缓冲区
+            # The device switched from playback back to recording, so clear all audio
+            # state and buffers
             conn.discard_queued_audio()
             conn.reset_audio_states()
         elif msg_json["state"] == "stop":
             if conn.asr is None:
                 conn.mark_pending_voice_stop()
-                # 仅确认失败才提示，加载中不提示
+                # Only show the message after a confirmed failure, not while loading
                 if conn._asr_load_failed:
                     await conn._notice_asr_unavailable()
                 return
 
             conn.client_voice_stop = True
             if conn.asr.interface_type == InterfaceType.STREAM:
-                # 流式模式下，发送结束请求
+                # In streaming mode, send the end request
                 asyncio.create_task(conn.asr._send_stop_request())
             else:
-                # 非流式模式：直接触发ASR识别
+                # Non-streaming mode: trigger ASR directly
                 if len(conn.asr_audio) > 0:
                     asr_audio_task = conn.asr_audio.copy()
                     conn.reset_audio_states()
@@ -61,26 +62,26 @@ class ListenTextMessageHandler(TextMessageHandler):
             conn.reset_audio_states()
             if "text" in msg_json:
                 conn.last_activity_time = time.time() * 1000
-                original_text = msg_json["text"]  # 保留原始文本
+                original_text = msg_json["text"]  # Keep the original text
                 filtered_len, filtered_text = remove_punctuation_and_length(
                     original_text
                 )
 
-                # 检查是否是设备呼叫指令 [device_call]
+                # Check for a device call command [device_call]
                 if original_text.startswith("[device_call]"):
-                    # 提取 tag 后的文本
+                    # Extract the text after the tag
                     call_text = original_text[len("[device_call]"):].strip()
-                    conn.logger.bind(tag=TAG).info(f"收到设备呼叫指令: {call_text}")
+                    conn.logger.bind(tag=TAG).info(f"Received a device call command: {call_text}")
 
-                    # 标记为来电接听模式
+                    # Mark as answering an incoming call
                     conn.incoming_call = True
 
-                    # 准备开始新会话
+                    # Prepare to start a new session
                     conn.sentence_id = uuid.uuid4().hex
 
                     await send_stt_message(conn, call_text)
 
-                    # 等待tts初始化，最多等待3秒
+                    # Wait for TTS to initialize, at most 3 seconds
                     start_time = time.time()
                     while time.time() - start_time < 3:
                         if conn.tts:
@@ -93,30 +94,31 @@ class ListenTextMessageHandler(TextMessageHandler):
                         conn.tts.tts_one_sentence(conn, ContentType.TEXT, content_detail=call_text)
                         conn.tts.tts_text_queue.put(TTSMessageDTO(sentence_id=conn.sentence_id, sentence_type=SentenceType.LAST, content_type=ContentType.ACTION))
 
-                    # 添加到对话历史，让模型理解上下文
+                    # Add it to the conversation history so the model understands the
+                    # context
                     conn.dialogue.put(Message(role="assistant", content=call_text))
                     return
 
-                # 识别是否是唤醒词
+                # Check for a wake word
                 is_wakeup_words = matches_phrase(
                     original_text, conn.config.get("wakeup_words")
                 )
-                # 是否开启唤醒词回复
+                # Whether wake word replies are enabled
                 enable_greeting = conn.config.get("enable_greeting", True)
 
                 if is_wakeup_words and not enable_greeting:
-                    # 如果是唤醒词，且关闭了唤醒词回复，就不用回答
+                    # If it is a wake word and wake word replies are off, do not answer
                     await send_stt_message(conn, original_text)
                     await send_tts_message(conn, "stop", None)
                     conn.client_is_speaking = False
                 elif is_wakeup_words:
                     conn.just_woken_up = True
-                    # 上报纯文字数据（复用ASR上报功能，但不提供音频数据）
+                    # Report plain text (reuses ASR reporting, but without audio data)
                     enqueue_asr_report(conn, filtered_text, [])
                     await startToChat(conn, filtered_text)
                 else:
                     conn.just_woken_up = True
-                    # 上报纯文字数据（复用ASR上报功能，但不提供音频数据）
+                    # Report plain text (reuses ASR reporting, but without audio data)
                     enqueue_asr_report(conn, original_text, [])
-                    # 否则需要LLM对文字内容进行答复
+                    # Otherwise the LLM needs to answer the text
                     await startToChat(conn, original_text)

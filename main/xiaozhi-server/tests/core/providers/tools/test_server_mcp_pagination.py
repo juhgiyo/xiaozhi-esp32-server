@@ -1,4 +1,4 @@
-"""服务端 MCP 初始化必须读取 tools/list 的全部分页。"""
+"""Server MCP initialization must read all pages of tools/list."""
 from __future__ import annotations
 
 import asyncio
@@ -23,9 +23,11 @@ def _page(names, next_cursor=None):
 
 
 def _session_fixture(monkeypatch, pages, exit_gate=None):
-    """pages 可以是 {游标: 结果}，也可以是接收游标返回结果的函数。
+    """pages can be {cursor: result}, or a function that takes a cursor and returns a
+    result.
 
-    exit_gate 给定时，会话退出会卡在它上面，用来模拟"worker 抛错后还在关传输层"。
+    If exit_gate is given, leaving the session waits on it, to simulate a worker that
+    raised an error and is still closing the transport.
     """
     requests = []
     resolve = pages if callable(pages) else pages.__getitem__
@@ -71,7 +73,8 @@ def _session_fixture(monkeypatch, pages, exit_gate=None):
       "page2": _page([], "page3"),
       "page3": _page(["last.tool"])},
      [None, "page2", "page3"], ["first", "last_tool"]),
-    # 空字符串游标不是有效游标，和 None 一样表示没有下一页：不再多发一次请求
+    # An empty string is not a valid cursor and, like None, means there is no next page:
+    # no extra request is sent
     ({None: _page(["first"], "")},
      [None], ["first"]),
     ({None: _page([])}, [None], []),
@@ -99,7 +102,8 @@ def test_initialization_registers_all_pages(
 
 
 def test_page_error_fails_initialization(monkeypatch):
-    """翻页中途报错仍然整体失败，不注册半套工具。"""
+    """An error while paging still fails as a whole, without registering half of the
+    tools."""
     _session_fixture(monkeypatch, {None: _page(["first"], "page2"),
                                    "page2": RuntimeError("page unavailable")})
 
@@ -117,7 +121,8 @@ def test_page_error_fails_initialization(monkeypatch):
 
 
 def test_failure_reported_while_worker_still_unwinding(monkeypatch):
-    """worker 抛错后还在关传输层，这期间 initialize() 必须已经把失败抛出来。"""
+    """The worker raised an error and is still closing the transport. During that time
+    initialize() must already have raised the failure."""
     gate = asyncio.Event()
     _session_fixture(monkeypatch, {None: _page(["first"], "page2"),
                                    "page2": RuntimeError("page unavailable")},
@@ -128,7 +133,8 @@ def test_failure_reported_while_worker_still_unwinding(monkeypatch):
         try:
             with pytest.raises(RuntimeError):
                 await asyncio.wait_for(client.initialize(), timeout=2)
-            # 这时候 worker 还卡在关流，说明异常不是靠 done() 判出来的
+            # The worker is still stuck closing the stream here, so the exception was
+            # not detected through done()
             assert not client._worker_task.done()
         finally:
             gate.set()
@@ -138,7 +144,8 @@ def test_failure_reported_while_worker_still_unwinding(monkeypatch):
 
 
 def test_repeated_cursor_keeps_collected_pages(monkeypatch):
-    """游标回环时截断注册，已取到的工具不能因为服务器分页有问题被清零。"""
+    """If the cursor loops, stop and register. Tools already retrieved must not be lost
+    because the server's paging is broken."""
     requests = _session_fixture(monkeypatch, {None: _page(["first"], "page2"),
                                               "page2": _page([], "page2")})
 
@@ -156,7 +163,8 @@ def test_repeated_cursor_keeps_collected_pages(monkeypatch):
 
 
 def test_pagination_respects_time_budget(monkeypatch):
-    """翻页超过时间预算就按已取到的页注册，不让整台服务器被外层超时判死。"""
+    """If paging exceeds the time budget, register the pages retrieved so far, instead
+    of letting the outer timeout fail the whole server."""
     monkeypatch.setattr(mcp_client, "TOOL_LIST_TIME_BUDGET", 0)
     requests = _session_fixture(monkeypatch, {None: _page(["first"], "page2"),
                                               "page2": _page(["last.tool"])})
@@ -174,7 +182,8 @@ def test_pagination_respects_time_budget(monkeypatch):
 
 
 def test_pagination_stops_at_page_cap(monkeypatch):
-    """服务器每次返回新游标时，翻到页数上限就停，不会无限翻。"""
+    """If the server returns a new cursor every time, stop at the page limit instead of
+    paging forever."""
     counter = {"n": 0}
 
     def resolve(_cursor):

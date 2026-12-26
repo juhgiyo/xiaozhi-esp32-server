@@ -7,23 +7,27 @@ TAG = __name__
 
 
 async def handleAbortMessage(conn: "ConnectionHandler", from_device: bool = True):
-    """处理打断消息。from_device=True：设备消息，可能迟到，先做残留判定；
-    False：服务端自发打断（AEC、轮前 barge-in），基于当前状态直接生效。
+    """Handle an abort message. from_device=True: a device message that may arrive late,
+    so check for staleness first;
+    False: an interruption started by the server (AEC, barge-in before a turn), applied
+    directly to the current state.
     """
     conn.logger.bind(tag=TAG).info("Abort message received")
 
-    # 残留判定：abort 归属的播报轮次（audio_flow_control["sentence_id"]）不是当前轮次则丢弃；
-    # 不可用 client_is_speaking（新一轮开始后恒为 True），代价是思考期的真打断也会被丢弃。
+    # Staleness check: drop the abort if the turn it belongs to
+    # (audio_flow_control["sentence_id"]) is not the current one. client_is_speaking
+    # cannot be used (always True after a new turn starts). The cost is that a real
+    # interruption while thinking is also dropped.
     if from_device:
         playing_turn = getattr(conn, "audio_flow_control", {}).get("sentence_id")
         if playing_turn is not None and playing_turn != conn.sentence_id:
             return
 
-    # 设置成打断状态，会自动打断llm、tts任务
+    # Set the aborted state, which interrupts the LLM and TTS tasks
     conn.close_after_chat = False
     conn.client_abort = True
     conn.clear_queues()
-    # 打断客户端说话状态
+    # Stop the client's speaking state
     await conn.websocket.send(
         json.dumps({"type": "tts", "state": "stop", "session_id": conn.session_id})
     )

@@ -15,7 +15,7 @@ class ReportQueue(queue.Queue):
         self._offer_lock = threading.Lock()
 
     def offer(self, item, logger, context=""):
-        """入队；队满时丢最旧腾位，保留最新记录。"""
+        """Add to the queue. If it is full, drop the oldest record and keep the newest."""
         count = 0
         with self._offer_lock:
             try:
@@ -23,7 +23,7 @@ class ReportQueue(queue.Queue):
                 return
             except queue.Full:
                 pass
-            # 腾位需容忍消费方并发取空
+            # A consumer may empty the queue at the same time while making room
             try:
                 self.get_nowait()
                 self.task_done()
@@ -31,9 +31,9 @@ class ReportQueue(queue.Queue):
                 count = self.dropped
             except queue.Empty:
                 pass
-            self.put_nowait(item)  # 持锁内 put 必成功
+            self.put_nowait(item)  # put always succeeds while the lock is held
         if count and (count == 1 or count % 100 == 0):
-            msg = f"上报队列已满，丢弃最旧记录腾位，容量={self.maxsize}，累计丢弃={count}"
+            msg = f"Reporting queue is full, dropped the oldest record to make room, capacity={self.maxsize}, dropped so far={count}"
             if context:
-                msg += f"，设备={context}"
+                msg += f", device={context}"
             logger.warning(msg)

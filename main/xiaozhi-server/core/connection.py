@@ -52,10 +52,11 @@ from core.utils import textUtils
 
 TAG = __name__
 
-# 未就绪期间最多缓冲约 15 秒音频（16k/16bit 单声道），超出丢最旧帧
+# While not ready, buffer at most about 15 seconds of audio (16k/16bit mono), and drop
+# the oldest frames beyond that
 PENDING_AUDIO_MAX_BYTES = 15 * 32000
 
-# ASR 未能加载时下发给设备的提示
+# Message sent to the device when ASR could not be loaded
 ASR_UNAVAILABLE_NOTICE = "语音识别暂不可用，请查看服务端日志"
 
 auto_import_modules("plugins_func.functions")
@@ -64,8 +65,10 @@ auto_import_modules("plugins_func.functions")
 class TTSException(RuntimeError):
     pass
 
-# direct_answer 虚拟工具定义
-# 不是真实工具，是路由机制：将"调不调工具"的二选一变为"调哪个"的多选，防止小模型误触发真实工具
+# Definition of the virtual direct_answer tool
+# Not a real tool but a routing mechanism: it turns the yes/no question "call a tool or
+# not" into the multiple choice "call which one", so small models do not trigger real
+# tools by mistake
 DIRECT_ANSWER_TOOL = {
     "type": "function",
     "function": {
@@ -100,13 +103,13 @@ class ConnectionHandler:
         self.config = copy.deepcopy(config)
         self.session_id = str(uuid.uuid4())
         self.logger = setup_logging()
-        self.server = server  # 保存server实例的引用
+        self.server = server  # Keep a reference to the server instance
 
-        self.need_bind = False  # 是否需要绑定设备
+        self.need_bind = False  # Whether the device needs to be bound
         self.bind_completed_event = asyncio.Event()
-        self.bind_code = None  # 绑定设备的验证码
-        self.last_bind_prompt_time = 0  # 上次播放绑定提示的时间戳(秒)
-        self.bind_prompt_interval = 60  # 绑定提示播放间隔(秒)
+        self.bind_code = None  # Verification code for binding the device
+        self.last_bind_prompt_time = 0  # Timestamp of the last binding prompt (seconds)
+        self.bind_prompt_interval = 60  # Interval between binding prompts (seconds)
 
         self.read_config_from_api = self.config.get("read_config_from_api", False)
 
@@ -119,27 +122,27 @@ class ConnectionHandler:
         self.max_output_size = 0
         self.chat_history_conf = 0
         self.audio_format = "opus"
-        self.sample_rate = 24000  # 下行采样率，连接建立后取配置值
+        self.sample_rate = 24000  # Downlink sample rate, taken from the configuration once connected
 
-        # 客户端状态相关
+        # Client state
         self.client_abort = False
         self.client_is_speaking = False
         self.client_listen_mode = "auto"
-        self.client_aec = False  # 是否启用了服务端AEC
+        self.client_aec = False  # Whether server-side AEC is enabled
 
-        # 线程任务相关
-        self.loop = None  # 在 handle_connection 中获取运行中的事件循环
+        # Thread tasks
+        self.loop = None  # Get the running event loop in handle_connection
         self.stop_event = threading.Event()
         self.executor = ThreadPoolExecutor(max_workers=5)
 
-        # 添加上报线程池
+        # Add the reporting thread pool
         self.report_queue = ReportQueue()
         self.report_thread = None
-        # 未来可以通过修改此处，调节asr的上报和tts的上报，目前默认都开启
+        # ASR and TTS reporting can be adjusted here later. Both are on by default
         self.report_asr_enable = self.read_config_from_api
         self.report_tts_enable = self.read_config_from_api
 
-        # 依赖的组件
+        # Component dependencies
         self.vad = None
         self.asr = None
         self.tts = None
@@ -149,78 +152,79 @@ class ConnectionHandler:
         self.memory = _memory
         self.intent = _intent
 
-        # 为每个连接单独管理声纹识别
+        # Manage voiceprint recognition separately for each connection
         self.voiceprint_provider = None
 
-        # vad相关变量
+        # VAD variables
         self.client_audio_buffer = bytearray()
-        self._pcm_odd_logged = False  # 奇数日志只记一次
+        self._pcm_odd_logged = False  # Log an odd length only once
         self.client_have_voice = False
         self.client_voice_window = deque(maxlen=5)
-        self.first_activity_time = 0.0  # 记录首次活动的时间（毫秒）
-        self.last_activity_time = 0.0  # 统一的活动时间戳（毫秒）
-        self.vad_last_voice_time = 0.0  # 记录用户最后一次说话的时间（毫秒）
+        self.first_activity_time = 0.0  # Time of the first activity (milliseconds)
+        self.last_activity_time = 0.0  # Shared activity timestamp (milliseconds)
+        self.vad_last_voice_time = 0.0  # Time the user last spoke (milliseconds)
         self.client_voice_stop = False
         self.last_is_voice = False
 
-        # asr相关变量
-        # 因为实际部署时可能会用到公共的本地ASR，不能把变量暴露给公共ASR
-        # 所以涉及到ASR的变量，需要在这里定义，属于connection的私有变量
-        self.asr_audio = []  # 存储PCM帧列表，供VAD和ASR共享
+        # ASR variables
+        # A shared local ASR may be used in real deployments, so variables must not be
+        # exposed to it
+        # ASR variables therefore have to be defined here, private to the connection
+        self.asr_audio = []  # List of PCM frames, shared by VAD and ASR
         self.asr_audio_queue = queue.Queue()
-        self._asr_ready = False  # 未就绪期间缓冲音频帧
-        self._asr_load_failed = False  # 初始化已失败（区别于仍在加载）
-        self._pending_audio_bytes = 0  # 未就绪阶段已缓冲的音频字节数
+        self._asr_ready = False  # Buffers audio frames while not ready
+        self._asr_load_failed = False  # Initialization has failed (as opposed to still loading)
+        self._pending_audio_bytes = 0  # Number of audio bytes buffered while not ready
         self._pending_audio_lock = threading.Lock()
-        self._pending_voice_stop = False  # 未就绪阶段收到的 stop，就绪后补识别
-        self.current_speaker = None  # 当前说话人展示名
-        self.introduced_speakers = set()  # 已"首次引入"的说话人，控制只在首轮带名字
-        self.system_introduced_speakers = set()  # 已在 system 注入过身份的说话人，控制 system 身份只首轮出现
+        self._pending_voice_stop = False  # Stop received while not ready. Recognition is made up once ready
+        self.current_speaker = None  # Display name of the current speaker
+        self.introduced_speakers = set()  # Speakers already introduced, so the name appears only in their first turn
+        self.system_introduced_speakers = set()  # Speakers whose identity is already in the system prompt, so it appears only in the first turn
 
-        # llm相关变量
+        # LLM variables
         self.dialogue = Dialogue()
 
-        # tts相关变量
+        # TTS variables
         self.sentence_id = None
-        # 处理TTS响应没有文本返回
+        # Handle TTS responses that return no text
         self.tts_MessageText = ""
 
-        # iot相关变量
+        # IoT variables
         self.iot_descriptors = {}
         self.func_handler = None
 
         self.cmd_exit = self.config["exit_commands"]
 
-        # 是否在聊天结束后关闭连接
+        # Whether to close the connection after the chat ends
         self.close_after_chat = False
         self.load_function_plugin = False
         self.intent_type = "nointent"
 
         self.timeout_seconds = (
                 int(self.config.get("close_connection_no_voice_time", 120)) + 60
-        )  # 在原来第一道关闭的基础上加60秒，进行二道关闭
+        )  # Add 60 seconds to the first timeout for a second forced close
         self.timeout_task = None
 
-        # {"mcp":true} 表示启用MCP功能
+        # {"mcp":true} means MCP is enabled
         self.features = None
 
-        # 标记连接是否来自MQTT
+        # Marks whether the connection comes from MQTT
         self.conn_from_mqtt_gateway = False
 
-        # 初始化提示词管理器
+        # Initialize the prompt manager
         self.prompt_manager = PromptManager(self.config, self.logger)
 
-        # 初始化通话状态
+        # Initialize the call state
         self.calling = False
-        # 标记当前是否为来电接听模式
+        # Marks whether this is answering an incoming call
         self.incoming_call = None
 
     async def handle_connection(self, ws: websockets.ServerConnection):
         try:
-            # 获取运行中的事件循环（必须在异步上下文中）
+            # Get the running event loop (must be in an async context)
             self.loop = asyncio.get_running_loop()
 
-            # 获取并验证headers
+            # Get and verify the headers
             self.headers = dict(ws.request.headers)
             real_ip = self.headers.get("x-real-ip") or self.headers.get(
                 "x-forwarded-for"
@@ -235,40 +239,42 @@ class ConnectionHandler:
 
             self.device_id = self.headers.get("device-id", None)
 
-            # 认证通过,继续处理
+            # Authenticated, continue
             self.websocket = ws
 
-            # 检查是否来自MQTT连接
+            # Check whether the connection comes from MQTT
             request_path = ws.request.path
             self.conn_from_mqtt_gateway = request_path.endswith("?from=mqtt_gateway")
             if self.conn_from_mqtt_gateway:
-                self.logger.bind(tag=TAG).info("连接来自:MQTT网关")
+                self.logger.bind(tag=TAG).info("Connection from: MQTT gateway")
 
-            # 初始化活动时间戳
+            # Initialize the activity timestamp
             self.first_activity_time = time.time() * 1000
             self.last_activity_time = time.time() * 1000
 
-            # 启动超时检查任务
+            # Start the timeout check task
             self.timeout_task = asyncio.create_task(self._check_timeout())
 
-            # 启动AEC缓存清理任务
+            # Start the AEC cache cleanup task
             self._aec_cache_cleanup_task = asyncio.create_task(self._check_aec_cache_expiry())
 
-            # config 已是连接级 deepcopy，浅拷贝仅隔离顶层键
+            # config is already a deep copy for this connection. The shallow copy only
+            # isolates top-level keys
             self.welcome_msg = {**self.config["xiaozhi"], "session_id": self.session_id}
 
-            # 从配置中读取采样率
+            # Read the sample rate from the configuration
             self.sample_rate = self.welcome_msg["audio_params"]["sample_rate"]
-            self.logger.bind(tag=TAG).info(f"配置输出音频采样率为: {self.sample_rate}")
+            self.logger.bind(tag=TAG).info(f"Output audio sample rate set to: {self.sample_rate}")
 
-            # 在后台初始化配置和组件（完全不阻塞主循环）
+            # Initialize the configuration and components in the background (does not
+            # block the main loop at all)
             asyncio.create_task(self._background_initialize())
 
             try:
                 async for message in self.websocket:
                     await self._route_message(message)
             except websockets.exceptions.ConnectionClosed:
-                self.logger.bind(tag=TAG).info("客户端断开连接")
+                self.logger.bind(tag=TAG).info("Client disconnected")
 
         except AuthenticationError as e:
             self.logger.bind(tag=TAG).error(f"Authentication failed: {str(e)}")
@@ -281,22 +287,23 @@ class ConnectionHandler:
             try:
                 await self._save_and_close(ws)
             except Exception as final_error:
-                self.logger.bind(tag=TAG).error(f"最终清理时出错: {final_error}")
-                # 确保即使保存记忆失败，也要关闭连接
+                self.logger.bind(tag=TAG).error(f"Error during final cleanup: {final_error}")
+                # Close the connection even if saving the memory fails
                 try:
                     await self.close(ws)
                 except Exception as close_error:
                     self.logger.bind(tag=TAG).error(
-                        f"强制关闭连接时出错: {close_error}"
+                        f"Error while forcing the connection to close: {close_error}"
                     )
 
     async def _save_and_close(self, ws):
-        """保存记忆并关闭连接"""
+        """Save the memory and close the connection"""
         try:
-            # 守护线程1：独立生成标题（不依赖记忆模型）
-            # 仅在服务端开启 chat_history 上报时才触发标题生成，
-            # 否则服务端无法按 session_id 反查到对应的 agent/chat_history，
-            # 会抛出"智能体未找到"错误
+            # Daemon thread 1: generates the title independently (does not rely on the
+            # memory model)
+            # Runs only if the server reports chat_history. Otherwise the server cannot
+            # look up the agent/chat_history by session_id and raises an "agent not
+            # found" error
             if self.session_id and self.chat_history_conf != 0:
                 def generate_title_task():
                     try:
@@ -306,7 +313,7 @@ class ConnectionHandler:
                             generate_and_save_chat_title(self.session_id)
                         )
                     except Exception as e:
-                        self.logger.bind(tag=TAG).error(f"生成标题失败: {e}")
+                        self.logger.bind(tag=TAG).error(f"Failed to generate the title: {e}")
                     finally:
                         try:
                             loop.close()
@@ -315,12 +322,12 @@ class ConnectionHandler:
 
                 threading.Thread(target=generate_title_task, daemon=True).start()
 
-            # 守护线程2：走老流程记忆保存（仅记忆，不含标题）
+            # Daemon thread 2: saves the memory as before (memory only, no title)
             if self.memory:
-                # 使用线程池异步保存记忆
+                # Save the memory asynchronously with a thread pool
                 def save_memory_task():
                     try:
-                        # 创建新事件循环（避免与主循环冲突）
+                        # Create a new event loop (avoids conflicts with the main loop)
                         loop = asyncio.new_event_loop()
                         asyncio.set_event_loop(loop)
                         loop.run_until_complete(
@@ -329,40 +336,41 @@ class ConnectionHandler:
                             )
                         )
                     except Exception as e:
-                        self.logger.bind(tag=TAG).error(f"保存记忆失败: {e}")
+                        self.logger.bind(tag=TAG).error(f"Failed to save the memory: {e}")
                     finally:
                         try:
                             loop.close()
                         except Exception:
                             pass
 
-                # 启动线程保存记忆，不等待完成
+                # Start a thread to save the memory, without waiting for it
                 threading.Thread(target=save_memory_task, daemon=True).start()
         except Exception as e:
-            self.logger.bind(tag=TAG).error(f"保存记忆失败: {e}")
+            self.logger.bind(tag=TAG).error(f"Failed to save the memory: {e}")
         finally:
-            # 立即关闭连接，不等待记忆保存完成
+            # Close the connection immediately, without waiting for the memory to be
+            # saved
             try:
                 await self.close(ws)
             except Exception as close_error:
                 self.logger.bind(tag=TAG).error(
-                    f"保存记忆后关闭连接失败: {close_error}"
+                    f"Failed to close the connection after saving the memory: {close_error}"
                 )
 
     async def _discard_message_with_bind_prompt(self):
-        """丢弃消息并检查是否需要播放绑定提示"""
+        """Drop the message and check whether to play the binding prompt"""
         current_time = time.time()
-        # 检查是否需要播放绑定提示
+        # Check whether to play the binding prompt
         if current_time - self.last_bind_prompt_time >= self.bind_prompt_interval:
             self.last_bind_prompt_time = current_time
-            # 复用现有的绑定提示逻辑
+            # Reuse the existing binding prompt logic
             from core.handle.receiveAudioHandle import check_bind_device
 
             asyncio.create_task(check_bind_device(self))
 
     async def _route_message(self, message):
-        """消息路由"""
-        # hello 先于绑定门禁放行
+        """Message routing"""
+        # hello is allowed through before the binding check
         if not self.bind_completed_event.is_set() or self.need_bind:
             if isinstance(message, str) and message.lstrip().startswith("{"):
                 try:
@@ -373,63 +381,65 @@ class ConnectionHandler:
                     await handleTextMessage(self, message)
                     return
 
-        # 检查是否已经获取到真实的绑定状态
+        # Check whether the real binding state is known
         if not self.bind_completed_event.is_set():
-            # 还没有获取到真实状态，等待直到获取到真实状态或超时
+            # Not known yet, so wait until it is known or times out
             try:
                 await asyncio.wait_for(self.bind_completed_event.wait(), timeout=1)
             except asyncio.TimeoutError:
-                # 超时仍未获取到真实状态，丢弃消息
+                # Still not known after the timeout, so drop the message
                 await self._discard_message_with_bind_prompt()
                 return
 
-        # 已经获取到真实状态，检查是否需要绑定
+        # The real state is known. Check whether binding is needed
         if self.need_bind:
-            # 需要绑定，丢弃消息
+            # Binding is needed, so drop the message
             await self._discard_message_with_bind_prompt()
             return
 
-        # 不需要绑定，继续处理消息
+        # No binding is needed, so continue handling the message
 
         if isinstance(message, str):
             await handleTextMessage(self, message)
         elif isinstance(message, bytes):
-            # 处理来自MQTT网关的音频包
+            # Handle audio packets from the MQTT gateway
             if self.conn_from_mqtt_gateway and len(message) >= 16:
                 handled = await self._process_mqtt_audio_message(message)
                 if handled:
                     return
 
-            # web 裸 PCM 上行（16k s16le），跳过 Opus 解码
+            # Raw PCM uplink from the web (16k s16le), skip Opus decoding
             if self.audio_format == "pcm":
                 self._enqueue_pcm_uplink(message)
                 return
 
-            # 入口处直接解码PCM，避免VAD和ASR重复解码
+            # Decode to PCM on entry, so VAD and ASR do not decode twice
             pcm_frame = self._decode_opus_packet(message)
             if pcm_frame:
                 self._enqueue_audio_frame(pcm_frame)
 
     def _enqueue_pcm_uplink(self, pcm_frame: bytes):
-        """PCM 上行校验：裁掉奇数尾字节（只记一次日志），超长帧丢弃"""
+        """Validate PCM uplink: trim an odd trailing byte (logged once) and drop
+        oversized frames"""
         if not pcm_frame:
             return
-        if len(pcm_frame) > 32000:  # 约 1s（16k s16le），超出视为异常流
+        if len(pcm_frame) > 32000:  # About 1 s (16k s16le). Anything longer is treated as an abnormal stream
             self.logger.bind(tag=TAG).warning(
-                f"PCM 上行帧超限丢弃: {len(pcm_frame)}B"
+                f"PCM uplink frame too large, dropped: {len(pcm_frame)}B"
             )
             return
         if len(pcm_frame) % 2:
             if not self._pcm_odd_logged:
                 self._pcm_odd_logged = True
-                self.logger.bind(tag=TAG).debug("PCM 上行奇数长度，裁掉尾字节")
+                self.logger.bind(tag=TAG).debug("PCM uplink has an odd length, trimmed the last byte")
             pcm_frame = pcm_frame[:-1]
             if not pcm_frame:
                 return
         self._enqueue_audio_frame(pcm_frame)
 
     def _enqueue_audio_frame(self, pcm_frame: bytes):
-        """未就绪时缓冲，只保留最近约 15 秒；就绪后直接交给消费线程。"""
+        """Buffers while not ready, keeping only the latest 15 seconds or so. Once
+        ready, passes frames straight to the consumer thread."""
         if self._asr_ready:
             self.asr_audio_queue.put(pcm_frame)
             return
@@ -446,13 +456,13 @@ class ConnectionHandler:
             self._pending_audio_bytes += len(pcm_frame)
 
     def _mark_asr_ready(self):
-        """停止缓冲，暂存的帧交给消费线程。"""
+        """Stop buffering and hand the stored frames to the consumer thread."""
         with self._pending_audio_lock:
             self._asr_ready = True
             self._pending_audio_bytes = 0
 
     def discard_queued_audio(self):
-        """丢弃尚未消费的音频帧与待补 stop。"""
+        """Drop audio frames not yet consumed and any pending stop."""
         with self._pending_audio_lock:
             while True:
                 try:
@@ -463,14 +473,15 @@ class ConnectionHandler:
         self._pending_voice_stop = False
 
     def mark_pending_voice_stop(self):
-        """ASR 未就绪时记下 stop，就绪且缓冲排空后补一次识别。"""
+        """Remember a stop received before ASR is ready, and run recognition once after
+        it is ready and the buffer is drained."""
         if self._pending_voice_stop:
             return
         self._pending_voice_stop = True
-        self.logger.bind(tag=TAG).warning("ASR 未就绪，已暂存本次语音停止事件")
+        self.logger.bind(tag=TAG).warning("ASR is not ready, stored this voice stop event")
 
     def flush_pending_voice_stop(self):
-        """缓冲排空后补做一次 stop。"""
+        """Run one stop after the buffer is drained."""
         if not self._pending_voice_stop or self.asr is None:
             return
         if not self.asr_audio_queue.empty():
@@ -490,21 +501,22 @@ class ConnectionHandler:
 
     async def _process_mqtt_audio_message(self, message):
         """
-        处理来自MQTT网关的音频消息，解析16字节头部并提取音频数据，在入队前进行AEC处理
+        Handle audio messages from the MQTT gateway: parse the 16-byte header, extract
+        the audio, and apply AEC before queueing
 
         Args:
-            message: 包含头部的音频消息
+            message: audio message with the header
 
         Returns:
-            bool: 是否成功处理了消息
+            bool: whether the message was handled
         """
         try:
-            # 解析timestamp
+            # Parse the timestamp
             timestamp = int.from_bytes(message[8:12], "big")
 
             audio_data = message[16:]
             if self.audio_format == "pcm":
-                # 裸 PCM 上行：AEC 后经校验入队
+                # Raw PCM uplink: validated and queued after AEC
                 if len(audio_data) % 2:
                     audio_data = audio_data[:-1]
                 if timestamp > 0 and self.client_aec:
@@ -515,20 +527,21 @@ class ConnectionHandler:
             if not pcm_frame:
                 return True
 
-            # AEC处理：如果timestamp>0且启用了AEC
+            # AEC: if timestamp > 0 and AEC is enabled
             if timestamp > 0 and self.client_aec:
                 pcm_frame = self._apply_aec(timestamp, pcm_frame)
 
             self._enqueue_audio_frame(pcm_frame)
             return True
         except Exception as e:
-            self.logger.bind(tag=TAG).error(f"解析WebSocket音频包失败: {e}")
+            self.logger.bind(tag=TAG).error(f"Failed to parse the WebSocket audio packet: {e}")
 
-        # 处理失败，返回False表示需要继续处理
+        # Handling failed. Return False so processing continues
         return False
 
     def _apply_aec(self, timestamp: int, pcm_frame: bytes) -> bytes:
-        """应用AEC处理 - 综合算法：互相关延迟估计 + Wiener滤波 + 频谱减法"""
+        """Apply AEC - combined algorithm: cross-correlation delay estimation + Wiener
+        filter + spectral subtraction"""
         try:
             if not pcm_frame or len(pcm_frame) == 0:
                 return pcm_frame
@@ -546,20 +559,21 @@ class ConnectionHandler:
             if len(sorted_timestamps) < 2:
                 return pcm_frame
 
-            # ========== 匹配参考帧（对数功率谱匹配） ==========
+            # ========== Match the reference frame (log power spectrum) ==========
             n = len(mic_audio)
 
-            # 找最接近的timestamp作为起点
+            # Start from the closest timestamp
             closest_idx = min(range(len(sorted_timestamps)), key=lambda i: abs(sorted_timestamps[i] - timestamp))
 
-            # 预计算 mic_audio 的对数功率谱（循环内共用，避免重复FFT）
+            # Precompute the log power spectrum of mic_audio (shared in the loop to
+            # avoid repeating the FFT)
             mic_window = np.hanning(n)
             mic_fft = np.fft.rfft(mic_audio * mic_window)
             mic_psd = np.abs(mic_fft) ** 2
             mic_log_psd = 10 * np.log10(mic_psd + 1e-8)
             mic_P_xx = np.dot(mic_log_psd, mic_log_psd)
 
-            # 用对数功率谱匹配找最佳帧：前后各找2帧
+            # Find the best frame by log power spectrum: check 2 frames on each side
             best_corr = -1
             best_ref_idx = closest_idx
             best_ref_rms = 0.0
@@ -574,7 +588,7 @@ class ConnectionHandler:
                 if test_ref_rms < 50:
                     continue
 
-                # 对数功率谱相关性
+                # Correlation of log power spectra
                 test_window = np.hanning(len(test_ref))
                 test_fft = np.fft.rfft(test_ref * test_window)
                 test_psd = np.abs(test_fft) ** 2
@@ -595,62 +609,66 @@ class ConnectionHandler:
             if ref_rms < 50:
                 return pcm_frame
 
-            # 对齐参考信号（直接截取相同长度）
+            # Align the reference signal (cut to the same length)
             aligned_ref = best_ref[:n]
             if len(aligned_ref) < n:
                 aligned_ref = np.pad(aligned_ref, (0, n - len(aligned_ref)))
 
-            # ========== 频域 AEC 处理（谱减法） ==========
-            # 时域信号经过声学路径后相位失真，导致时域相关性低且P_xy正负不定
-            # 频域幅度谱不受相位影响，对数功率谱相关性稳定在0.97+
-            # 公式：result_mag = max(|mic_fft| - |ref_fft| * scale * coef, 0)
+            # ========== Frequency domain AEC (spectral subtraction) ==========
+            # The acoustic path distorts the phase, so time domain correlation is low
+            # and the sign of P_xy varies
+            # The magnitude spectrum is not affected by phase, and the log power
+            # spectrum correlation stays at 0.97+
+            # Formula: result_mag = max(|mic_fft| - |ref_fft| * scale * coef, 0)
 
             mic_mag = np.abs(mic_fft)
             mic_phase = np.angle(mic_fft)
             ref_fft = np.fft.rfft(aligned_ref * np.hanning(n))
             ref_mag = np.abs(ref_fft)
 
-            # 频域计算回声比例 scale
+            # Compute the echo ratio scale in the frequency domain
             scale = np.sum(mic_mag * ref_mag) / (np.dot(ref_mag, ref_mag) + 1e-8)
 
-            # 自适应系数：根据scale和coh动态调整
-            # scale大（回声强）-> coef大；coh高（匹配准）-> coef大
+            # Adaptive coefficient, adjusted by scale and coh
+            # Large scale (strong echo) -> large coef; high coh (good match) -> large
+            # coef
             raw_coef = 1.0 + scale * 3 + (best_corr - 0.97) * 30
             coef = max(0.5, min(3.0, raw_coef))
 
-            # 谱减法（过减 + 半波整流）
+            # Spectral subtraction (over-subtraction + half-wave rectification)
             echo_mag = ref_mag * scale * coef
             result_mag = np.maximum(mic_mag - echo_mag * 1.5, mic_mag * 0.1)
 
-            # 保留相位重建信号
+            # Rebuild the signal, keeping the phase
             result_fft = result_mag * np.exp(1j * mic_phase)
             output = np.fft.irfft(result_fft, n)
 
-            # 高置信度是纯回声时，再压一下确保VAD检测不到
+            # When it is pure echo with high confidence, reduce it further so VAD does
+            # not detect it
             if best_corr >= 0.97 and ref_rms > 500:
                 output = output * 0.3
 
-            # 后处理：限幅
+            # Post-processing: limiting
             output = np.clip(output, -32768, 32767)
 
-            # 转换为bytes
+            # Convert to bytes
             result = output.astype(np.int16).tobytes()
 
             return result
 
         except Exception as e:
-            self.logger.bind(tag=TAG).warning(f"[AEC] 处理失败: {e}")
+            self.logger.bind(tag=TAG).warning(f"[AEC] Processing failed: {e}")
             return pcm_frame
 
     def _decode_opus_packet(self, opus_packet: bytes) -> bytes:
         """
-        解码Opus数据包为PCM数据
+        Decode an Opus packet to PCM data
 
         Args:
-            opus_packet: Opus编码的音频数据
+            opus_packet: Opus-encoded audio data
 
         Returns:
-            bytes: 解码后的PCM数据，失败返回None
+            bytes: decoded PCM data, or None on failure
         """
         try:
             if not opus_packet or len(opus_packet) == 0:
@@ -660,37 +678,37 @@ class ConnectionHandler:
             pcm_frame = self._connection_opus_decoder.decode(opus_packet, 960)
             return pcm_frame
         except Exception as e:
-            self.logger.bind(tag=TAG).debug(f"Opus解码失败: {e}")
+            self.logger.bind(tag=TAG).debug(f"Opus decoding failed: {e}")
             return None
 
     def _init_connection_state(self, conn):
-        """为连接初始化独立的Opus解码器"""
+        """Initialize a separate Opus decoder for the connection"""
         if not hasattr(conn, "_connection_opus_decoder"):
             conn._connection_opus_decoder = opuslib_next.Decoder(16000, 1)
 
     async def handle_restart(self, message):
-        """处理服务器重启请求"""
+        """Handle a server restart request"""
         try:
 
-            self.logger.bind(tag=TAG).info("收到服务器重启指令，准备执行...")
+            self.logger.bind(tag=TAG).info("Received the server restart command, preparing to run it...")
 
-            # 发送确认响应
+            # Send the confirmation response
             await self.websocket.send(
                 json.dumps(
                     {
                         "type": "server",
                         "status": "success",
-                        "message": "服务器重启中...",
+                        "message": "Server is restarting...",
                         "content": {"action": "restart"},
                     }
                 )
             )
 
-            # 异步执行重启操作
+            # Run the restart asynchronously
             def restart_server():
-                """实际执行重启的方法"""
+                """Performs the actual restart"""
                 time.sleep(1)
-                self.logger.bind(tag=TAG).info("执行服务器重启...")
+                self.logger.bind(tag=TAG).info("Restarting the server...")
                 subprocess.Popen(
                     [sys.executable, "app.py"],
                     stdin=sys.stdin,
@@ -700,11 +718,11 @@ class ConnectionHandler:
                 )
                 os._exit(0)
 
-            # 使用线程执行重启避免阻塞事件循环
+            # Restart in a thread to avoid blocking the event loop
             threading.Thread(target=restart_server, daemon=True).start()
 
         except Exception as e:
-            self.logger.bind(tag=TAG).error(f"重启失败: {str(e)}")
+            self.logger.bind(tag=TAG).error(f"Restart failed: {str(e)}")
             await self.websocket.send(
                 json.dumps(
                     {
@@ -720,7 +738,7 @@ class ConnectionHandler:
         try:
             if self.tts is None:
                 self.tts = self._initialize_tts()
-            # 打开语音合成通道
+            # Open the speech synthesis channel
             asyncio.run_coroutine_threadsafe(
                 self.tts.open_audio_channels(self), self.loop
             )
@@ -732,31 +750,32 @@ class ConnectionHandler:
             )
             self.logger = create_connection_logger(self.selected_module_str)
 
-            """初始化组件"""
+            """Initialize components"""
             if self.config.get("prompt") is not None:
                 user_prompt = self.config["prompt"]
-                # 使用快速提示词进行初始化
+                # Initialize with the quick prompt
                 prompt = self.prompt_manager.get_quick_prompt(user_prompt)
                 self.change_system_prompt(prompt)
                 self.logger.bind(tag=TAG).info(
-                    f"快速初始化组件: prompt成功 {prompt[:50]}..."
+                    f"Quick component initialization: prompt ok {prompt[:50]}..."
                 )
 
-            """初始化本地组件"""
+            """Initialize local components"""
             if self.vad is None:
                 self.vad = self._vad
             if self.asr is None:
                 try:
                     self.asr = self._initialize_asr()
                     if self.asr is not None:
-                        # 限制等待时间，避免事件循环异常时卡死连接初始化
+                        # Limit the wait so an event loop problem does not hang
+                        # connection initialization
                         asyncio.run_coroutine_threadsafe(
                             self.asr.prepare(), self.loop
                         ).result(timeout=10)
                 except Exception as e:
-                    # 配置或凭证错误均按不可用降级
+                    # Configuration and credential errors both count as unavailable
                     reason = str(e) or type(e).__name__
-                    self.logger.bind(tag=TAG).error(f"ASR 初始化异常: {reason}")
+                    self.logger.bind(tag=TAG).error(f"ASR initialization error: {reason}")
                     if self.asr is not None:
                         asr, self.asr = self.asr, None
                         try:
@@ -768,43 +787,44 @@ class ConnectionHandler:
             if self.asr is None:
                 self._asr_load_failed = True
                 self.logger.bind(tag=TAG).error(
-                    "ASR 未就绪，本次连接无法进行语音识别"
+                    "ASR is not ready, speech recognition is not available on this connection"
                 )
                 asyncio.run_coroutine_threadsafe(
                     self._notice_asr_unavailable(), self.loop
                 )
             else:
                 self._initialize_voiceprint()
-                # 先起消费线程再放开缓冲
+                # Start the consumer thread before releasing the buffer
                 asyncio.run_coroutine_threadsafe(
                     self.asr.open_audio_channels(self), self.loop
                 )
                 self._mark_asr_ready()
 
-            """加载记忆"""
+            """Load the memory"""
             self._initialize_memory()
-            """加载意图识别"""
+            """Load intent recognition"""
             self._initialize_intent()
-            """初始化上报线程"""
+            """Initialize the reporting threads"""
             self._init_report_threads()
-            """更新系统提示词"""
+            """Update the system prompt"""
             self._init_prompt_enhancement()
-            """注入工具调用few-shot示例（仅function_call模式）"""
+            """Inject few-shot tool call examples (function_call mode only)"""
             self._inject_tool_call_fewshot()
 
         except Exception as e:
-            self.logger.bind(tag=TAG).error(f"实例化组件失败: {e}")
+            self.logger.bind(tag=TAG).error(f"Failed to create components: {e}")
 
     async def _notice_asr_unavailable(self):
-        """只下发文本，不带 tts start/stop：固件回 Idle 时会清屏。"""
+        """Send text only, without tts start/stop: the firmware clears the screen when
+        it returns to Idle."""
         try:
             await send_tts_message(self, "sentence_start", ASR_UNAVAILABLE_NOTICE)
         except Exception as e:
-            self.logger.bind(tag=TAG).warning(f"下发 ASR 不可用提示失败: {e}")
+            self.logger.bind(tag=TAG).warning(f"Failed to send the ASR unavailable message: {e}")
 
     def _init_prompt_enhancement(self):
 
-        # 更新上下文信息
+        # Update the context information
         self.prompt_manager.update_context_info(self, self.client_ip)
         enhanced_prompt = self.prompt_manager.build_enhanced_prompt(
             self.config["prompt"],
@@ -814,13 +834,15 @@ class ConnectionHandler:
         )
         if enhanced_prompt:
             self.change_system_prompt(enhanced_prompt)
-            self.logger.bind(tag=TAG).debug("系统提示词已增强更新")
+            self.logger.bind(tag=TAG).debug("System prompt enhanced and updated")
 
     def _inject_tool_call_fewshot(self):
-        """注入工具调用 few-shot 示例到对话历史。
-        结构：正样本（工具调用示例）放在动态 system 之前，可命中前缀缓存；
-        负样本（直接回答示例）放在动态 system 之后、紧挨真实用户消息，
-        确保模型在处理用户消息前最后看到的是"不调工具"的行为模式。
+        """Inject few-shot tool call examples into the conversation history.
+        Structure: positive examples (tool calls) go before the dynamic system message,
+        so they can hit the prefix cache;
+        negative examples (direct answers) go after the dynamic system message, right
+        before the real user message, so the last behavior the model sees before
+        handling the user message is "do not call a tool".
         """
         if self.intent_type != "function_call":
             return
@@ -833,10 +855,12 @@ class ConnectionHandler:
 
         tool_names = {t.get("function", {}).get("name") for t in tools}
 
-        # === few-shot 示例（is_temporary）===
-        # 展示 direct_answer 携带 response 参数的用法，一次调用完成回复
+        # === few-shot examples (is_temporary) ===
+        # Show direct_answer with the response parameter, which completes the reply in
+        # one call
 
-        # 示例1：direct_answer（回复内容写在 response 参数里，无需递归）
+        # Example 1: direct_answer (the reply is in the response parameter, no recursion
+        # needed)
         da_tc_id = "fewshot_da_001"
         self.dialogue.put(Message(role="user", content="给我讲个故事吧", is_temporary=True))
         self.dialogue.put(Message(
@@ -853,7 +877,7 @@ class ConnectionHandler:
             content="已直接回复", is_temporary=True,
         ))
 
-        # 示例2：真实工具调用（handle_exit_intent）
+        # Example 2: a real tool call (handle_exit_intent)
         if "handle_exit_intent" in tool_names:
             tc_id = "fewshot_exit_001"
             self.dialogue.put(Message(role="user", content="拜拜", is_temporary=True))
@@ -874,10 +898,10 @@ class ConnectionHandler:
                 role="assistant", content="再见，下次再聊~", is_temporary=True,
             ))
 
-        self.logger.bind(tag=TAG).debug("已注入工具调用 few-shot 示例")
+        self.logger.bind(tag=TAG).debug("Injected few-shot tool call examples")
 
     def _init_report_threads(self):
-        """初始化ASR和TTS上报线程"""
+        """Initialize the ASR and TTS reporting threads"""
         if not self.read_config_from_api or self.need_bind:
             return
         if self.chat_history_conf == 0:
@@ -887,10 +911,10 @@ class ConnectionHandler:
                 target=self._report_worker, daemon=True
             )
             self.report_thread.start()
-            self.logger.bind(tag=TAG).info("TTS上报线程已启动")
+            self.logger.bind(tag=TAG).info("TTS reporting thread started")
 
     def _initialize_tts(self):
-        """初始化TTS"""
+        """Initialize TTS"""
         tts = None
         if not self.need_bind:
             tts = initialize_tts(self.config)
@@ -901,50 +925,53 @@ class ConnectionHandler:
         return tts
 
     def _initialize_asr(self):
-        """初始化ASR"""
+        """Initialize ASR"""
         if (
                 self._asr is not None
                 and hasattr(self._asr, "interface_type")
                 and self._asr.interface_type == InterfaceType.LOCAL
         ):
-            # 如果公共ASR是本地服务，则直接返回
-            # 因为本地一个实例ASR，可以被多个连接共享
+            # If the shared ASR is a local service, return it directly
+            # One local ASR instance can be shared by several connections
             asr = self._asr
         else:
-            # 如果公共ASR是远程服务，则初始化一个新实例
-            # 因为远程ASR，涉及到websocket连接和接收线程，需要每个连接一个实例
+            # If the shared ASR is a remote service, create a new instance
+            # A remote ASR uses a WebSocket connection and a receiving thread, so each
+            # connection needs its own instance
             asr = initialize_asr(self.config)
 
         return asr
 
     def _initialize_voiceprint(self):
-        """为当前连接初始化声纹识别"""
+        """Initialize voiceprint recognition for this connection"""
         try:
             voiceprint_config = self.config.get("voiceprint", {})
             if voiceprint_config:
                 voiceprint_provider = VoiceprintProvider(voiceprint_config)
                 if voiceprint_provider is not None and voiceprint_provider.enabled:
                     self.voiceprint_provider = voiceprint_provider
-                    self.logger.bind(tag=TAG).info("声纹识别功能已在连接时动态启用")
+                    self.logger.bind(tag=TAG).info("Voiceprint recognition enabled for this connection")
                 else:
-                    self.logger.bind(tag=TAG).debug("声纹识别功能启用但配置不完整")
+                    self.logger.bind(tag=TAG).debug("Voiceprint recognition is enabled but its configuration is incomplete")
             else:
-                self.logger.bind(tag=TAG).info("声纹识别功能未启用")
+                self.logger.bind(tag=TAG).info("Voiceprint recognition is not enabled")
         except Exception as e:
-            self.logger.bind(tag=TAG).warning(f"声纹识别初始化失败: {str(e)}")
+            self.logger.bind(tag=TAG).warning(f"Voiceprint recognition initialization failed: {str(e)}")
 
     async def _background_initialize(self):
-        """在后台初始化配置和组件（完全不阻塞主循环）"""
+        """Initialize the configuration and components in the background (does not block
+        the main loop at all)"""
         try:
-            # 异步获取差异化配置
+            # Get the device-specific configuration asynchronously
             await self._initialize_private_config_async()
-            # 在线程池中初始化组件
+            # Initialize components in the thread pool
             self.executor.submit(self._initialize_components)
         except Exception as e:
-            self.logger.bind(tag=TAG).error(f"后台初始化失败: {e}")
+            self.logger.bind(tag=TAG).error(f"Background initialization failed: {e}")
 
     async def _initialize_private_config_async(self):
-        """从接口异步获取差异化配置（异步版本，不阻塞主循环）"""
+        """Get the device-specific configuration from the API (async version, does not
+        block the main loop)"""
         if not self.read_config_from_api:
             self.need_bind = False
             self.bind_completed_event.set()
@@ -959,7 +986,7 @@ class ConnectionHandler:
             private_config["delete_audio"] = bool(self.config.get("delete_audio", True))
             private_config["tts_timeout"] = self.config.get("tts_timeout", 15)
             self.logger.bind(tag=TAG).info(
-                f"{time.time() - begin_time} 秒，异步获取差异化配置成功: {json.dumps(filter_sensitive_info(private_config), ensure_ascii=False)}"
+                f"{time.time() - begin_time} seconds, got the device-specific configuration: {json.dumps(filter_sensitive_info(private_config), ensure_ascii=False)}"
             )
             self.need_bind = False
             self.bind_completed_event.set()
@@ -972,7 +999,7 @@ class ConnectionHandler:
             private_config = {}
         except Exception as e:
             self.need_bind = True
-            self.logger.bind(tag=TAG).error(f"异步获取差异化配置失败: {e}")
+            self.logger.bind(tag=TAG).error(f"Failed to get the device-specific configuration: {e}")
             private_config = {}
 
         init_llm, init_tts, init_memory, init_intent = (
@@ -1023,13 +1050,13 @@ class ConnectionHandler:
             self.config["Intent"] = private_config["Intent"]
             model_intent = private_config.get("selected_module", {}).get("Intent", {})
             self.config["selected_module"]["Intent"] = model_intent
-            # 加载插件配置
+            # Load the plugin configuration
             if model_intent != "Intent_nointent":
                 plugin_from_server = private_config.get("plugins", {})
                 for plugin, config_str in plugin_from_server.items():
                     plugin_from_server[plugin] = json.loads(config_str)
-                # 将模块级别的插件配置复制到各具体函数名，
-                # 方便后续 per-function 查找描述、news_sources 等配置
+                # Copy module-level plugin settings to each function name, so
+                # descriptions, news_sources, and so on can be looked up per function
                 for module_name, func_names in module_func_map.items():
                     if module_name in plugin_from_server:
                         module_config = plugin_from_server[module_name]
@@ -1037,7 +1064,7 @@ class ConnectionHandler:
                             if func_name not in plugin_from_server:
                                 plugin_from_server[func_name] = module_config
                 self.config["plugins"] = plugin_from_server
-                # 将模块级别的插件名展开为具体函数名
+                # Expand module-level plugin names into function names
                 expanded_functions = []
                 for plugin_key in plugin_from_server.keys():
                     if plugin_key in all_function_registry:
@@ -1051,7 +1078,7 @@ class ConnectionHandler:
                 ] = expanded_functions
         if private_config.get("prompt", None) is not None:
             self.config["prompt"] = private_config["prompt"]
-        # 获取声纹信息
+        # Get the voiceprint information
         if private_config.get("voiceprint", None) is not None:
             self.config["voiceprint"] = private_config["voiceprint"]
         if private_config.get("summaryMemory", None) is not None:
@@ -1060,7 +1087,8 @@ class ConnectionHandler:
             self.max_output_size = int(private_config["device_max_output_size"])
         if private_config.get("chat_history_conf", None) is not None:
             self.chat_history_conf = int(private_config["chat_history_conf"])
-        # 旧管理端成功响应缺字段表示不增加限制；已知读取失败不能当作空策略。
+        # If an older console responds successfully without this field, no limits are
+        # added. A known read failure must not be treated as an empty policy.
         self.config["mcp_server_disabled_tools"] = (
             None if self.need_bind else private_config.get("mcp_server_disabled_tools", {})
         )
@@ -1075,15 +1103,16 @@ class ConnectionHandler:
         if private_config.get("context_providers", None) is not None:
             self.config["context_providers"] = private_config["context_providers"]
 
-        # 注入替换词到 TTS 模块配置
+        # Inject the replacement words into the TTS module configuration
         if private_config.get("correct_words", None) is not None:
             select_tts_module = self.config["selected_module"]["TTS"]
             self.config["TTS"][select_tts_module]["correct_words"] = private_config[
                 "correct_words"
             ]
 
-        # 用连接自己的池；默认池留给 to_thread 的推理
-        if self.executor is None:  # close() 已释放
+        # Use the connection's own pool. The default pool is left for inference in
+        # to_thread
+        if self.executor is None:  # Already released by close()
             return
         try:
             modules = await self.loop.run_in_executor(
@@ -1099,7 +1128,7 @@ class ConnectionHandler:
                 init_intent,
             )
         except Exception as e:
-            self.logger.bind(tag=TAG).error(f"初始化组件失败: {e}")
+            self.logger.bind(tag=TAG).error(f"Failed to initialize components: {e}")
             modules = {}
         if modules.get("tts", None) is not None:
             self.tts = modules["tts"]
@@ -1117,7 +1146,7 @@ class ConnectionHandler:
     def _initialize_memory(self):
         if self.memory is None:
             return
-        """初始化记忆模块"""
+        """Initialize the memory module"""
         self.memory.init_memory(
             role_id=self.device_id,
             llm=self.llm,
@@ -1125,21 +1154,21 @@ class ConnectionHandler:
             save_to_file=not self.read_config_from_api,
         )
 
-        # 获取记忆总结配置
+        # Get the memory summary configuration
         memory_config = self.config["Memory"]
         memory_type = self.config["Memory"][self.config["selected_module"]["Memory"]][
             "type"
         ]
-        # 如果使用 nomen 或 mem_report_only，直接返回
+        # If nomem or mem_report_only is used, return directly
         if memory_type == "nomem" or memory_type == "mem_report_only":
             return
-        # 使用 mem_local_short 模式
+        # Use mem_local_short mode
         elif memory_type == "mem_local_short":
             memory_llm_name = memory_config[self.config["selected_module"]["Memory"]][
                 "llm"
             ]
             if memory_llm_name and memory_llm_name in self.config["LLM"]:
-                # 如果配置了专用LLM，则创建独立的LLM实例
+                # If a dedicated LLM is configured, create a separate LLM instance
                 from core.utils import llm as llm_utils
 
                 memory_llm_config = self.config["LLM"][memory_llm_name]
@@ -1148,13 +1177,13 @@ class ConnectionHandler:
                     memory_llm_type, memory_llm_config
                 )
                 self.logger.bind(tag=TAG).info(
-                    f"为记忆总结创建了专用LLM: {memory_llm_name}, 类型: {memory_llm_type}"
+                    f"Created a dedicated LLM for memory summaries: {memory_llm_name}, type: {memory_llm_type}"
                 )
                 self.memory.set_llm(memory_llm)
             else:
-                # 否则使用主LLM
+                # Otherwise use the main LLM
                 self.memory.set_llm(self.llm)
-                self.logger.bind(tag=TAG).info("使用主LLM作为意图识别模型")
+                self.logger.bind(tag=TAG).info("Using the main LLM as the intent recognition model")
 
     def _initialize_intent(self):
         if self.intent is None:
@@ -1164,24 +1193,24 @@ class ConnectionHandler:
         ]["type"]
         if self.intent_type == "function_call" or self.intent_type == "intent_llm":
             self.load_function_plugin = True
-        """初始化意图识别模块"""
-        # 获取意图识别配置
+        """Initialize the intent recognition module"""
+        # Get the intent recognition configuration
         intent_config = self.config["Intent"]
         intent_type = self.config["Intent"][self.config["selected_module"]["Intent"]][
             "type"
         ]
 
-        # 如果使用 nointent，直接返回
+        # If nointent is used, return directly
         if intent_type == "nointent":
             return
-        # 使用 intent_llm 模式
+        # Use intent_llm mode
         elif intent_type == "intent_llm":
             intent_llm_name = intent_config[self.config["selected_module"]["Intent"]][
                 "llm"
             ]
 
             if intent_llm_name and intent_llm_name in self.config["LLM"]:
-                # 如果配置了专用LLM，则创建独立的LLM实例
+                # If a dedicated LLM is configured, create a separate LLM instance
                 from core.utils import llm as llm_utils
 
                 intent_llm_config = self.config["LLM"][intent_llm_name]
@@ -1190,40 +1219,42 @@ class ConnectionHandler:
                     intent_llm_type, intent_llm_config
                 )
                 self.logger.bind(tag=TAG).info(
-                    f"为意图识别创建了专用LLM: {intent_llm_name}, 类型: {intent_llm_type}"
+                    f"Created a dedicated LLM for intent recognition: {intent_llm_name}, type: {intent_llm_type}"
                 )
                 self.intent.set_llm(intent_llm)
             else:
-                # 否则使用主LLM
+                # Otherwise use the main LLM
                 self.intent.set_llm(self.llm)
-                self.logger.bind(tag=TAG).info("使用主LLM作为意图识别模型")
+                self.logger.bind(tag=TAG).info("Using the main LLM as the intent recognition model")
 
-        """加载统一工具处理器"""
+        """Load the unified tool handler"""
         self.func_handler = UnifiedToolHandler(self)
 
-        # 异步初始化工具处理器
+        # Initialize the tool handler asynchronously
         if hasattr(self, "loop") and self.loop:
             asyncio.run_coroutine_threadsafe(self.func_handler._initialize(), self.loop)
 
     def change_system_prompt(self, prompt):
         self.prompt = prompt
-        # 更新系统prompt至上下文
+        # Update the system prompt in the context
         self.dialogue.update_system_message(self.prompt)
 
     def _turn_cancelled(self, current_sentence_id):
-        """本任务对应的轮次已被取消或被新轮次取代。"""
+        """Whether this task's turn was canceled or replaced by a new turn."""
         return self.client_abort or current_sentence_id != self.sentence_id
 
     def chat(self, query, depth=0, speaker=None, current_sentence_id=None):
-        # speaker: 本轮声纹身份快照，随工具调用下传；只有顶层调用（depth=0）
-        # 是轮次所有者（生成并登记 sentence_id），递归任务必须沿用传入的原始轮次
+        # speaker: snapshot of this turn's voiceprint identity, passed along with tool
+        # calls. Only the top-level call (depth=0) owns the turn (generates and
+        # registers sentence_id). Recursive tasks must keep using the original turn they
+        # were given
         if current_sentence_id is None:
             if depth == 0:
                 current_sentence_id = uuid.uuid4().hex
                 self.sentence_id = current_sentence_id
             else:
                 self.logger.bind(tag=TAG).error(
-                    f"递归 chat 缺少 current_sentence_id，depth={depth}，已拒绝执行"
+                    f"Recursive chat has no current_sentence_id, depth={depth}, refused to run"
                 )
                 return None
 
@@ -1231,9 +1262,9 @@ class ConnectionHandler:
             return True
 
         if query is not None:
-            self.logger.bind(tag=TAG).info(f"大模型收到用户消息: {query}")
+            self.logger.bind(tag=TAG).info(f"LLM received a user message: {query}")
 
-        # 为最顶层时新建会话ID和发送FIRST请求
+        # At the top level, create a new session ID and send the FIRST request
         if depth == 0:
             self.dialogue.put(Message(role="user", content=query))
             self.tts.tts_text_queue.put(
@@ -1244,16 +1275,17 @@ class ConnectionHandler:
                 )
             )
 
-        # 设置最大递归深度，避免无限循环，可根据实际需求调整
+        # Maximum recursion depth, to avoid infinite loops. Adjust as needed
         MAX_DEPTH = 5
-        force_final_answer = False  # 标记是否强制最终回答
+        force_final_answer = False  # Marks whether a final answer is forced
 
         if depth >= MAX_DEPTH:
             self.logger.bind(tag=TAG).debug(
-                f"已达到最大工具调用深度 {MAX_DEPTH}，将强制基于现有信息回答"
+                f"Reached the maximum tool call depth {MAX_DEPTH}, forcing an answer based on the available information"
             )
             force_final_answer = True
-            # 添加系统指令，要求 LLM 基于现有信息回答
+            # Add a system instruction that tells the LLM to answer from the available
+            # information
             self.dialogue.put(
                 Message(
                     role="user",
@@ -1263,24 +1295,25 @@ class ConnectionHandler:
 
         # Define intent functions
         functions = None
-        # 达到最大深度时，禁用工具调用，强制 LLM 直接回答
+        # At the maximum depth, disable tool calls so the LLM must answer directly
         if (
                 self.intent_type == "function_call"
                 and hasattr(self, "func_handler")
                 and not force_final_answer
         ):
             functions = list(self.func_handler.get_functions())
-            # 仅在第一层调用时注入 direct_answer 虚拟工具
-            # 递归调用（depth>0）不注入，避免模型在生成文本回复时再次调 direct_answer 导致循环
+            # Inject the virtual direct_answer tool only on the first call
+            # It is not injected in recursive calls (depth>0), so the model does not
+            # call direct_answer again while writing a text reply and loop
             if functions is not None and depth == 0:
                 functions.append(DIRECT_ANSWER_TOOL)
 
         response_message = []
 
         try:
-            # 使用带记忆的对话
+            # Use a conversation with memory
             memory_str = None
-            # 仅当query非空（代表用户询问）时查询记忆
+            # Look up the memory only if query is not empty (the user asked something)
             if self.memory is not None and query:
                 future = asyncio.run_coroutine_threadsafe(
                     self.memory.query_memory(query), self.loop
@@ -1290,10 +1323,13 @@ class ConnectionHandler:
             if self._turn_cancelled(current_sentence_id):
                 return True
 
-            # 仅在该说话人首次出现时把身份注入 system，之后靠对话历史首轮保留，
-            # 避免每轮在 system 重复出现名字诱导模型反复称呼
+            # Inject the identity into system only the first time this speaker appears,
+            # then rely on the first turn in the history. Repeating the name in system
+            # every turn makes the model keep addressing the person by name
             speaker_for_system = None
-            # 展示名只取本轮数据（声纹快照 → query JSON），不读并发下会被覆盖的连接态
+            # Take the display name only from this turn's data (voiceprint snapshot →
+            # query JSON). Do not read connection state, which concurrent turns can
+            # overwrite
             cs = ""
             if speaker is not None:
                 cs = (speaker.name or "").strip()
@@ -1315,7 +1351,7 @@ class ConnectionHandler:
                 if getattr(self.llm, "supports_cancel_check", False) else {}
             )
             if self.intent_type == "function_call" and functions is not None:
-                # 使用支持functions的streaming接口
+                # Use the streaming interface that supports functions
                 llm_responses = self.llm.response_with_functions(
                     self.session_id,
                     self.dialogue.get_llm_dialogue_with_memory(
@@ -1335,13 +1371,13 @@ class ConnectionHandler:
         except Exception as e:
             if self._turn_cancelled(current_sentence_id):
                 return True
-            self.logger.bind(tag=TAG).error(f"LLM 处理出错 {query}: {e}")
+            self.logger.bind(tag=TAG).error(f"LLM processing error {query}: {e}")
             return None
 
-        # 处理流式响应
+        # Handle the streaming response
         tool_call_flag = False
-        # 支持多个并行工具调用 - 使用列表存储
-        tool_calls_list = []  # 格式: [{"id": "", "name": "", "arguments": ""}]
+        # Support several parallel tool calls - stored in a list
+        tool_calls_list = []  # Format: [{"id": "", "name": "", "arguments": ""}]
         content_arguments = ""
         emotion_flag = True
         try:
@@ -1364,8 +1400,10 @@ class ConnectionHandler:
                         tool_call_flag = True
                         self._merge_tool_calls(tool_calls_list, tools_call)
 
-                    # 流式提取 direct_answer 的 response 参数，实时送 TTS
-                    # 使用安全缓冲区，防止 JSON 闭合符号泄漏到 TTS
+                    # Extract the response parameter of direct_answer from the stream
+                    # and send it to TTS in real time
+                    # A safety buffer keeps closing JSON characters from leaking into
+                    # TTS
                     _DA_STREAM_BUFFER = 5
                     for tc in tool_calls_list:
                         if tc["name"] == "direct_answer" and tc.get("arguments"):
@@ -1375,7 +1413,8 @@ class ConnectionHandler:
                                 safe_end = max(sent_len, len(da_text) - _DA_STREAM_BUFFER)
                                 if safe_end > sent_len:
                                     new_part = da_text[sent_len:safe_end]
-                                    # 清理 delta 中可能泄漏的 JSON 闭合垃圾
+                                    # Remove closing JSON characters that may leak into
+                                    # delta
                                     new_part = self._clean_response_garbage(new_part)
                                     if new_part:
                                         tc["_da_sent"] = safe_end
@@ -1390,7 +1429,8 @@ class ConnectionHandler:
                 else:
                     content = response
 
-                # 在llm回复中获取情绪表情，一轮对话只在开头获取一次
+                # Get the emotion emoji from the LLM reply, only once at the start of
+                # each turn
                 if emotion_flag and content is not None and content.strip():
                     if (self.features or {}).get("emoji", True):
                         asyncio.run_coroutine_threadsafe(
@@ -1437,19 +1477,20 @@ class ConnectionHandler:
                 try:
                     close_stream()
                 except Exception as e:
-                    self.logger.bind(tag=TAG).debug(f"关闭 LLM 流失败: {e}")
+                    self.logger.bind(tag=TAG).debug(f"Failed to close the LLM stream: {e}")
             self.logger.bind(tag=TAG).debug(
                 f"CHAT_STREAM_END turn={current_sentence_id} interrupted={self._turn_cancelled(current_sentence_id)}"
             )
 
-        # 换轮即过期：不执行工具、不写历史；仅打断时跳过工具，partial 仍写入
+        # A new turn makes this one expire: do not run tools or write history. If only
+        # interrupted, skip the tools but still write the partial reply
         if current_sentence_id != self.sentence_id:
             return True
 
-        # 处理function call
+        # Handle function calls
         if tool_call_flag and not self.client_abort:
             bHasError = False
-            # 处理基于文本的工具调用格式
+            # Handle text-based tool calls
             if len(tool_calls_list) == 0 and content_arguments:
                 a = extract_json_from_string(content_arguments)
                 if a is not None:
@@ -1477,18 +1518,18 @@ class ConnectionHandler:
                     )
 
             if not bHasError and len(tool_calls_list) > 0:
-                # 处理 direct_answer 虚拟工具
+                # Handle the virtual direct_answer tool
                 direct_answer_calls = [tc for tc in tool_calls_list if tc["name"] == "direct_answer"]
                 real_tool_calls = [tc for tc in tool_calls_list if tc["name"] != "direct_answer"]
 
                 if direct_answer_calls:
                     self.logger.bind(tag=TAG).debug(
-                        f"模型选择 direct_answer，流式已播报，写入对话历史"
+                        f"The model chose direct_answer, already spoken while streaming, writing it to the conversation history"
                     )
                     for tc in direct_answer_calls:
                         da_response = self._extract_direct_answer_response(tc.get("arguments", "{}"))
                         if da_response:
-                            # 刷新流式缓冲区中未发送的部分
+                            # Flush what has not been sent from the streaming buffer
                             sent_len = tc.get("_da_sent", 0)
                             remaining = da_response[sent_len:]
                             if remaining:
@@ -1502,7 +1543,7 @@ class ConnectionHandler:
                                             content_detail=remaining,
                                         )
                                     )
-                            # 写入对话历史
+                            # Write to the conversation history
                             da_response = self._clean_response_garbage(da_response)
                             self.tts.store_tts_text(current_sentence_id, da_response)
                             self.dialogue.put(Message(role="assistant", content=da_response))
@@ -1522,10 +1563,10 @@ class ConnectionHandler:
 
             if not bHasError and len(tool_calls_list) > 0:
                 self.logger.bind(tag=TAG).debug(
-                    f"检测到 {len(tool_calls_list)} 个工具调用"
+                    f"Detected {len(tool_calls_list)} tool calls"
                 )
 
-                # LLM 流式阶段已播报过的文本
+                # Text already spoken while the LLM was streaming
                 streamed_text = ""
                 if len(response_message) > 0:
                     streamed_text = "".join(response_message)
@@ -1533,7 +1574,7 @@ class ConnectionHandler:
                     self.dialogue.put(Message(role="assistant", content=streamed_text))
                 response_message.clear()
 
-                # 收集所有工具调用的 Future
+                # Collect the futures of all tool calls
                 futures_with_data = []
 
                 def cancel_pending_tools():
@@ -1542,19 +1583,20 @@ class ConnectionHandler:
 
                 for tool_call_data in tool_calls_list:
                     if self._turn_cancelled(current_sentence_id):
-                        # 已提交的 future 一并取消
+                        # Cancel the futures already submitted as well
                         cancel_pending_tools()
                         return True
                     self.logger.bind(tag=TAG).debug(
                         f"function_name={tool_call_data['name']}, function_id={tool_call_data['id']}, function_arguments={tool_call_data['arguments']}"
                     )
 
-                    # 使用公共方法上报工具调用
+                    # Report the tool call with the shared method
                     tool_input = json.loads(tool_call_data.get("arguments") or "{}")
                     enqueue_tool_report(self, tool_call_data['name'], tool_input)
 
                     async def invoke_tool(data=tool_call_data):
-                        # 提交到事件循环后也可能已换轮，在真正执行前再次判断。
+                        # The turn may have changed even after submission to the event
+                        # loop, so check again right before running.
                         if self._turn_cancelled(current_sentence_id):
                             return None
                         return await self.func_handler.handle_llm_function_call(
@@ -1564,14 +1606,16 @@ class ConnectionHandler:
                     future = asyncio.run_coroutine_threadsafe(invoke_tool(), self.loop)
                     futures_with_data.append((future, tool_call_data, tool_input))
 
-                # 工具调用超时时间，可配置，默认30秒
+                # Tool call timeout, configurable, 30 seconds by default
                 tool_call_timeout = int(self.config.get("tool_call_timeout", 30))
-                # 等待协程结束（实际等待时长为最慢的那个）
+                # Wait for the coroutines to finish (takes as long as the slowest one)
                 tool_results = []
 
                 for future, tool_call_data, tool_input in futures_with_data:
                     try:
-                        # 分段等待：完成即唤醒，等待期间响应取消，总预算 tool_call_timeout
+                        # Wait in slices: wake up on completion and respond to
+                        # cancellation while waiting. The total budget is
+                        # tool_call_timeout
                         deadline = time.time() + tool_call_timeout
                         while True:
                             try:
@@ -1584,35 +1628,38 @@ class ConnectionHandler:
                                 if time.time() >= deadline:
                                     raise
                         if self._turn_cancelled(current_sentence_id):
-                            # 取消剩余未完成的 future
+                            # Cancel the remaining unfinished futures
                             cancel_pending_tools()
                             return True
                         if result is None:
-                            # 插件函数自身返回 None：不是取消，按错误处理，避免静默结束
+                            # The plugin function itself returned None. This is not a
+                            # cancellation, so treat it as an error instead of ending
+                            # silently
                             self.logger.bind(tag=TAG).error(
-                                f"工具 {tool_call_data['name']} 返回 None，按错误处理"
+                                f"Tool {tool_call_data['name']} returned None, treating it as an error"
                             )
                             result = ActionResponse(
                                 action=Action.ERROR,
                                 result="工具没有返回结果，请稍后再试下！",
                             )
                         tool_results.append((result, tool_call_data))
-                        # 使用公共方法上报工具调用结果
+                        # Report the tool call result with the shared method
                         enqueue_tool_report(self, tool_call_data['name'], tool_input, str(result.result) if result.result else None, report_tool_call=False)
 
                     except Exception as e:
                         self.logger.bind(tag=TAG).error(
-                            f"工具调用超时或异常: {tool_call_data['name']}, 错误: {e}"
+                            f"Tool call timed out or failed: {tool_call_data['name']}, error: {e}"
                         )
-                        # 超时时返回错误响应，避免整个流程卡死
+                        # Return an error response on timeout, so the whole flow does
+                        # not hang
                         tool_results.append((
                             ActionResponse(action=Action.ERROR, result="哎呀，网络遇到点问题，请稍后再试下！"),
                             tool_call_data
                         ))
-                        # 上报工具调用错误
+                        # Report the tool call error
                         enqueue_tool_report(self, tool_call_data['name'], tool_input, str(e), report_tool_call=False)
 
-                # 统一处理工具调用结果
+                # Handle all tool call results together
                 if self._turn_cancelled(current_sentence_id):
                     return True
                 if tool_results:
@@ -1621,7 +1668,8 @@ class ConnectionHandler:
                         speaker=speaker, current_sentence_id=current_sentence_id,
                     )
 
-        # 换轮后不得写入，打断时仍写入 partial
+        # Must not write after a new turn starts. Still write the partial reply if
+        # interrupted
         if current_sentence_id != self.sentence_id:
             return True
         if len(response_message) > 0:
@@ -1629,7 +1677,7 @@ class ConnectionHandler:
             self.tts.store_tts_text(current_sentence_id, text_buff)
             self.dialogue.put(Message(role="assistant", content=text_buff))
 
-        # 打断后 stop 已直发，无需收尾
+        # stop was already sent on interruption, so nothing is left to finish
         if depth == 0 and not self.client_abort:
             self.tts.tts_text_queue.put(
                 TTSMessageDTO(
@@ -1638,7 +1686,8 @@ class ConnectionHandler:
                     content_type=ContentType.ACTION,
                 )
             )
-            # 使用lambda延迟计算，只有在DEBUG级别时才执行get_llm_dialogue()
+            # Use a lambda for lazy evaluation, so get_llm_dialogue() runs only at DEBUG
+            # level
             self.logger.bind(tag=TAG).debug(
                 lambda: json.dumps(
                     self.dialogue.get_llm_dialogue(), indent=4, ensure_ascii=False
@@ -1679,12 +1728,15 @@ class ConnectionHandler:
             else:
                 pass
 
-        # Action.RECORD：写入完整工具调用链（assistant(tool_calls) → tool(result) → assistant(response)）
+        # Action.RECORD: write the complete tool call chain (assistant(tool_calls) →
+        # tool(result) → assistant(response))
         if self._turn_cancelled(current_sentence_id):
             return
-        # 模型从历史中学到工具调用模式，不额外调用LLM
+        # The model learns the tool call pattern from the history, without an extra LLM
+        # call
         if record_tools:
-            # 构造 assistant 消息（含 tool_calls），记录"模型调用了哪些工具"
+            # Build the assistant message (with tool_calls), recording "which tools the
+            # model called"
             all_tool_calls = [
                 {
                     "id": tool_call_data["id"],
@@ -1703,7 +1755,7 @@ class ConnectionHandler:
             ]
             self.dialogue.put(Message(role="assistant", tool_calls=all_tool_calls))
 
-            # 写入每条工具的执行结果，记录"工具返回了什么"
+            # Write the result of each tool, recording "what the tool returned"
             for result, tool_call_data in record_tools:
                 text = result.result or ""
                 self.dialogue.put(
@@ -1718,7 +1770,8 @@ class ConnectionHandler:
                     )
                 )
 
-            # 用固定文本作为最终回复，补全标准三段式，保证下一条消息是 user 而非接 tool
+            # Use fixed text as the final reply to complete the standard three parts, so
+            # the next message is from user and does not follow tool
             response_parts = []
             for result, _ in record_tools:
                 resp = result.response or result.result
@@ -1767,45 +1820,47 @@ class ConnectionHandler:
             )
 
     def _report_worker(self):
-        """聊天记录上报工作线程"""
+        """Worker thread for chat history reporting"""
         while not self.stop_event.is_set():
             try:
-                # 从队列获取数据，设置超时以便定期检查停止事件
+                # Get data from the queue, with a timeout so the stop event is checked
+                # regularly
                 item = self.report_queue.get(timeout=1)
-                if item is None:  # 检测毒丸对象
+                if item is None:  # Detect the poison pill
                     self.report_queue.task_done()
                     break
                 try:
-                    # 已在专用上报线程内，避免慢请求和重试占用聊天线程池。
+                    # Already in the dedicated reporting thread, so slow requests and
+                    # retries do not take up the chat thread pool.
                     if not self.stop_event.is_set():
                         self._process_report(*item)
                 except Exception as e:
-                    self.logger.bind(tag=TAG).error(f"聊天记录上报线程异常: {e}")
+                    self.logger.bind(tag=TAG).error(f"Chat history reporting thread error: {e}")
                 finally:
                     self.report_queue.task_done()
             except queue.Empty:
                 continue
             except Exception as e:
-                self.logger.bind(tag=TAG).error(f"聊天记录上报工作线程异常: {e}")
+                self.logger.bind(tag=TAG).error(f"Chat history reporting worker thread error: {e}")
 
-        self.logger.bind(tag=TAG).info("聊天记录上报线程已退出")
+        self.logger.bind(tag=TAG).info("Chat history reporting thread exited")
 
     def _process_report(self, type, text, audio_data, report_time):
-        """处理上报任务"""
+        """Handle a reporting task"""
         try:
-            # 执行异步上报（在事件循环中运行）
+            # Run the async report (in the event loop)
             asyncio.run(report(self, type, text, audio_data, report_time))
         except Exception as e:
-            self.logger.bind(tag=TAG).error(f"上报处理异常: {e}")
+            self.logger.bind(tag=TAG).error(f"Report handling error: {e}")
 
     def clearSpeakStatus(self):
         self.client_is_speaking = False
-        self.logger.bind(tag=TAG).debug(f"清除服务端讲话状态")
+        self.logger.bind(tag=TAG).debug(f"Cleared the server speaking state")
 
     async def close(self, ws=None):
-        """资源清理方法"""
+        """Clean up resources"""
         try:
-            # 清理 VAD 连接资源
+            # Clean up the connection's VAD resources
             if (
                     hasattr(self, "vad")
                     and self.vad
@@ -1813,18 +1868,18 @@ class ConnectionHandler:
             ):
                 self.vad.release_conn_resources(self)
 
-            # 清理opus解码器
+            # Clean up the Opus decoder
             if hasattr(self, "_connection_opus_decoder"):
                 try:
                     delattr(self, "_connection_opus_decoder")
                 except Exception:
                     pass
 
-            # 清理音频缓冲区
+            # Clean up the audio buffer
             if hasattr(self, "audio_buffer"):
                 self.audio_buffer.clear()
 
-            # 取消超时任务
+            # Cancel the timeout task
             if self.timeout_task and not self.timeout_task.done():
                 self.timeout_task.cancel()
                 try:
@@ -1833,7 +1888,7 @@ class ConnectionHandler:
                     pass
                 self.timeout_task = None
 
-            # 取消AEC缓存清理任务
+            # Cancel the AEC cache cleanup task
             if hasattr(self, "_aec_cache_cleanup_task") and self._aec_cache_cleanup_task and not self._aec_cache_cleanup_task.done():
                 self._aec_cache_cleanup_task.cancel()
                 try:
@@ -1842,41 +1897,41 @@ class ConnectionHandler:
                     pass
                 self._aec_cache_cleanup_task = None
 
-            # 清理AEC缓存
+            # Clean up the AEC cache
             if hasattr(self, "aec_audio_cache"):
                 self.aec_audio_cache.clear()
                 self.aec_audio_cache_time.clear()
 
-            # 清理工具处理器资源
+            # Clean up the tool handler resources
             if hasattr(self, "func_handler") and self.func_handler:
                 try:
                     await self.func_handler.cleanup()
                 except Exception as cleanup_error:
                     self.logger.bind(tag=TAG).error(
-                        f"清理工具处理器时出错: {cleanup_error}"
+                        f"Error while cleaning up the tool handler: {cleanup_error}"
                     )
 
-            # 触发停止事件
+            # Trigger the stop event
             if self.stop_event:
                 self.stop_event.set()
 
-            # 清空任务队列
+            # Clear the task queues
             self.clear_queues(include_reports=True)
 
-            # 关闭WebSocket连接
+            # Close the WebSocket connection
             try:
                 if ws:
-                    # 安全地检查WebSocket状态并关闭
+                    # Check the WebSocket state safely and close it
                     try:
                         if hasattr(ws, "closed") and not ws.closed:
                             await ws.close()
                         elif hasattr(ws, "state") and ws.state.name != "CLOSED":
                             await ws.close()
                         else:
-                            # 如果没有closed属性，直接尝试关闭
+                            # If there is no closed attribute, try to close it directly
                             await ws.close()
                     except Exception:
-                        # 如果关闭失败，忽略错误
+                        # Ignore errors if closing fails
                         pass
                 elif self.websocket:
                     try:
@@ -1891,44 +1946,45 @@ class ConnectionHandler:
                         ):
                             await self.websocket.close()
                         else:
-                            # 如果没有closed属性，直接尝试关闭
+                            # If there is no closed attribute, try to close it directly
                             await self.websocket.close()
                     except Exception:
-                        # 如果关闭失败，忽略错误
+                        # Ignore errors if closing fails
                         pass
             except Exception as ws_error:
-                self.logger.bind(tag=TAG).error(f"关闭WebSocket连接时出错: {ws_error}")
+                self.logger.bind(tag=TAG).error(f"Error while closing the WebSocket connection: {ws_error}")
 
             if self.tts:
                 try:
                     await self.tts.close()
                 except Exception as e:
-                    self.logger.bind(tag=TAG).error(f"关闭 TTS 时出错: {e}")
+                    self.logger.bind(tag=TAG).error(f"Error while closing TTS: {e}")
             if self.asr:
                 try:
                     await self.asr.close()
                 except Exception as e:
-                    self.logger.bind(tag=TAG).error(f"关闭 ASR 时出错: {e}")
+                    self.logger.bind(tag=TAG).error(f"Error while closing ASR: {e}")
 
-            # 最后关闭线程池（避免阻塞）
+            # Close the thread pool last (avoids blocking)
             if self.executor:
                 try:
                     self.executor.shutdown(wait=False)
                 except Exception as executor_error:
                     self.logger.bind(tag=TAG).error(
-                        f"关闭线程池时出错: {executor_error}"
+                        f"Error while closing the thread pool: {executor_error}"
                     )
                 self.executor = None
-            self.logger.bind(tag=TAG).info("连接资源已释放")
+            self.logger.bind(tag=TAG).info("Connection resources released")
         except Exception as e:
-            self.logger.bind(tag=TAG).error(f"关闭连接时出错: {e}")
+            self.logger.bind(tag=TAG).error(f"Error while closing the connection: {e}")
         finally:
-            # 确保停止事件被设置
+            # Make sure the stop event is set
             if self.stop_event:
                 self.stop_event.set()
 
     def clear_queues(self, *, include_reports=False):
-        """打断只清理播放队列；断开连接时才丢弃待上报记录。"""
+        """An interruption only clears the playback queues. Pending reports are dropped
+        only when the connection closes."""
         if include_reports:
             while True:
                 try:
@@ -1938,10 +1994,10 @@ class ConnectionHandler:
                 self.report_queue.task_done()
         if self.tts:
             self.logger.bind(tag=TAG).debug(
-                f"开始清理: TTS队列大小={self.tts.tts_text_queue.qsize()}, 音频队列大小={self.tts.tts_audio_queue.qsize()}"
+                f"Starting cleanup: TTS queue size={self.tts.tts_text_queue.qsize()}, audio queue size={self.tts.tts_audio_queue.qsize()}"
             )
 
-            # 使用非阻塞方式清空队列
+            # Clear the queues without blocking
             for q in [
                 self.tts.tts_text_queue,
                 self.tts.tts_audio_queue,
@@ -1954,18 +2010,19 @@ class ConnectionHandler:
                     except queue.Empty:
                         break
 
-            # 重置音频流控器（取消后台任务并清空队列）
+            # Reset the audio rate controller (cancels the background task and clears
+            # the queue)
             if hasattr(self, "audio_rate_controller") and self.audio_rate_controller:
                 self.audio_rate_controller.reset()
-                self.logger.bind(tag=TAG).debug("已重置音频流控器")
+                self.logger.bind(tag=TAG).debug("Audio rate controller reset")
 
             self.logger.bind(tag=TAG).debug(
-                f"清理结束: TTS队列大小={self.tts.tts_text_queue.qsize()}, 音频队列大小={self.tts.tts_audio_queue.qsize()}"
+                f"Cleanup finished: TTS queue size={self.tts.tts_text_queue.qsize()}, audio queue size={self.tts.tts_audio_queue.qsize()}"
             )
 
     def reset_audio_states(self):
         """
-        重置所有音频相关状态(VAD + ASR)
+        Reset all audio state (VAD + ASR)
         """
         # Reset VAD states
         self.client_audio_buffer.clear()
@@ -1992,71 +2049,74 @@ class ConnectionHandler:
             self.logger.bind(tag=TAG).error(f"Chat and close error: {str(e)}")
 
     async def _check_timeout(self):
-        """检查连接超时"""
+        """Check for a connection timeout"""
         try:
             while not self.stop_event.is_set():
                 last_activity_time = self.last_activity_time
                 if self.need_bind:
                     last_activity_time = self.first_activity_time
 
-                # 检查是否超时（只有在时间戳已初始化的情况下）
+                # Check for a timeout (only if the timestamp has been initialized)
                 if last_activity_time > 0.0:
                     current_time = time.time() * 1000
                     if current_time - last_activity_time > self.timeout_seconds * 1000:
                         if not self.stop_event.is_set():
-                            self.logger.bind(tag=TAG).info("连接超时，准备关闭")
-                            # 设置停止事件，防止重复处理
+                            self.logger.bind(tag=TAG).info("Connection timed out, preparing to close")
+                            # Set the stop event to avoid handling it twice
                             self.stop_event.set()
-                            # 使用 try-except 包装关闭操作，确保不会因为异常而阻塞
+                            # Wrap the close in try-except so an exception cannot block
+                            # it
                             try:
                                 await self.close(self.websocket)
                             except Exception as close_error:
                                 self.logger.bind(tag=TAG).error(
-                                    f"超时关闭连接时出错: {close_error}"
+                                    f"Error while closing the connection after a timeout: {close_error}"
                                 )
                         break
-                # 每10秒检查一次，避免过于频繁
+                # Check every 10 seconds, to avoid checking too often
                 await asyncio.sleep(10)
         except Exception as e:
-            self.logger.bind(tag=TAG).error(f"超时检查任务出错: {e}")
+            self.logger.bind(tag=TAG).error(f"Timeout check task error: {e}")
         finally:
-            self.logger.bind(tag=TAG).info("超时检查任务已退出")
+            self.logger.bind(tag=TAG).info("Timeout check task exited")
 
     async def _check_aec_cache_expiry(self):
-        """定期清理过期的AEC缓存"""
+        """Clean up expired AEC cache entries regularly"""
         try:
             while not self.stop_event.is_set():
                 if hasattr(self, "aec_audio_cache") and self.aec_audio_cache:
                     current_time = time.time()
                     expired_keys = [
                         ts for ts, cache_time in list(self.aec_audio_cache_time.items())
-                        if current_time - cache_time > 120  # 2分钟过期
+                        if current_time - cache_time > 120  # Expires after 2 minutes
                     ]
                     for ts in expired_keys:
                         self.aec_audio_cache.pop(ts, None)
                         self.aec_audio_cache_time.pop(ts, None)
                     if expired_keys:
-                        self.logger.bind(tag=TAG).debug(f"[AEC] 清理过期缓存 {len(expired_keys)} 条")
-                # 每30秒检查一次
+                        self.logger.bind(tag=TAG).debug(f"[AEC] Cleaned up {len(expired_keys)} expired cache entries")
+                # Check every 30 seconds
                 await asyncio.sleep(30)
         except Exception as e:
-            self.logger.bind(tag=TAG).error(f"AEC缓存清理任务出错: {e}")
+            self.logger.bind(tag=TAG).error(f"AEC cache cleanup task error: {e}")
 
     @staticmethod
     def _extract_direct_answer_response(arguments_str):
-        """从 direct_answer 的参数中提取 response 值。
-        优先使用 json.loads 标准解析，流式阶段 fallback 到字符串提取。
+        """Extract the response value from the arguments of direct_answer.
+        Uses standard json.loads parsing first, and falls back to string extraction
+        while streaming.
         """
         if not arguments_str:
             return ""
-        # 优先尝试标准 JSON 解析（适用于完整且格式正确的 JSON）
+        # Try standard JSON parsing first (for complete, valid JSON)
         try:
             data = json.loads(arguments_str)
             if isinstance(data, dict) and "response" in data:
                 return data["response"]
         except (json.JSONDecodeError, TypeError):
             pass
-        # Fallback：流式阶段 JSON 可能不完整，使用字符串提取
+        # Fallback: the JSON may be incomplete while streaming, so extract it from the
+        # string
         marker = '"response": "'
         idx = arguments_str.find(marker)
         if idx < 0:
@@ -2066,24 +2126,26 @@ class ConnectionHandler:
             return ""
         start = idx + len(marker)
         raw = arguments_str[start:]
-        # 去掉末尾的 JSON 闭合符号（如果已完整）
+        # Remove closing JSON characters at the end (if complete)
         if raw.endswith('"}'):
             raw = raw[:-2]
         elif raw.endswith('"'):
             raw = raw[:-1]
-        # 处理 JSON 转义
+        # Handle JSON escapes
         raw = raw.replace('\\"', '"').replace('\\n', '\n').replace('\\\\', '\\')
         return raw
 
     @staticmethod
     def _clean_response_garbage(text):
-        """清理 response 中可能泄漏的 JSON 闭合符号。
-        模型有时会在 response 内容中生成 JSON 闭合字符（如 ）"}} 或 '})，
-        这些不是故事内容的一部分，需要去除。
+        """Remove closing JSON characters that may leak into response.
+        The model sometimes generates closing JSON characters in the response text (such
+        as ）"}} or '}).
+        They are not part of the content and must be removed.
         """
         if not text:
             return text
-        # 清理独立一行的 JSON 闭合垃圾（如 ）"}}  '}}  "}}  }}  } ）
+        # Remove closing JSON characters on a line of their own (such as ）"}}  '}}  "}}
+        # }}  } ）
         _garbage_chars = frozenset('")\'}）')
         lines = text.split('\n')
         cleaned = []
@@ -2093,31 +2155,31 @@ class ConnectionHandler:
                 continue
             cleaned.append(line)
         result = '\n'.join(cleaned)
-        # 清理末尾残留的 JSON 闭合符号
+        # Remove closing JSON characters left at the end
         result = re.sub(r'["\'}\]]+$', '', result.rstrip()).rstrip()
         return result
 
     def _merge_tool_calls(self, tool_calls_list, tools_call):
-        """合并工具调用列表
+        """Merge the tool call list
 
         Args:
-            tool_calls_list: 已收集的工具调用列表
-            tools_call: 新的工具调用
+            tool_calls_list: tool calls collected so far
+            tools_call: new tool calls
         """
         for tool_call in tools_call:
             tool_index = getattr(tool_call, "index", None)
             if tool_index is None:
                 if tool_call.function.name:
-                    # 有 function_name，说明是新的工具调用
+                    # A function_name means this is a new tool call
                     tool_index = len(tool_calls_list)
                 else:
                     tool_index = len(tool_calls_list) - 1 if tool_calls_list else 0
 
-            # 确保列表有足够的位置
+            # Make sure the list has enough entries
             if tool_index >= len(tool_calls_list):
                 tool_calls_list.append({"id": "", "name": "", "arguments": ""})
 
-            # 更新工具调用信息
+            # Update the tool call information
             if tool_call.id:
                 tool_calls_list[tool_index]["id"] = tool_call.id
             if tool_call.function.name:

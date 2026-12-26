@@ -1,11 +1,13 @@
-"""flush 尾段后 processed_chars 必须停在已缓冲文本末尾，否则下一段开头会被跳过。"""
+"""After the last segment is flushed, processed_chars must stop at the end of the
+buffered text, or the start of the next segment is skipped."""
 import pytest
 
 from core.providers.tts.base import TTSProviderBase
 
 
 class _TTS(TTSProviderBase):
-    """最小 stub：仅满足抽象方法要求；object.__new__ 绕过 __init__。"""
+    """Minimal stub: only satisfies the abstract methods. object.__new__ bypasses
+    __init__."""
 
     async def text_to_speak(self, text, output_file):
         return None
@@ -19,13 +21,14 @@ def _make_tts():
     tts.processed_chars = 0
     tts.is_first_sentence = False
     tts.spoken = []
-    # 屏蔽真实合成，只记录送出的文本
+    # Skip real synthesis and only record the text sent
     tts.to_tts_stream = lambda text, opus_handler=None: tts.spoken.append(text)
     return tts
 
 
 def test_cursor_lands_at_end_of_buffered_text_after_flush():
-    """flush 掉尾段后，游标必须正好等于已缓冲文本总长。"""
+    """After the last segment is flushed, the cursor must equal the total length of the
+    buffered text."""
     tts = _make_tts()
     tts.tts_text_buff.append("第一句结束了。")
     assert tts._get_segment_text() == "第一句结束了"
@@ -38,7 +41,8 @@ def test_cursor_lands_at_end_of_buffered_text_after_flush():
 
 
 def test_next_segment_is_not_skipped_after_flush():
-    """核心回归：尾段 flush 之后，下一段文本的开头不能丢。"""
+    """Core regression: after the last segment is flushed, the start of the next text
+    must not be lost."""
     tts = _make_tts()
     tts.tts_text_buff.append("第一句结束了。")
     tts._get_segment_text()
@@ -46,13 +50,14 @@ def test_next_segment_is_not_skipped_after_flush():
     tts.tts_text_buff.append("这是没有标点的末段")
     tts._process_remaining_text_stream()
 
-    # 下一段文本到达，必须能完整切出来
+    # The next text arrives and must be split off completely
     tts.tts_text_buff.append("下一句应该完整播报。")
     assert tts._get_segment_text() == "下一句应该完整播报"
 
 
 def test_cursor_never_exceeds_buffered_length():
-    """连续多轮 flush 时，游标始终等于已缓冲文本长度。"""
+    """Over several flushes in a row, the cursor always equals the length of the
+    buffered text."""
     tts = _make_tts()
     for chunk in ("喂。", "在吗", "听得到吗", "好的"):
         tts.tts_text_buff.append(chunk)
@@ -61,7 +66,7 @@ def test_cursor_never_exceeds_buffered_length():
 
 
 def test_flush_of_empty_buffer_leaves_cursor_untouched():
-    """没有剩余文本时不应动游标。"""
+    """The cursor should not move when there is no remaining text."""
     tts = _make_tts()
     assert tts._process_remaining_text_stream() is False
     assert tts.processed_chars == 0
@@ -76,7 +81,8 @@ def test_flush_of_empty_buffer_leaves_cursor_untouched():
     ],
 )
 def test_single_stream_providers_use_the_same_cursor_semantics(module_name):
-    """单流 TTS 覆写了 _process_remaining_text_stream，游标语义必须与基类一致。"""
+    """Single stream TTS overrides _process_remaining_text_stream. The cursor must
+    behave the same as in the base class."""
     module = pytest.importorskip(module_name)
     provider_cls = getattr(module, "TTSProvider")
 
@@ -91,7 +97,8 @@ def test_single_stream_providers_use_the_same_cursor_semantics(module_name):
     tts._process_before_stop_play_files = lambda: None
 
     tts.tts_text_buff.append("第一句结束了。")
-    # 先切掉第一句让游标 > 0，否则两种写法结果相同、测不出越界
+    # Split off the first sentence so the cursor is > 0. Otherwise both versions give
+    # the same result and the overrun goes unnoticed
     assert tts._get_segment_text() == "第一句结束了"
 
     tts.tts_text_buff.append("这是没有标点的末段")
@@ -100,7 +107,7 @@ def test_single_stream_providers_use_the_same_cursor_semantics(module_name):
     assert tts.spoken == ["这是没有标点的末段"]
     assert tts.processed_chars == len("".join(tts.tts_text_buff))
 
-    # 下一段文本到达，开头不能丢
+    # The next text arrives and its start must not be lost
     tts.tts_text_buff.append("下一句应该完整播报。")
     assert tts.processed_chars == len("第一句结束了。这是没有标点的末段")
     assert tts._get_segment_text() == "下一句应该完整播报"

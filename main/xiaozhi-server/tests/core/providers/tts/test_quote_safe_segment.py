@@ -5,18 +5,20 @@ from core.providers.tts.base import TTSProviderBase
 from core.utils import textUtils
 
 
-# 最小 stub：仅需满足抽象方法实例化要求；object.__new__ 会绕过
-# abstractmethod 检查，若基类新增抽象方法这里不会自动报错，属预期（测试不调用）
+# Minimal stub: only needs to satisfy the abstract methods for instantiation.
+# object.__new__ skips the abstractmethod check, so a new abstract method in the base
+# class raises no error here, as intended (the tests do not call them)
 class _TTS(TTSProviderBase):
     async def text_to_speak(self, text, output_file):
         return None
 
 
 def _segments(text, step, first_sentence=False):
-    """按 step 切片喂入，返回切出的各段。
+    """Feed the text in slices of step and return the segments.
 
-    与真实调用保持一致：每来一个 chunk 循环调用 _get_segment_text 直到切不出，
-    结束时剩余文本由 _process_remaining_text_stream 一次性发出。
+    Same as real calls: for each chunk, call _get_segment_text in a loop until nothing
+    more can be split off.
+    At the end, _process_remaining_text_stream sends the remaining text at once.
     """
     tts = object.__new__(_TTS)
     tts.punctuations = ("。", "？", "?", "！", "!", "；", ";", "：")
@@ -31,7 +33,7 @@ def _segments(text, step, first_sentence=False):
             if not segment:
                 break
             out.append(segment)
-    # 剩余文本一次性发出，不再切分
+    # The remaining text is sent at once and not split further
     full_text = "".join(tts.tts_text_buff)
     remaining = full_text[tts.processed_chars:]
     if remaining:
@@ -69,36 +71,42 @@ def test_text_without_quotes_is_split_as_before(step):
 
 @pytest.mark.parametrize("step", [1, 4])
 def test_ascii_quote_at_stream_end_stays_whole(step):
-    # 等待引号闭合，整句一次输出；flush 段尾部标点会被剥掉
+    # Wait for the quotation mark to close and output the whole sentence at once.
+    # Punctuation at the end of the flushed segment is stripped
     assert _segments('She said, "Hi!"', step) == ['She said, "Hi']
 
 
-_LQ, _RQ = "\u00ab", "\u00bb"        # « » 法/俄语书名号式引号
-_GOPEN, _GCLOSE = "\u201e", "\u201c"  # „ “ 德语低引号
+_LQ, _RQ = "\u00ab", "\u00bb"        # « » guillemets used in French and Russian
+_GOPEN, _GCLOSE = "\u201e", "\u201c"  # „ “ German low quotation marks
 
 
 @pytest.mark.parametrize("step", [1, 4])
 def test_guillemets_are_not_split(step):
-    # ！ 位于 «» 内，须等右书名号闭合后在句尾标点处切分
+    # The ！ is inside «», so wait for the right guillemet to close and split at the
+    # punctuation at the end of the sentence
     text = "Il a dit " + _LQ + "Bonjour ! " + _RQ + " puis est parti."
     assert _segments(text, step) == [text[:-1]]
 
 
 @pytest.mark.parametrize("step", [1, 4])
 def test_german_low9_quotes_stay_whole(step):
-    # „…“ 的闭合符 “ 是中文引号的开引号：“ 总被 (“”, ””) 对计为 opener，
-    # 故 „…“ 闭合后依然判不平衡，无论后续有无句末标点（实测），
-    # 德语只能整句 stop flush —— 这是字符冲突下的保守预期，非缺陷
+    # The closing mark “ of „…“ is an opening quotation mark in Chinese: the pair (“”,
+    # ””) always counts “ as an opener, so „…“ still counts as unbalanced after it
+    # closes, whether or not end punctuation follows (tested).
+    # German can only be flushed as a whole at stop. This is the expected conservative
+    # result of the character conflict, not a bug
     text = "Er sagte " + _GOPEN + "Hallo!" + _GCLOSE + " und ging."
     assert _segments(text, step) == [text[:-1]]
-    # 闭合 + 中文句号同样整句 flush：正路径因 “ 双重语义不可达
+    # Closing mark + Chinese full stop also flushes the whole sentence: the normal path
+    # cannot be reached because “ has two meanings
     text2 = "Er sagte " + _GOPEN + "Hallo!" + _GCLOSE + "。Dann geht er。"
     assert _segments(text2, step) == [text2[:-1]]
 
 
 @pytest.mark.parametrize("step", [1, 4])
 def test_unterminated_quote_flushes_on_stop(step):
-    # 单个引号符号（未闭合）不卡死；行首的 " 属于标点，flush 时会被剥掉
+    # A single (unclosed) quotation mark does not hang. A " at the start of the line is
+    # punctuation and is stripped on flush
     assert _segments('"Hi', step) == ["Hi"]
     assert _segments("「わぁ", step) == ["「わぁ"]
 
@@ -108,8 +116,9 @@ _LB, _RB = "\u3010", "\u3011"  # 【】
 
 @pytest.mark.parametrize("step", [1, 4])
 def test_brackets_with_punct_inside_are_not_split(step):
-    # ！位于【】内不得切开（切开时第一段只到“他说【重要”），
-    # 应等右括号闭合后在句尾标点切分
+    # Must not split at the ！ inside 【】 (the first segment would then be only “他说【重要”).
+    # It should wait for the right bracket to close and split at the punctuation at the
+    # end of the sentence
     assert _segments("他说" + _LB + "重要！步骤" + _RB + "。然后走了。", step) == [
         "他说" + _LB + "重要！步骤",
         "然后走了",
@@ -117,12 +126,15 @@ def test_brackets_with_punct_inside_are_not_split(step):
 
 
 def test_nested_mixed_quotes_stay_whole():
-    # 嵌套引号逐对独立计数，互不干扰
+    # Nested quotation marks are counted separately per pair and do not affect each
+    # other
     assert _segments("“他说『好』了。”然后离开。", 1) == ["他说『好』了。”然后离开"]
 
 
 def test_apostrophes_do_not_block_splitting():
-    # 单引号有撇号歧义（don't），不得纳入平衡检查；flush 段尾部标点会被剥掉
+    # Single quotation marks are ambiguous with apostrophes (don't), so they must not be
+    # included in the balance check. Punctuation at the end of the flushed segment is
+    # stripped
     assert _segments("don't! It's fine.", 1) == ["don't", "It's fine"]
 
 
@@ -132,7 +144,8 @@ def test_first_sentence_still_splits_at_comma():
 
 @pytest.mark.parametrize("step", range(1, 14))
 def test_thousands_separator_is_not_a_first_sentence_break(step):
-    # 第一句会在逗号处切，但 1,280 / 1，280 里的逗号是数字的一部分
+    # The first sentence is split at commas, but the comma in 1,280 / 1，280 is part of
+    # the number
     assert _segments("一共1,280元，请查收。", step, first_sentence=True) == [
         "一共1,280元",
         "请查收",
@@ -145,7 +158,8 @@ def test_thousands_separator_is_not_a_first_sentence_break(step):
 
 @pytest.mark.parametrize("step", range(1, 14))
 def test_fullwidth_time_colon_stays_with_the_minutes(step):
-    # ： 在默认断句集里；15：30 不能切成「现在是15」和「30」
+    # ： is in the default set of sentence breaks. 15：30 must not be split into 「现在是15」
+    # and 「30」
     assert _segments("现在是15：30。请出门。", step) == ["现在是15：30", "请出门"]
 
 
@@ -160,7 +174,8 @@ def test_fullwidth_colon_after_numeric_label_still_breaks(step):
 
 @pytest.mark.parametrize("step", range(1, 27))
 def test_every_sentence_end_splits(step):
-    # 切分点取最早的合法句末，任意分片粒度下都按句子边界切
+    # The split point is the earliest valid sentence end, so text is split at sentence
+    # boundaries for any chunk size
     text = "第一句话讲完了。第二句话也讲完了。第三句话是最后一句。"
     assert _segments(text, step) == [
         "第一句话讲完了",
@@ -181,7 +196,8 @@ def test_colon_and_period_both_split(step):
 
 @pytest.mark.parametrize("step", [1, 8, 20, 50, 100])
 def test_long_text_does_not_accumulate_into_one_segment(step):
-    # 每个 chunk 循环切分直到切不出，任意分片粒度下都不应累积成超长段
+    # Each chunk is split in a loop until nothing more can be split off, so no overlong
+    # segment builds up for any chunk size
     text = (
         "简洁明了，直接回答问题。第二条规则是：包容语音识别错误，尽量理解你的意图。"
         "第三条规则是：不要连续提问。第四条规则是：当你说再见的时候，我会礼貌地回应。"

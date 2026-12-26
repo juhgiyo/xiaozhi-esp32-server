@@ -61,7 +61,7 @@ class FakeConn:
 
 
 # ---------------------------------------------------------------------------
-# 城市查询
+# City lookup
 # ---------------------------------------------------------------------------
 
 
@@ -102,7 +102,8 @@ async def test_city_lookup_returns_none_on_empty_location(fake_http):
 
 
 async def test_city_lookup_searches_all_cities(fake_http):
-    """不带 range 参数就是全球检索，写死 cn 会查不到境外城市。"""
+    """Without the range parameter the search is worldwide. With cn hardcoded, cities
+    outside China would not be found."""
     fake_http.responder = lambda url, params: FakeResponse(
         payload={"code": "200", "location": [{"id": "101210101", "name": "杭州"}]}
     )
@@ -117,7 +118,7 @@ async def test_city_lookup_searches_all_cities(fake_http):
 
 
 # ---------------------------------------------------------------------------
-# 天气数据
+# Weather data
 # ---------------------------------------------------------------------------
 
 
@@ -165,7 +166,8 @@ async def test_weather_data_returns_both_when_all_succeed(fake_http):
 
 
 async def test_weather_page_follows_redirects(fake_http):
-    """旧形态 fxLink 会 302，不跟随重定向就拿不到内容。"""
+    """The old form of fxLink returns a 302, so the content cannot be fetched without
+    following redirects."""
     fake_http.responder = lambda url, params: FakeResponse(text="<html></html>")
 
     await weather_module.fetch_weather_page("https://www.qweather.com/weather/101210101.html")
@@ -185,7 +187,8 @@ def test_weather_report_keeps_pressure_and_precipitation():
 
 
 async def test_weather_report_keeps_pressure_and_precipitation_in_flow(monkeypatch):
-    """走完整条链路时报告里也要有气压和降水量。"""
+    """After the whole chain, the report must also contain the air pressure and
+    precipitation."""
     monkeypatch.setattr(
         weather_module,
         "fetch_city_info",
@@ -208,7 +211,8 @@ async def test_weather_report_keeps_pressure_and_precipitation_in_flow(monkeypat
 
 
 async def test_missing_fxlink_does_not_call_web_fallback(monkeypatch):
-    """城市信息里没有 fxLink 时不该去抓网页，直接报失败。"""
+    """If the city information has no fxLink, do not fetch the web page and report the
+    failure directly."""
     called = []
 
     async def fake_city_info(*args, **kwargs):
@@ -235,7 +239,8 @@ async def test_missing_fxlink_does_not_call_web_fallback(monkeypatch):
 
 
 async def test_city_not_found_message_does_not_blame_the_place_name(monkeypatch):
-    """key 失效和城市找不到都落到这句话，不能让用户去核对地名。"""
+    """An invalid key and an unknown city both end in this message, so it must not tell
+    the user to check the place name."""
 
     async def fake_city_info(*args, **kwargs):
         return None
@@ -251,7 +256,7 @@ async def test_city_not_found_message_does_not_blame_the_place_name(monkeypatch)
 
 
 # ---------------------------------------------------------------------------
-# 新闻接口
+# News API
 # ---------------------------------------------------------------------------
 
 
@@ -294,7 +299,7 @@ def test_news_api_url_forms(configured_url, expected_url, expected_params):
 
 
 async def test_news_api_url_forms_are_actually_requested(fake_http):
-    """配置里写了 id 也不能拼出脏串。"""
+    """An id in the configuration must not lead to a broken string either."""
     fake_http.responder = lambda url, params: FakeResponse(
         payload={"items": [{"id": "1", "title": "标题"}]}
     )

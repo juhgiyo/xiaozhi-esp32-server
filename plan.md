@@ -15,9 +15,11 @@ One PR per task. Confirm that a task has landed before starting the next.
   - Python checks now share `config/placeholder.py`, and the Java check is in `RAGFlowAdapter.java`. Checks were in: `app.py`, `config/manage_api_client.py`, `core/http_server.py`, `core/api/ota_handler.py`, `core/api/shared_mcp_handler.py`, `core/utils/util.py`, `core/providers/tools/unified_tool_handler.py`, `core/providers/tools/mcp_endpoint/mcp_endpoint_handler.py`, `performance_tester/`, and `tests/`
   - Add English wake words and exit commands alongside the Chinese ones, and match them without regard to case, spaces, or punctuation
 - [ ] **3. Python server (`main/xiaozhi-server`)** (#3). Blocked by: 2
-  - 3a. Comments and logs
-  - 3b. Prompts, tool descriptions, and spoken replies (changes behavior, so test conversations). Blocked by: 3a
+  - Two PRs: 3a, then 3b
+  - [x] 3a. Comments, docstrings, logs, error messages, tests, and the performance tester
+  - [ ] 3b. Prompts, tool descriptions, and spoken replies (changes behavior, so test conversations). Blocked by: 3a
   - The default reply language is still Chinese: `prompt_manager.py` falls back to `中文` when the TTS `language` is not set. Change it in 3b
+  - Also in 3b: tool results returned to the LLM, the test sentences in `performance_tester/`, and its check for `异常` / `错误` in LLM output, which must change together with the provider replies it detects
   - Log and endpoint messages must match the samples in the docs (see below)
 - [ ] **4. Java API (`main/manager-api`)** (#4). Blocked by: 2
   - Comments, logs, and messages, including `application.yml` and `application-dev.yml`
@@ -46,6 +48,8 @@ One PR per task. Confirm that a task has landed before starting the next.
 
 The docs from task 1 quote these messages in English, but the code still prints Chinese until the task shown.
 
+Task 3a is done, so only the task 4 row is still open.
+
 | Message in the docs | Printed by | Task |
 | --- | --- | --- |
 | `OTA endpoint:`, `Vision analysis endpoint:`, `MCP access point:`, `WebSocket address:`, and the lines after them | `app.py` | 3 |
@@ -54,7 +58,6 @@ The docs from task 1 quote these messages in English, but the code still prints 
 | `Received PING message, sending PONG response`, `WebSocket heartbeat is not enabled, ignoring PING message` | ping handler | 3 |
 | `Device ... firmware is up to date: ...` | `core/api/ota_handler.py` | 3 |
 | `Initialized component: ...` and the MCP access point connection logs | `modules_initialize.py`, `mcp_endpoint_handler.py` | 3 |
-| `TTS task error: file does not exist` | TTS providers | 3 |
 | `OTA endpoint is running normally. Number of WebSocket clusters: X` | `OTAController.java` | 4 |
 
-`get_weather.py` also points to the `API Key 申请指南` heading in `docs/weather-integration.md`, which is now `API Key application guide` (task 3).
+The FAQ also quotes `TTS task error: file does not exist`. No code in this repository prints that message, in either language, so the FAQ entry is outdated.

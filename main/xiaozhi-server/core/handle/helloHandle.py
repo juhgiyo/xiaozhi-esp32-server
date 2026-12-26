@@ -44,21 +44,22 @@ WAKEUP_CONFIG = {
     ],
 }
 
-# 创建全局的唤醒词配置管理器
+# Create the global wake word configuration manager
 wakeup_words_config = WakeupWordsConfig()
 
-# 用于防止并发调用wakeupWordsResponse的锁
+# Lock that prevents concurrent calls to wakeupWordsResponse
 _wakeup_response_lock = asyncio.Lock()
 
 
 async def handleHelloMessage(conn: "ConnectionHandler", msg_json):
-    """处理hello消息"""
+    """Handle hello messages"""
     audio_params = msg_json.get("audio_params")
     if audio_params:
-        # 仅 pcm（web 裸流）切换出帧方式；采样率恒用配置值
+        # Only pcm (raw stream from the web) changes how frames are output. The sample
+        # rate always comes from the configuration
         if str(audio_params.get("format") or "").strip().lower() == "pcm":
             conn.audio_format = "pcm"
-            # 回显协商结果
+            # Echo the negotiated result
             conn.welcome_msg = {
                 **conn.welcome_msg,
                 "audio_params": {
@@ -66,18 +67,18 @@ async def handleHelloMessage(conn: "ConnectionHandler", msg_json):
                     "format": "pcm",
                 },
             }
-            # conn 未绑定时跳过，open 会按协商格式建
+            # Skipped while conn is not bound. open creates it in the negotiated format
             if conn.tts is not None and conn.tts.conn is not None:
                 conn.tts.ensure_encoder()
     features = msg_json.get("features")
     if features:
-        conn.logger.bind(tag=TAG).debug(f"客户端特性: {features}")
+        conn.logger.bind(tag=TAG).debug(f"Client features: {features}")
         conn.features = features
         if features.get("mcp"):
-            conn.logger.bind(tag=TAG).debug("客户端支持MCP")
+            conn.logger.bind(tag=TAG).debug("Client supports MCP")
             conn.mcp_client = MCPClient()
         if features.get("aec"):
-            conn.logger.bind(tag=TAG).debug("客户端启用了服务端AEC")
+            conn.logger.bind(tag=TAG).debug("Client enabled server-side AEC")
             conn.client_aec = True
 
     await conn.websocket.send(json.dumps(conn.welcome_msg))
@@ -85,7 +86,7 @@ async def handleHelloMessage(conn: "ConnectionHandler", msg_json):
     # The device waits for the server hello before processing MCP messages.
     if features and features.get("mcp"):
         asyncio.create_task(send_mcp_initialize_message(conn))
-        # 并发预发 tools/list，先于音频流到达
+        # Send tools/list ahead concurrently, so it arrives before the audio stream
         asyncio.create_task(send_mcp_tools_list_request(conn))
 
 
@@ -94,7 +95,7 @@ async def checkWakeupWords(conn: "ConnectionHandler", text):
         "enable_wakeup_words_response_cache"
     ]
 
-    # 等待tts初始化，最多等待3秒
+    # Wait for TTS to initialize, at most 3 seconds
     start_time = time.time()
     while time.time() - start_time < 3:
         if conn.tts:
@@ -112,12 +113,12 @@ async def checkWakeupWords(conn: "ConnectionHandler", text):
     conn.just_woken_up = True
     await send_tts_message(conn, "start")
 
-    # 获取当前音色
+    # Get the current voice
     voice = getattr(conn.tts, "voice", "default")
     if not voice:
         voice = "default"
 
-    # 获取唤醒词回复配置
+    # Get the wake word reply configuration
     response = wakeup_words_config.get_wakeup_response(voice)
     if not response or not response.get("file_path"):
         response = {
@@ -127,22 +128,24 @@ async def checkWakeupWords(conn: "ConnectionHandler", text):
             "text": "我在这里哦！",
         }
 
-    # 按连接格式取帧：pcm 出 conn.sample_rate 裸流，opus 出 opus 帧
+    # Get frames in the connection's format: pcm outputs a raw stream at
+    # conn.sample_rate, opus outputs Opus frames
     audio_packets = await audio_to_conn_data(conn, response.get("file_path"))
-    # 播放唤醒词回复
+    # Play the wake word reply
     conn.client_abort = False
 
-    # 将唤醒词回复视为新会话，生成新的 sentence_id，确保流控器重置
+    # Treat the wake word reply as a new session with a new sentence_id, so the rate
+    # controller is reset
     conn.sentence_id = str(uuid.uuid4().hex)
 
-    # 补充对话
+    # Add it to the conversation
     conn.dialogue.put(Message(role="assistant", content=response.get("text")))
-    conn.logger.bind(tag=TAG).info(f"播放唤醒词回复: {response.get('text')}")
+    conn.logger.bind(tag=TAG).info(f"Playing the wake word reply: {response.get('text')}")
 
     await sendAudioMessage(conn, SentenceType.FIRST, audio_packets, response.get("text"))
     asyncio.create_task(_finish_wakeup_reply(conn))
 
-    # 检查是否需要更新唤醒词回复
+    # Check whether the wake word reply needs updating
     if time.time() - response.get("time", 0) > WAKEUP_CONFIG["refresh_time"]:
         if not _wakeup_response_lock.locked():
             asyncio.create_task(wakeupWordsResponse(conn))
@@ -150,13 +153,13 @@ async def checkWakeupWords(conn: "ConnectionHandler", text):
 
 
 async def _finish_wakeup_reply(conn: "ConnectionHandler"):
-    """音频发完后补 stop，不阻塞接收循环"""
+    """Send stop after the audio is sent, without blocking the receive loop"""
     try:
         await sendAudioMessage(conn, SentenceType.LAST, [], None)
     except asyncio.CancelledError:
         raise
     except Exception as e:
-        conn.logger.bind(tag=TAG).error(f"唤醒词回复收尾失败: {e}")
+        conn.logger.bind(tag=TAG).error(f"Failed to finish the wake word reply: {e}")
 
 
 async def wakeupWordsResponse(conn: "ConnectionHandler"):
@@ -164,30 +167,31 @@ async def wakeupWordsResponse(conn: "ConnectionHandler"):
         return
 
     try:
-        # 尝试获取锁，如果获取不到就返回
+        # Try to get the lock, and return if it is not available
         if not await _wakeup_response_lock.acquire():
             return
 
-        # 从预定义回复列表中随机选择一个回复
+        # Pick a random reply from the predefined list
         result = random.choice(WAKEUP_CONFIG["responses"])
         if not result or len(result) == 0:
             return
 
-        # 生成TTS音频
+        # Generate the TTS audio
         tts_result = await asyncio.to_thread(conn.tts.to_tts, result)
         if not tts_result:
             return
 
-        # 获取当前音色
+        # Get the current voice
         voice = getattr(conn.tts, "voice", "default")
 
-        # 文件路径直转目标采样率 wav，跳过 Opus 往返
+        # Convert the file directly to WAV at the target sample rate, without going
+        # through Opus
         if isinstance(tts_result, str):
             wav_bytes = await asyncio.to_thread(
                 audio_file_to_wav_bytes, tts_result, conn.sample_rate
             )
         elif getattr(conn, "audio_format", "opus") == "pcm":
-            # PCM 客户端的 to_tts 返回裸 PCM 帧
+            # to_tts returns raw PCM frames for PCM clients
             wav_bytes = pcm_to_wav(conn, tts_result, conn.sample_rate)
         else:
             wav_bytes = opus_datas_to_wav_bytes(
@@ -196,19 +200,20 @@ async def wakeupWordsResponse(conn: "ConnectionHandler"):
         file_path = wakeup_words_config.generate_file_path(voice)
         with open(file_path, "wb") as f:
             f.write(wav_bytes)
-        # 更新配置
+        # Update the configuration
         wakeup_words_config.update_wakeup_response(voice, file_path, result)
-        # 预编码新文件，下次唤醒直接命中缓存
+        # Pre-encode the new file so the next wake-up hits the cache
         await audio_to_conn_data(conn, file_path)
     finally:
-        # 确保在任何情况下都释放锁
+        # Make sure the lock is released in every case
         if _wakeup_response_lock.locked():
             _wakeup_response_lock.release()
 
 
 async def preheat_wakeup_audio_cache():
-    """启动时预热唤醒词音频的 16k Opus 缓存（PCM 采样率未知，首次现解码）"""
-    # tts 未初始化，按常见音色预热
+    """Preload the 16k Opus cache of the wake word audio at startup (the PCM sample rate
+    is unknown, so it is decoded on first use)"""
+    # TTS is not initialized yet, so preload the common voices
     preheat_voices = ["default", "female-shaonv", "male-qn-jingying"]
     fallback_path = "config/assets/wakeup_words_short.wav"
     for voice in preheat_voices:
@@ -220,5 +225,5 @@ async def preheat_wakeup_audio_cache():
             await audio_to_data(file_path, use_cache=True)
         except Exception as e:
             _wakeup_logger.bind(tag=TAG).warning(
-                f"预热 voice={voice} 失败: {e}"
+                f"Failed to preload voice={voice}: {e}"
             )

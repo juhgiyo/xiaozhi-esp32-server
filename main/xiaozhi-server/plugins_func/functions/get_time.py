@@ -33,11 +33,13 @@ get_lunar_function_desc = {
 @register_function("get_lunar", get_lunar_function_desc, ToolType.WAIT)
 def get_lunar(date=None, query=None):
     """
-    用于获取当前的阴历/农历，和天干地支、节气、生肖、星座、八字、宜忌等黄历信息
+    Gets today's lunar date and almanac information: heavenly stems and earthly
+    branches, solar terms, zodiac, constellation, eight characters, and what is
+    favorable or to be avoided
     """
     from core.utils.cache.manager import cache_manager, CacheType
 
-    # 如果提供了日期参数，则使用指定日期；否则使用当前日期
+    # Use the given date if there is one, otherwise today
     if date:
         try:
             now = datetime.strptime(date, "%Y-%m-%d")
@@ -52,11 +54,11 @@ def get_lunar(date=None, query=None):
 
     current_date = now.strftime("%Y-%m-%d")
 
-    # 如果 query 为 None，则使用默认文本
+    # If query is None, use the default text
     if query is None:
         query = "默认查询干支年和农历日期"
 
-    # 尝试从缓存获取农历信息
+    # Try to get the lunar information from the cache
     lunar_cache_key = f"lunar_info_{current_date}"
     cached_lunar_info = cache_manager.get(CacheType.LUNAR, lunar_cache_key)
     if cached_lunar_info:
@@ -121,7 +123,7 @@ def get_lunar(date=None, query=None):
         + "(默认返回干支年和农历日期；仅在要求查询宜忌信息时才返回本日宜忌)"
     )
 
-    # 缓存农历信息
+    # Cache the lunar information
     cache_manager.set(CacheType.LUNAR, lunar_cache_key, response_text)
 
     return ActionResponse(Action.REQLLM, response_text, None)

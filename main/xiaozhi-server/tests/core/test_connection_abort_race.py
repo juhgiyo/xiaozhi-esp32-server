@@ -1,6 +1,9 @@
-"""确定时序的取消/换轮/abort 归属回归；驱动真实 chat 与 handleAbortMessage，不 mock 判据本身。
+"""Regression tests with fixed timing for cancellation, turn changes, and which turn an
+abort belongs to. They drive the real chat and handleAbortMessage without mocking the
+checks themselves.
 
-设备侧前提见 abortHandle.handleAbortMessage 内残留判定注释。
+For how devices behave, see the comment on the staleness check in
+abortHandle.handleAbortMessage.
 """
 from __future__ import annotations
 
@@ -17,7 +20,7 @@ from core.utils.dialogue import Dialogue, Message
 
 
 class _FakeLogger:
-    """只实现 chat() 用到的日志接口。"""
+    """Implements only the logger methods that chat() uses."""
 
     def bind(self, **_kwargs):
         return self
@@ -29,7 +32,7 @@ class _FakeLogger:
 
 
 class _FakeTTS:
-    """收集 chat() 投递到 TTS 文本队列的内容。"""
+    """Collects what chat() puts in the TTS text queue."""
 
     def __init__(self):
         self.tts_text_queue = queue.Queue()
@@ -40,7 +43,8 @@ class _FakeTTS:
 
 
 class _FakeLLM:
-    """按顺序吐出分片；abort_at 指定在第几个分片前模拟一次"迟到的打断"。"""
+    """Yields the chunks in order. abort_at sets the chunk before which a "late
+    interruption" is simulated."""
 
     def __init__(self, conn, chunks, abort_at=None):
         self.conn = conn
@@ -50,13 +54,15 @@ class _FakeLLM:
     def response(self, session_id, dialogue, **kwargs):
         for index, chunk in enumerate(self.chunks):
             if self.abort_at is not None and index == self.abort_at:
-                # 模拟 abortHandle.handleAbortMessage() 在本轮流式期间到达
+                # Simulates abortHandle.handleAbortMessage() arriving while this turn is
+                # streaming
                 self.conn.client_abort = True
             yield chunk
 
 
 def _make_conn(chunks, abort_at=None, stale_abort=False):
-    """构造一个只具备 chat() 所需属性的连接对象（不跑 __init__）。"""
+    """Build a connection object with only the attributes chat() needs (without running
+    __init__)."""
     conn = ConnectionHandler.__new__(ConnectionHandler)
     conn.logger = _FakeLogger()
     conn.tts = _FakeTTS()
@@ -64,10 +70,10 @@ def _make_conn(chunks, abort_at=None, stale_abort=False):
     conn.dialogue.put(Message(role="system", content="你是小智。"))
     conn.config = {}
     conn.session_id = "test-session"
-    conn.sentence_id = "turn-1"  # startToChat 提交前设定的本轮轮次
-    conn.intent_type = "intent_llm"  # 走普通（非 function_call）分支
+    conn.sentence_id = "turn-1"  # This turn, as startToChat sets it before submitting
+    conn.intent_type = "intent_llm"  # Take the regular branch (not function_call)
     conn.memory = None
-    conn.features = {"emoji": False}  # 跳过情绪识别（需要事件循环）
+    conn.features = {"emoji": False}  # Skip emotion recognition (needs an event loop)
     conn.current_speaker = None
     conn.system_introduced_speakers = set()
     conn.llm = _FakeLLM(conn, chunks, abort_at)
@@ -76,7 +82,8 @@ def _make_conn(chunks, abort_at=None, stale_abort=False):
 
 
 def _sent_texts(conn):
-    """取出投递给 TTS 的 TEXT 内容（忽略 FIRST/LAST 这类 ACTION 占位消息）。"""
+    """Get the TEXT content sent to TTS (ignores ACTION placeholders such as
+    FIRST/LAST)."""
     texts = []
     while not conn.tts.tts_text_queue.empty():
         item = conn.tts.tts_text_queue.get_nowait()
@@ -86,7 +93,8 @@ def _sent_texts(conn):
 
 
 def test_chat_does_not_clear_abort():
-    """chat 无法判断 abort 归属，必须尊重取消；仅新轮入口清理。"""
+    """chat cannot tell which turn an abort belongs to, so it must respect the
+    cancellation. Only the entry of a new turn clears it."""
     conn = _make_conn(["第一句。", "第二句。"], stale_abort=True)
 
     assert ConnectionHandler.chat(conn, "念一首诗", current_sentence_id="turn-1") is True
@@ -95,7 +103,7 @@ def test_chat_does_not_clear_abort():
 
 
 def test_abort_during_current_stream_still_interrupts():
-    """本轮流式期间新产生的 abort 仍要即时打断。"""
+    """An abort raised while this turn is streaming must still interrupt at once."""
     conn = _make_conn(["第一句。", "第二句。", "第三句。"], abort_at=1)
 
     assert ConnectionHandler.chat(conn, "念一首诗", current_sentence_id="turn-1") is True
@@ -103,7 +111,8 @@ def test_abort_during_current_stream_still_interrupts():
 
 
 def test_clean_abort_keeps_partial_for_followup():
-    """打断未换轮：partial 进历史（"接着说"依赖），且不发 LAST。"""
+    """Interrupted without a turn change: the partial reply goes into the history ("go
+    on" depends on it), and LAST is not sent."""
     conn = _make_conn(["第一句。", "第二句。", "第三句。"], abort_at=1)
 
     assert ConnectionHandler.chat(conn, "念一首诗", current_sentence_id="turn-1") is True
@@ -121,7 +130,8 @@ def test_clean_abort_keeps_partial_for_followup():
 
 
 def test_clean_abort_with_tool_calls_skips_tools_but_keeps_partial():
-    """打断落在流结束与工具调度之间：不执行工具。"""
+    """The interruption falls between the end of the stream and tool scheduling: do not
+    run tools."""
     conn = _make_conn([])
     conn.intent_type = "function_call"
 
@@ -131,13 +141,14 @@ def test_clean_abort_with_tool_calls_skips_tools_but_keeps_partial():
 
     conn.llm.response_with_functions = response_with_functions
 
-    # 误入工具分支会因缺 func_handler 抛错
+    # Entering the tool branch by mistake raises an error because func_handler is
+    # missing
     assert ConnectionHandler.chat(conn, "播放音乐", current_sentence_id="turn-1") is True
     assert not conn.tts.stored_text
 
 
 def test_no_abort_delivers_whole_answer():
-    """没有任何打断时，全部分片都要投递给 TTS。"""
+    """Without any interruption, all chunks must reach TTS."""
     conn = _make_conn(["一", "二", "三"])
 
     assert ConnectionHandler.chat(conn, "数数", current_sentence_id="turn-1") is True
@@ -163,7 +174,7 @@ def test_cancellation_before_first_chunk_closes_stream_without_history_or_last(r
     assert conn.chat("旧问题", current_sentence_id="turn-1") is True
     assert closed == [True]
     items = list(conn.tts.tts_text_queue.queue)
-    assert len(items) == 1  # 只有生成前的 FIRST，没有 TEXT/LAST
+    assert len(items) == 1  # Only the FIRST from before generation, without TEXT/LAST
     assert not conn.tts.stored_text
     assert all(m["role"] != "assistant" for m in conn.dialogue.get_llm_dialogue())
 
@@ -243,7 +254,8 @@ def test_tool_continuation_passes_original_turn():
           {"id": "tool-id", "name": "tool", "arguments": "{}"})],
         depth=0, current_sentence_id="original-turn",
     )
-    # rebase 后递归调用同时下传声纹快照与原始轮次
+    # After the rebase, recursive calls pass both the voiceprint snapshot and the
+    # original turn
     assert calls == [(
         (None,),
         {"depth": 1, "speaker": None, "current_sentence_id": "original-turn"},
@@ -298,12 +310,13 @@ def test_cancel_callback_can_end_stream_without_yielding():
 
 
 # ---------------------------------------------------------------------------
-# abort 轮次归属回归：迟到的上一轮 abort 不得误杀新一轮
+# Regression tests for which turn an abort belongs to: a late abort from the previous
+# turn must not kill the new one
 # ---------------------------------------------------------------------------
 
 
 def _abort_conn(sentence_id, playing_turn, **kw):
-    """构造 handleAbortMessage 所需的最小连接对象。"""
+    """Build the minimal connection object handleAbortMessage needs."""
     conn = SimpleNamespace(
         sentence_id=sentence_id,
         client_abort=False,
@@ -328,7 +341,8 @@ def _abort_conn(sentence_id, playing_turn, **kw):
 
 
 def test_abort_during_own_turn_still_interrupts():
-    """播报轮次 == 当前轮次：本轮真实打断必须即时生效。"""
+    """Playing turn == current turn: a real interruption of this turn must take effect
+    at once."""
     conn = _abort_conn(sentence_id="turn-A", playing_turn="turn-A")
     asyncio.run(handleAbortMessage(conn))
 
@@ -340,19 +354,21 @@ def test_abort_during_own_turn_still_interrupts():
 
 
 def test_late_abort_of_previous_turn_is_dropped():
-    """上一轮 abort 迟到：播报轮次已不是当前轮次，必须丢弃。"""
+    """Late abort from the previous turn: the playing turn is no longer the current one,
+    so it must be dropped."""
     conn = _abort_conn(sentence_id="turn-B", playing_turn="turn-A")
     asyncio.run(handleAbortMessage(conn))
 
-    assert conn.client_abort is False, "迟到的上一轮 abort 不得误杀新一轮"
-    assert not getattr(conn, "_queues_cleared", False), "不应清空新一轮的队列"
+    assert conn.client_abort is False, "A late abort from the previous turn must not kill the new one"
+    assert not getattr(conn, "_queues_cleared", False), "The queue of the new turn should not be cleared"
     conn.websocket.send.assert_not_awaited()
 
 
 def test_abort_before_any_audio_is_kept():
-    """还没发过音频（无 audio_flow_control）时无法判断归属，按原行为处理。
+    """Before any audio is sent (no audio_flow_control), the turn cannot be determined,
+    so the original behavior applies.
 
-    宁可多打断一次，也不能吞掉真实打断。
+    Better to interrupt once too often than to swallow a real interruption.
     """
     conn = _abort_conn(sentence_id="turn-A", playing_turn=None)
     asyncio.run(handleAbortMessage(conn))
@@ -361,7 +377,8 @@ def test_abort_before_any_audio_is_kept():
 
 
 def test_missing_flow_control_key_is_kept():
-    """audio_flow_control 存在但缺 sentence_id 键 → 保守放行，不抛异常。"""
+    """audio_flow_control exists but has no sentence_id key → let it through to be safe,
+    without raising."""
     conn = _abort_conn(sentence_id="turn-A", playing_turn=None)
     conn.audio_flow_control = {"packet_count": 5}
     asyncio.run(handleAbortMessage(conn))
@@ -370,7 +387,8 @@ def test_missing_flow_control_key_is_kept():
 
 
 def test_missing_flow_control_attr_is_kept():
-    """连接对象完全没有 audio_flow_control 属性 → 保守放行，不抛异常。"""
+    """The connection object has no audio_flow_control attribute at all → let it through
+    to be safe, without raising."""
     conn = _abort_conn(sentence_id="turn-A", playing_turn=None)
     del conn.audio_flow_control
     asyncio.run(handleAbortMessage(conn))
@@ -379,32 +397,36 @@ def test_missing_flow_control_attr_is_kept():
 
 
 def test_server_side_aec_abort_is_never_dropped():
-    """服务端自发打断基于当前状态触发，不存在迟到问题，不得被残留判定吞掉。
+    """Interruptions started by the server are based on the current state and cannot be
+    late, so the staleness check must not swallow them.
 
-    吞掉会导致告别语场景 close_after_chat 保持 True，播到 LAST 时误关连接。
+    Swallowing one would leave close_after_chat True in the goodbye case and close the
+    connection by mistake at LAST.
     """
     conn = _abort_conn(sentence_id="turn-B", playing_turn="turn-A", close_after_chat=True)
     asyncio.run(handleAbortMessage(conn, from_device=False))
 
-    assert conn.client_abort is True, "服务端自发打断不得被残留判定吞掉"
-    assert conn.close_after_chat is False, "必须复位，否则播到 LAST 会误关连接"
+    assert conn.client_abort is True, "The staleness check must not swallow an interruption started by the server"
+    assert conn.close_after_chat is False, "Must be reset, or the connection is closed by mistake at LAST"
 
 
 def test_wakeup_goodbye_is_not_closed_by_swallowed_abort():
-    """告别语首包未发出时用户说话，连接不能被误关。
+    """If the user speaks before the first goodbye packet is sent, the connection must
+    not be closed by mistake.
 
-    no_voice_close_connect 置 close_after_chat=True 后播告别语，首包发出前
-    audio_flow_control 仍是上一轮，此时服务端自发 abort 必须生效。
+    no_voice_close_connect sets close_after_chat=True and then plays the goodbye. Until
+    the first packet is sent, audio_flow_control still belongs to the previous turn, and
+    an abort started by the server must take effect then.
     """
     conn = _abort_conn(sentence_id="turn-goodbye", playing_turn="turn-old",
                        close_after_chat=True)
     asyncio.run(handleAbortMessage(conn, from_device=False))
 
-    assert conn.close_after_chat is False, "告别语被打断后不应再关连接"
+    assert conn.close_after_chat is False, "The connection should not be closed once the goodbye is interrupted"
 
 
 def _chat_abort_conn(chunks, sentence_id, playing_turn):
-    """构造能跑真实 chat() 的连接对象。"""
+    """Build a connection object that can run the real chat()."""
     conn = ConnectionHandler.__new__(ConnectionHandler)
     conn.logger = _FakeLogger()
     conn.tts = SimpleNamespace(
@@ -443,36 +465,41 @@ def _chat_abort_conn(chunks, sentence_id, playing_turn):
 
 
 def test_stale_abort_dropped_but_old_task_still_exits():
-    """残留 abort 被丢弃后，旧轮次的 chat 任务仍必须因轮次失配退出。
+    """After a stale abort is dropped, the chat task of the old turn must still exit
+    because its turn does not match.
 
-    cancelled() 的轮次失配判据与 client_abort 无关，丢弃 abort 不会让旧任务复活。
+    The turn check in cancelled() does not depend on client_abort, so dropping the abort
+    does not bring the old task back.
     """
     conn = _chat_abort_conn(["A1。", "A2。"], sentence_id="turn-B", playing_turn="turn-A")
 
-    # A 轮任务带着自己的旧轮次启动，conn.sentence_id 已是 B
+    # The task of turn A starts with its own old turn, while conn.sentence_id is already
+    # B
     result = ConnectionHandler.chat(conn, "A的问题", depth=0,
                                     current_sentence_id="turn-A")
 
     assert result is True
-    # 丢弃 abort 后 client_abort 保持 False
+    # client_abort stays False after the abort is dropped
     asyncio.run(handleAbortMessage(conn, from_device=True))
     assert conn.client_abort is False
 
-    # 关键：A 轮不得写 assistant 历史、不得投递 TEXT
+    # Important: turn A must not write assistant history or send TEXT
     sent = []
     while not conn.tts.tts_text_queue.empty():
         item = conn.tts.tts_text_queue.get_nowait()
         if getattr(item, "content_detail", None):
             sent.append(item.content_detail)
-    assert sent == [], f"过期轮次不得投递文本，实际 {sent}"
+    assert sent == [], f"An expired turn must not send text, got {sent}"
     assert all(m["role"] != "assistant"
-               for m in conn.dialogue.get_llm_dialogue()), "过期轮次不得写历史"
-    # chat 在入口 cancelled() 就 return，LLM 流从未创建 —— 这是更强的保证
-    assert conn.llm.closed == [], "入口即判废，不应建立 LLM 流"
+               for m in conn.dialogue.get_llm_dialogue()), "An expired turn must not write history"
+    # chat returns at cancelled() on entry, so the LLM stream is never created, which is
+    # a stronger guarantee
+    assert conn.llm.closed == [], "Rejected on entry, so no LLM stream should be opened"
 
 
 def test_stale_task_exits_even_if_abort_was_dropped_mid_stream():
-    """换轮发生在流式中途：丢弃残留 abort 不会让已跑的旧任务继续输出。"""
+    """The turn changes while streaming: dropping the stale abort must not let the old
+    running task go on with its output."""
     conn = _chat_abort_conn(["A1。", "A2。", "A3。"], sentence_id="turn-A",
                             playing_turn="turn-A")
 
@@ -485,7 +512,8 @@ def test_stale_task_exits_even_if_abort_was_dropped_mid_stream():
                 for i, chunk in enumerate(self.items):
                     yield chunk
                     if i == 0:
-                        # 第一片后换轮，模拟 B 提交
+                        # The turn changes after the first chunk, simulating that B is
+                        # submitted
                         self.conn.sentence_id = "turn-B"
             finally:
                 self.closed.append(True)
@@ -498,27 +526,30 @@ def test_stale_task_exits_even_if_abort_was_dropped_mid_stream():
         item = conn.tts.tts_text_queue.get_nowait()
         if getattr(item, "content_detail", None):
             sent.append(item.content_detail)
-    assert sent == ["A1。"], f"换轮后必须停止，实际 {sent}"
+    assert sent == ["A1。"], f"Must stop after the turn changes, got {sent}"
     assert all(m["role"] != "assistant"
-               for m in conn.dialogue.get_llm_dialogue()), "不得写历史"
-    assert conn.llm.closed == [True], "生成器必须关闭"
+               for m in conn.dialogue.get_llm_dialogue()), "Must not write history"
+    assert conn.llm.closed == [True], "The generator must be closed"
 
-    # 此时 abort 迟到（playing_turn=A, sentence_id=B）→ 丢弃
+    # Now the late abort arrives (playing_turn=A, sentence_id=B) → dropped
     asyncio.run(handleAbortMessage(conn, from_device=True))
     assert conn.client_abort is False
 
 
 def test_known_residual_window_after_first_audio_packet():
-    """残留窗口：A 的 abort 迟到到 B 首包音频已发出之后 → flow_control 已重置为 B，
-    无法区分，判为真打断。锁定当前行为，防止误以为窗口已完全关闭。"""
+    """Remaining window: A's abort arrives after B's first audio packet is sent →
+    flow_control already belongs to B, so it cannot be told apart and counts as a real
+    interruption. This pins the current behavior, so nobody assumes the window is fully
+    closed."""
     conn = _abort_conn(sentence_id="turn-B", playing_turn="turn-B")
     asyncio.run(handleAbortMessage(conn, from_device=True))
 
-    # 当前实现：无法识别为残留，会打断 B
+    # Current implementation: not recognized as stale, so it interrupts B
     assert conn.client_abort is True
 
 
 def test_recursive_chat_without_turn_id_is_rejected():
-    """depth>0 且未传 current_sentence_id：拒绝执行，不认领共享轮次。"""
+    """depth>0 without current_sentence_id: refuses to run and does not take over the
+    shared turn."""
     conn = _make_conn(["第一句。"])
     assert conn.chat("旧问题", depth=1) is None

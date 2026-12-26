@@ -9,12 +9,12 @@ logger = setup_logging()
 class IntentProvider(IntentProviderBase):
     async def detect_intent(self, conn, dialogue_history: List[Dict], text: str) -> str:
         """
-        默认的意图识别实现，始终返回继续聊天
+        Default intent recognition that always returns "continue chatting" (继续聊天)
         Args:
-            dialogue_history: 对话历史记录列表
-            text: 本次对话记录
+            dialogue_history: list of conversation history records
+            text: text of this turn
         Returns:
-            固定返回"继续聊天"
+            Always returns "继续聊天" (continue chatting)
         """
         logger.bind(tag=TAG).debug(
             "Using NoIntentProvider, always returning continue chat"

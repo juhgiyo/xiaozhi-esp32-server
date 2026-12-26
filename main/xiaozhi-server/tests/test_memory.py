@@ -1,14 +1,15 @@
-"""Memory 链路测试。
+"""Memory tests.
 
-Mock 模式（默认）：从 data/.config.yaml 拿配置构造真实 provider；外部
-SDK 调用（mem0ai / powermem 客户端）走 shim，不会真发请求。
-Live 模式（``RUN_LIVE_API_TESTS=1``）：调真实 Memory provider。
+Mock mode (default): creates the real provider from the configuration in
+data/.config.yaml. External SDK calls (mem0ai / powermem clients) use shims and send no
+real requests.
+Live mode (``RUN_LIVE_API_TESTS=1``): calls the real Memory provider.
 
-接口约定（core/providers/memory/base.py）：
+Interface (core/providers/memory/base.py):
     async save_memory(msgs, session_id=None) -> str
     async query_memory(query: str) -> str
 
-默认 selected_module.Memory = nomem（不开启记忆，本地即可）。
+Default selected_module.Memory = nomem (memory off, works locally).
 """
 from __future__ import annotations
 
@@ -30,41 +31,42 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 def _build_provider():
     name = get_selected_provider_name("Memory")
     if not name:
-        pytest.skip("selected_module.Memory 未设置")
+        pytest.skip("selected_module.Memory is not set")
     cfg = get_provider_config("Memory", name)
     if not cfg:
-        pytest.skip(f"Memory provider '{name}' 配置缺失")
+        pytest.skip(f"Memory provider '{name}' has no configuration")
     ptype = get_provider_type("Memory", name)
     if not ptype:
-        pytest.skip(f"Memory '{name}' 的 type 字段缺失")
+        pytest.skip(f"Memory '{name}' has no type field")
     from core.utils.memory import create_instance
 
     return create_instance(ptype, cfg, None)
 
 
 def test_memory_provider_constructs_from_config() -> None:
-    """从 config 应该能实例化出 MemoryProviderBase 子类。"""
+    """A MemoryProviderBase subclass should be created from the config."""
     provider = _build_provider()
     from core.providers.memory.base import MemoryProviderBase
 
     assert isinstance(provider, MemoryProviderBase), (
-        f"Memory provider 类型错：{type(provider).__name__}"
+        f"Wrong Memory provider type: {type(provider).__name__}"
     )
 
 
 def test_memory_provider_exposes_save_and_query() -> None:
-    """provider 必须实现 save_memory / query_memory。"""
+    """The provider must implement save_memory / query_memory."""
     provider = _build_provider()
     assert hasattr(provider, "save_memory"), (
-        f"{type(provider).__name__} 缺少 save_memory 方法"
+        f"{type(provider).__name__} has no save_memory method"
     )
     assert hasattr(provider, "query_memory"), (
-        f"{type(provider).__name__} 缺少 query_memory 方法"
+        f"{type(provider).__name__} has no query_memory method"
     )
 
 
 def test_memory_save_and_query_roundtrip() -> None:
-    """save 后 query 应该不抛异常；nomem 返回 None/空串都算通过。"""
+    """query after save should not raise. For nomem, None or an empty string also
+    passes."""
     provider = _build_provider()
     msgs = [{"role": "user", "content": "test message"}]
 
@@ -74,8 +76,9 @@ def test_memory_save_and_query_roundtrip() -> None:
         return mid, result
 
     mid, result = asyncio.run(run())
-    # nomem 等"不开记忆"实现可能返回 None；真实记忆服务应返回 str ID
+    # Implementations without memory, such as nomem, may return None. A real memory
+    # service should return a str ID
     assert mid is None or isinstance(mid, str), (
-        f"save_memory 应返回 str 或 None，得到 {type(mid).__name__}"
+        f"save_memory should return a str or None, got {type(mid).__name__}"
     )
-    assert isinstance(result, str), "query_memory 应返回 str"
+    assert isinstance(result, str), "query_memory should return a str"

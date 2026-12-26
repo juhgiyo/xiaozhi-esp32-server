@@ -12,7 +12,8 @@ TOKEN_TIMEOUT = 3.0
 
 @functools.lru_cache(maxsize=1)
 def _get_ssl_context() -> ssl.SSLContext:
-    """httpx 默认只信任 certifi，叠加系统信任库以兼容私有 CA。"""
+    """httpx trusts only certifi by default. Add the system trust store to support
+    private CAs."""
     ctx = httpx.create_ssl_context()
     ctx.load_default_certs()
     return ctx
@@ -25,12 +26,13 @@ class AsyncHttpClientMixin:
 
     async def _get_http_client(self) -> httpx.AsyncClient:
         if self._http_closed:
-            raise RuntimeError("HTTP 客户端已关闭")
+            raise RuntimeError("The HTTP client is closed")
         if self._http_client is None:
-            # 首次加载证书较慢，放到线程里避免阻塞事件循环
+            # Loading certificates the first time is slow, so do it in a thread to avoid
+            # blocking the event loop
             verify = await run_in_cpu_pool(_get_ssl_context)
             if self._http_closed:
-                raise RuntimeError("HTTP 客户端已关闭")
+                raise RuntimeError("The HTTP client is closed")
             if self._http_client is None:
                 self._http_client = httpx.AsyncClient(
                     timeout=httpx.Timeout(READ_TIMEOUT, connect=CONNECT_TIMEOUT),

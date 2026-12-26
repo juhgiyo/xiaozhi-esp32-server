@@ -1,4 +1,5 @@
-"""MCP 接入点禁用工具策略：按原始名匹配、fail-closed 加载、三处调用拦截。"""
+"""Policy for disabled MCP access point tools: matches original names, loads
+fail-closed, and blocks calls in three places."""
 import pytest
 
 from core.providers.tools.mcp_endpoint.mcp_endpoint_policy import (
@@ -8,7 +9,8 @@ from core.providers.tools.mcp_endpoint.mcp_endpoint_policy import (
 
 
 class _FakeClient:
-    """模拟 MCPEndpointClient：可见名经 name_mapping 还原为原始名"""
+    """Simulates MCPEndpointClient: visible names are restored to original names through
+    name_mapping"""
 
     def __init__(self):
         self.tools = {
@@ -160,7 +162,8 @@ def test_corrupt_policy_closes_whole_source():
 
 
 def test_corrupt_policy_logs_warning(monkeypatch):
-    """fail-closed 不能静默：策略加载失败必须留下可排查的日志。"""
+    """Fail-closed must not be silent: a failure to load the policy must leave a log
+    entry for troubleshooting."""
     from core.providers.tools.mcp_endpoint import mcp_endpoint_executor as executor_mod
 
     warnings = []
@@ -176,7 +179,7 @@ def test_corrupt_policy_logs_warning(monkeypatch):
     monkeypatch.setattr(executor_mod, "logger", _Logger(), raising=False)
     executor_mod.MCPEndpointExecutor(_Conn(config={"mcp_endpoint_disabled_tools": "x"}, client=_FakeClient()))
     assert len(warnings) == 1
-    assert "禁用策略" in warnings[0]
+    assert "disable policy" in warnings[0]
 
 
 async def test_corrupt_policy_blocks_execute_without_sending(monkeypatch):

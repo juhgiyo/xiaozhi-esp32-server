@@ -30,7 +30,8 @@ from pathlib import Path
 
 import yaml
 
-# Windows console 默认 GBK 编码；emoji / 中文 print 会炸，强制 UTF-8。
+# The Windows console uses GBK by default, where printing emoji or Chinese fails, so
+# force UTF-8.
 try:
     sys.stdout.reconfigure(encoding="utf-8")
     sys.stderr.reconfigure(encoding="utf-8")
@@ -45,24 +46,26 @@ from config.placeholder import is_placeholder  # noqa: E402
 
 
 # ---------------------------------------------------------------------------
-# opuslib_next stub：让 import 链路通；真调音频会失败，测试自行 try/except
+# opuslib_next stub: lets the imports work. Real audio calls fail, so tests handle them
+# with try/except
 # ---------------------------------------------------------------------------
 try:
     import opuslib_next  # noqa: F401
 except Exception as _opus_import_error:
-    # opuslib_next 是 ctypes 绑定，pip 装上的是纯 Python 包，真正的编解码靠系统里的
-    # libopus.so。runner 上没装 libopus 时 import 会失败，这里换桩顶上。
-    # 桩只能撑住 import 链路，真要编解码得先把 libopus 装上
-    # （apt-get install libopus0，正式镜像 Dockerfile-server-base 里也是这么装的）。
+    # opuslib_next is a ctypes binding. pip installs only the pure Python package, and
+    # the actual codec is the system's libopus.so. Without libopus on the runner the
+    # import fails, so a stub is used instead.
+    # The stub only supports importing. For real encoding and decoding, install libopus
+    # (apt-get install libopus0, as in the official image's Dockerfile-server-base).
     print(
-        f"[conftest] opuslib_next 不可用，改用桩：{_opus_import_error}",
+        f"[conftest] opuslib_next is not available, using a stub: {_opus_import_error}",
         flush=True,
     )
 
     def _opus_unavailable(_self, *_args, **_kwargs):
         raise RuntimeError(
-            "libopus 没装，Opus 编解码跑不了。"
-            "装法：apt-get install libopus0（正式镜像 Dockerfile-server-base 里也是这么装的）"
+            "libopus is not installed, so Opus encoding and decoding cannot run. "
+            "To install it: apt-get install libopus0 (as in the official image's Dockerfile-server-base)"
         )
 
     _stub = types.ModuleType("opuslib_next")
@@ -81,11 +84,12 @@ except Exception as _opus_import_error:
 
 
 # ---------------------------------------------------------------------------
-# 配置加载：永远走文件合并
+# Configuration loading: always merges files
 # ---------------------------------------------------------------------------
-# 优先级：
-#   1. 环境变量 ``PYTEST_CONFIG_FILE`` 指向的文件（推荐 — 隔离测试配置）
-#   2. data/.config.yaml（生产 / 单模块部署配置）
+# Priority:
+#   1. The file named by the environment variable ``PYTEST_CONFIG_FILE`` (recommended,
+#   keeps the test configuration separate)
+#   2. data/.config.yaml (production / server-only configuration)
 _DEFAULT_CUSTOM = _PROJECT_ROOT / "data" / ".config.yaml"
 _CUSTOM_CONFIG = Path(os.environ["PYTEST_CONFIG_FILE"]) if os.environ.get(
     "PYTEST_CONFIG_FILE"
@@ -93,7 +97,8 @@ _CUSTOM_CONFIG = Path(os.environ["PYTEST_CONFIG_FILE"]) if os.environ.get(
 
 
 def _load_via_file_merge() -> dict:
-    """纯文件合并：config.yaml + data/.config.yaml。和生产单模块部署一致。"""
+    """Merges files only: config.yaml + data/.config.yaml. Same as a server-only
+    deployment in production."""
     from config.config_loader import merge_configs
 
     config: dict = {}
@@ -108,8 +113,9 @@ def _load_via_file_merge() -> dict:
     return config
 
 
-# 全模块部署检测（在任何模式下都 fail-fast，避免触发远程 API）。
-# 全模块部署会让 ``load_config`` 走 manager-api 远程拉取，pytest 不应该触发。
+# Detects a full deployment (fails fast in every mode, to avoid calling the remote API).
+# A full deployment makes ``load_config`` fetch from manager-api, which pytest should
+# not trigger.
 if _CUSTOM_CONFIG.exists():
     _raw_custom = yaml.safe_load(_CUSTOM_CONFIG.read_text(encoding="utf-8")) or {}
     _api_cfg = _raw_custom.get("manager-api", {})
@@ -120,32 +126,32 @@ if _CUSTOM_CONFIG.exists():
     if _has_url and _has_secret:
         print(
             "\n[conftest] ============================================================\n"
-            "[conftest] FAIL: 检测到全模块部署（manager-api.url + secret 已配置），\n"
-            "[conftest]       pytest 不支持全模块部署。\n"
-            "[conftest] 原因：manager-api 的 server.secret 是匿名 token，\n"
-            "[conftest]       没有 sys:role:superAdmin 权限，\n"
-            "[conftest]       拿不到 LLM/TTS/Memory 的 configJson（含 api_key）。\n"
-            "[conftest] 切换到单模块的方法：\n"
-            "[conftest]   1) manager-web → 参数管理 → 模型配置，\n"
-            "[conftest]      把 LLM/TTS/Memory 的 configJson 抄出来\n"
-            "[conftest]   2) 写到 data/.config.yaml（结构跟 config.yaml 一致）\n"
-            "[conftest]   3) 清空 data/.config.yaml 里的 manager-api 整块\n"
-            "[conftest]   4) 重跑 pytest\n"
+            "[conftest] FAIL: detected a full deployment (manager-api.url + secret are configured), \n"
+            "[conftest]       which pytest does not support.\n"
+            "[conftest] Reason: the server.secret of manager-api is an anonymous token \n"
+            "[conftest]       without the sys:role:superAdmin permission, \n"
+            "[conftest]       so it cannot get the configJson of LLM/TTS/Memory (which contains the api_key).\n"
+            "[conftest] To switch to a server-only setup:\n"
+            "[conftest]   1) manager-web → Params Management → Model Config, \n"
+            "[conftest]      copy the configJson of LLM/TTS/Memory\n"
+            "[conftest]   2) Write it to data/.config.yaml (same structure as config.yaml)\n"
+            "[conftest]   3) Remove the whole manager-api block from data/.config.yaml\n"
+            "[conftest]   4) Run pytest again\n"
             "[conftest] ============================================================",
             flush=True,
         )
         sys.exit(2)
 
 
-# 永远走文件合并：单模块直接用
+# Always merge files: the server-only configuration is used directly
 CONFIG: dict = _load_via_file_merge()
 
 
 # ---------------------------------------------------------------------------
-# 关键：把 ``load_config`` / ``get_server_config`` 等运行时配置入口替换成
-# 直接返回我们已构建的 CONFIG，避免 ``config.config_loader.load_config`` 在
-# 测试运行期间再次读取 ``data/.config.yaml``（默认是全模块部署配置）并触发
-# manager-api 远程调用。
+# Important: replace runtime configuration entry points such as ``load_config`` /
+# ``get_server_config`` so they return the CONFIG built here. Otherwise
+# ``config.config_loader.load_config`` would read ``data/.config.yaml`` again while
+# tests run (a full deployment configuration by default) and call manager-api remotely.
 # ---------------------------------------------------------------------------
 async def _load_config_patched(*_args, **_kwargs):
     return CONFIG
@@ -156,7 +162,7 @@ async def _get_server_config_patched(*_args, **_kwargs):
 
 
 def _init_service_noop(_config):
-    """阻止 ``init_service`` 实例化 ``ManageApiClient``。"""
+    """Keeps ``init_service`` from creating a ``ManageApiClient``."""
     return None
 
 
@@ -165,20 +171,20 @@ import config.manage_api_client as _mac  # noqa: E402
 _cl.load_config = _load_config_patched
 _mac.init_service = _init_service_noop
 _mac.get_server_config = _get_server_config_patched
-# 清空 ManageApiClient 单例，避免前面已经被其它代码触发过实例化。
+# Clear the ManageApiClient singleton, in case other code has already created it.
 _mac.ManageApiClient._instance = None
 _mac.ManageApiClient._closed = True
 
 
 # ---------------------------------------------------------------------------
-# 配置访问 helper（test 引用）
+# Configuration helpers (used by the tests)
 # ---------------------------------------------------------------------------
 def get_provider_config(module: str, provider_name: str | None = None) -> dict:
-    """拿某个 provider 的 config dict。
+    """Get the config dict of a provider.
 
-    - provider_name=None：取 ``selected_module[module]``
-    - 否则显式指定
-    返回 {} 表示没配。
+    - provider_name=None: uses ``selected_module[module]``
+    - otherwise the given provider
+    Returns {} if it is not configured.
     """
     if provider_name is None:
         provider_name = CONFIG.get("selected_module", {}).get(module)
@@ -192,9 +198,11 @@ def get_selected_provider_name(module: str) -> str | None:
 
 
 def get_provider_type(module: str, provider_name: str | None = None) -> str | None:
-    """返回 ``create_instance`` 真正需要的 type 名（与 section 名可能不同）。
+    """Return the type name that ``create_instance`` really needs (may differ from the
+    section name).
 
-    约定（来自 core/utils/modules_initialize.py）：type 不存在时回退到 section 名。
+    Convention (from core/utils/modules_initialize.py): fall back to the section name if
+    type is missing.
     """
     cfg = get_provider_config(module, provider_name)
     if not cfg:
@@ -203,10 +211,11 @@ def get_provider_type(module: str, provider_name: str | None = None) -> str | No
 
 
 def has_real_key(config: dict, *keys: str) -> bool:
-    """任一候选 key 名下值不是占位符就算有真密钥。
+    """A real key exists if the value of any candidate key is not a placeholder.
 
-    占位符判定：空 / "your-..." / "你的..." / 包含 "placeholder" / 字面 "none" / "ollama"
-    （Ollama本地服务无需鉴权，config.yaml默认占位值即为"ollama"）。
+    What counts as a placeholder: empty / "your-..." / "你的..." / contains "placeholder"
+    / literally "none" / "ollama" (a local Ollama service needs no authentication, and
+    "ollama" is the default placeholder in config.yaml).
     """
     if not config:
         return False
@@ -224,16 +233,21 @@ def has_real_key(config: dict, *keys: str) -> bool:
 
 
 # ---------------------------------------------------------------------------
-# 默认 mock 模式：拦截第三方 HTTP/SDK 网络调用，测试无须真密钥也能跑通
+# Default mock mode: intercepts third-party HTTP/SDK network calls, so tests run without
+# real keys
 # ---------------------------------------------------------------------------
 LIVE_API_TESTS: bool = os.environ.get("RUN_LIVE_API_TESTS") == "1"
 
-# 第三方 SDK 列表。真实模式下不需要做任何事（保留真实 import）。
-# Mock 模式下把这些名字塞进 sys.modules，并提供异常类 / 客户端占位。
+# Third-party SDKs. In live mode nothing needs to be done (the real imports are kept).
+# In mock mode these names are put into sys.modules, with stand-ins for exception
+# classes and clients.
 _MOCKED_MODULES: tuple[str, ...] = (
-    # 注：openai / httpx / requests 这些真实第三方包通常已装在 conda 环境，
-    # shim 整个 module 会破坏 ``openai.types`` / ``httpx.AsyncClient`` 等子模块
-    # 解析。仅当对应包没装时才 shim（__getattr__ 仍走真 import 路径）。
+    # Note: real third-party packages such as openai / httpx / requests are usually
+    # installed in the conda environment.
+    # Replacing the whole module would break resolving submodules such as
+    # ``openai.types`` / ``httpx.AsyncClient``.
+    # They are replaced only if the package is not installed (__getattr__ still takes
+    # the real import path).
     "anthropic",
     "dashscope",
     "tencentcloud",
@@ -246,8 +260,9 @@ _MOCKED_MODULES: tuple[str, ...] = (
     "freezegun",
 )
 
-# 这些包即使装了也强制 shim — 它们要么本地模型链 import 时炸
-# (funasr 引 torch、torch DLL 路径长)，要么是 GPU 重型依赖，mock 跑不动。
+# These packages are always replaced, even if installed. They either fail on import in
+# the local model chain (funasr pulls in torch, whose DLL paths are long) or depend
+# heavily on a GPU, which mock mode cannot run.
 _FORCE_SHIM_MODULES: tuple[str, ...] = (
     "funasr",
     "torch",
@@ -257,10 +272,12 @@ _FORCE_SHIM_MODULES: tuple[str, ...] = (
 
 
 def _try_import_real(name: str) -> bool:
-    """检查真实第三方包是否可加载（不真正 import，只检查 importer.find_spec）。
+    """Check whether a real third-party package can be loaded (only with
+    importer.find_spec, without importing it).
 
-    主动 ``__import__`` 会触发包级副作用（funasr 引 torch 等），绕过它直接
-    看包是否在 sys.path / site-packages 里。
+    Calling ``__import__`` would trigger package-level side effects (funasr pulls in
+    torch, for example), so this only checks whether the package is on sys.path / in
+    site-packages.
     """
     import importlib.util
 
@@ -337,7 +354,7 @@ def _install_mock_layer() -> None:
         sys.modules[name] = shim
         sys.modules[f"{name}.exceptions"] = shim.exceptions
 
-    # 短化 asyncio.sleep 避免重试循环拖时间。
+    # Shorten asyncio.sleep so retry loops do not take time.
     import asyncio
 
     async def _fast_sleep(_seconds):
@@ -345,9 +362,9 @@ def _install_mock_layer() -> None:
 
     asyncio.sleep = _fast_sleep  # type: ignore[assignment]
 
-    # 网络层 mock：如果真实 httpx 已加载，把它的 send 替换成
-    # 立即抛 ConnectError 的桩，触发 ``_should_retry`` 走到 ``raise``，
-    # 但避免真发请求。Live 模式完全不安装这层。
+    # Network layer mock: if the real httpx is loaded, replace its send with a stub that
+    # raises ConnectError at once, so ``_should_retry`` reaches ``raise`` without
+    # sending real requests. Live mode does not install this layer at all.
     if not LIVE_API_TESTS:
         try:
             import httpx as _httpx
@@ -358,10 +375,12 @@ def _install_mock_layer() -> None:
             def _fake_send(self, request, **kwargs):
                 raise _httpx.ConnectError("MOCK: connect refused")
 
-            # 只换 send 这一个方法，不换整个类。有些库（openai 2.x 的
-            # SyncHttpxClientWrapper）继承 httpx.Client 再自己拼请求，
-            # 整个类被换掉的话它们继承到的是假类，拼请求时直接
-            # AttributeError，报错还完全看不出是 mock 层的问题
+            # Replace only the send method, not the whole class. Some libraries
+            # (SyncHttpxClientWrapper in openai 2.x) inherit from httpx.Client and build
+            # requests themselves.
+            # If the whole class were replaced, they would inherit from the fake one and
+            # fail with an AttributeError while building a request, with nothing
+            # pointing to the mock layer
             _httpx.AsyncClient.send = _fake_async_send  # type: ignore[assignment]
             _httpx.Client.send = _fake_send  # type: ignore[assignment]
         except ImportError:
@@ -373,10 +392,11 @@ if not LIVE_API_TESTS:
 
 
 # ---------------------------------------------------------------------------
-# Live-mode 启动校验：单模块部署检测已在文件加载早期完成
+# Live mode startup check: the server-only deployment check was done early, when this
+# file was loaded
 # ---------------------------------------------------------------------------
 if LIVE_API_TESTS:
-    print("[conftest] OK: 单模块部署（文件合并配置）")
+    print("[conftest] OK: server-only deployment (configuration merged from files)")
 
 
 _REQUIRED_MODULES = ("ASR", "LLM", "TTS", "Memory", "VAD")
@@ -388,21 +408,23 @@ _SECRET_FIELDS = (
 
 
 def _check_modules_ready() -> None:
-    """Live 模式下：5 个核心模块必须配齐。Mock 模式下只打印 soft warning。"""
+    """In live mode, all 5 core modules must be configured. Mock mode only prints a soft
+    warning."""
     problems: list[str] = []
     selected = CONFIG.get("selected_module") or {}
     for module in _REQUIRED_MODULES:
         provider_name = selected.get(module)
         if not provider_name:
-            problems.append(f"{module} 未在 selected_module 配置（dev 漏选）")
+            problems.append(f"{module} is not set in selected_module (missing selection)")
             continue
         cfg = CONFIG.get(module, {}).get(provider_name)
         if not cfg:
             problems.append(
-                f"{module}.{provider_name} 配置缺失（CFG 字典里没这个 provider）"
+                f"{module}.{provider_name} has no configuration (this provider is not in the CFG dict)"
             )
             continue
-        # Ollama免鉴权供应器无需真实key，跳过占位符检查
+        # Providers without authentication, such as Ollama, need no real key, so skip
+        # the placeholder check
         if str(cfg.get("type", "")).lower() == "ollama":
             continue
         secret_keys_present = [k for k in _SECRET_FIELDS if k in cfg]
@@ -410,27 +432,27 @@ def _check_modules_ready() -> None:
             has_real_key(cfg, k) for k in secret_keys_present
         ):
             problems.append(
-                f"{module}.{provider_name} 的 secret 字段"
-                f"{secret_keys_present} 全是占位符（dev 没填真 key）"
+                f"secret field of {module}.{provider_name}"
+                f"{secret_keys_present} contains only placeholders (no real key was set)"
             )
     if not problems:
         return
     if LIVE_API_TESTS:
         msg = (
             "\n[conftest] ============================================================\n"
-            "[conftest] FAIL: pytest 要求 5 个核心模块全部配齐才能跑。\n"
-            "[conftest] 缺失/未就绪项：\n"
+            "[conftest] FAIL: pytest needs all 5 core modules configured.\n"
+            "[conftest] Missing or not ready:\n"
             + "\n".join(f"[conftest]   - {p}" for p in problems)
-            + "\n[conftest] 必须在 data/.config.yaml 里把 5 个模块"
-            "（ASR/LLM/TTS/Memory/VAD）都配齐才能跑 pytest。\n"
+            + "\n[conftest] Configure all 5 modules "
+            "(ASR/LLM/TTS/Memory/VAD) in data/.config.yaml to run pytest.\n"
             "[conftest] ============================================================"
         )
         print(msg, file=sys.stderr, flush=True)
         sys.exit(3)
     print(
-        "[conftest] NOTE: 默认 mock 模式 — 下列模块未配齐，但 pytest 仍可跑：\n  - "
+        "[conftest] NOTE: default mock mode. These modules are not fully configured, but pytest can still run:\n  - "
         + "\n  - ".join(problems)
-        + "\n[conftest] 真请求模式：export RUN_LIVE_API_TESTS=1 且配齐后再跑。",
+        + "\n[conftest] For real requests: export RUN_LIVE_API_TESTS=1, complete the configuration, and run again.",
         flush=True,
     )
 
@@ -439,12 +461,12 @@ _check_modules_ready()
 
 
 # ---------------------------------------------------------------------------
-# 显式标记：mock 模式下提示用户当前模式
+# Explicit notice: tell the user which mode is active when in mock mode
 # ---------------------------------------------------------------------------
 if not LIVE_API_TESTS:
     print(
-        "[conftest] MOCK 模式（默认）：第三方 HTTP/SDK 已注入 shim，不发真请求。\n"
-        "[conftest] 真请求模式：export RUN_LIVE_API_TESTS=1 pytest tests/ -v",
+        "[conftest] MOCK mode (default): third-party HTTP/SDK calls are replaced by shims, no real requests are sent.\n"
+        "[conftest] For real requests: export RUN_LIVE_API_TESTS=1 pytest tests/ -v",
         flush=True,
     )
 
@@ -453,8 +475,9 @@ import pytest  # noqa: E402  (after conftest hooks so pytest is initialised)
 
 
 def pytest_collection_modifyitems(config, items):
-    """Live 模式下：``live_api`` 标记的测试必须配齐密钥才能跑（否则 skip）。"""
+    """In live mode, tests marked ``live_api`` run only with all keys configured
+    (otherwise they are skipped)."""
     if LIVE_API_TESTS:
         return
-    # Mock 模式下不强行 skip：测试应该都能跑（用 shim）。
+    # Nothing is force-skipped in mock mode: all tests should run (with shims).
     return

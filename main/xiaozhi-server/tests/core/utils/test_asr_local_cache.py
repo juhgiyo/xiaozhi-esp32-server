@@ -16,14 +16,16 @@ def _clean_cache():
     asr.clear_local_cache()
     yield
     asr.clear_local_cache()
-    # clear_local_cache 会保留 refcount>0 的构建锁（模拟并发在用），测试间要彻底清掉
+    # clear_local_cache keeps build locks with refcount>0 (simulating concurrent use),
+    # so clear everything between tests
     with asr._LOCAL_ASR_CACHE_LOCK:
         asr._LOCAL_ASR_BUILD_LOCKS.clear()
 
 
 @pytest.fixture(autouse=True)
 def _no_memory_gate(monkeypatch):
-    """缓存与 key 语义的用例不看宿主内存；阈值行为由显式打桩的用例覆盖。"""
+    """Tests for the cache and key rules ignore the host's memory. Tests with explicit
+    stubs cover the thresholds."""
     monkeypatch.setattr(asr, "available_memory", lambda *a, **k: 8 * 1024**3)
 
 
@@ -52,7 +54,7 @@ def test_same_config_reuses_instance():
 
 
 def test_key_covers_behavior_fields():
-    """影响模型行为的字段必须分 key"""
+    """Fields that affect the model's behavior must give separate keys"""
     created = []
     factory = _factory(created)
     base = _get("fun_local", factory, {"model_dir": "/a", "language": "auto"})
@@ -71,7 +73,8 @@ def test_key_covers_behavior_fields():
 
 
 def test_omitted_default_matches_explicit_default():
-    """省略默认值与显式写默认值，provider 行为一致，只能加载一份"""
+    """Omitting a default and writing it out behave the same in the provider, so it may
+    be loaded only once"""
     created = []
     factory = _factory(created)
     omitted = _get("fun_local", factory, {"model_dir": "/a"})
@@ -83,12 +86,12 @@ def test_omitted_default_matches_explicit_default():
         "sherpa_onnx_local", factory, {"model_dir": "/s", "model_type": "sense_voice"}
     )
     assert sherpa_omitted is sherpa_explicit
-    assert len(created) == 2  # fun_local 一份 + sherpa 一份
+    assert len(created) == 2  # One fun_local + one sherpa
 
 
 @pytest.mark.parametrize("blank", [None, "", "  "])
 def test_blank_value_matches_omitted(blank):
-    """YAML 留空与省略等价，共用一次加载"""
+    """An empty YAML value equals an omitted one, and both share one load"""
     created = []
     factory = _factory(created)
     omitted = _get("fun_local", factory, {"model_dir": "/a"})
@@ -103,7 +106,7 @@ def test_blank_value_matches_omitted(blank):
 
 
 def test_extra_constructor_args_participate_in_key():
-    """构造参数不同不能共用实例"""
+    """Different constructor arguments cannot share an instance"""
     created = []
     factory = _factory(created)
     base = asr.cached_local_instance("fun_local", factory, ({"model_dir": "/a"}, True), {})
@@ -118,7 +121,7 @@ def test_extra_constructor_args_participate_in_key():
 
 
 def test_key_ignores_fields_that_do_not_affect_the_model():
-    """output_dir / api_key 不影响模型，不该触发重载"""
+    """output_dir / api_key do not affect the model and should not trigger a reload"""
     created = []
     factory = _factory(created)
     a = _get("fun_local", factory, {"model_dir": "/a", "output_dir": "tmp/a"})
@@ -151,7 +154,8 @@ def test_unserializable_config_falls_back_to_new_instance():
 
 
 def test_each_config_is_loaded_once_and_kept():
-    """多份配置各常驻一份，交替建连不重载"""
+    """Each of several configurations stays loaded, and alternating connections do not
+    reload"""
     created = []
     factory = _factory(created, _Instance)
     first = {c: _get("fun_local", factory, {"model_dir": c}) for c in ("/a", "/b", "/c")}
@@ -162,7 +166,8 @@ def test_each_config_is_loaded_once_and_kept():
 
 
 def test_low_memory_still_loads_first_instance(monkeypatch):
-    """首份模型没有替代品：内存低于参考值仍尝试加载"""
+    """There is no replacement for the first model: still try to load it when memory is
+    below the reference value"""
     monkeypatch.setattr(asr, "available_memory", lambda *a, **k: int(3.2 * 1024**3))
     created = []
     factory = _factory(created, _Instance)
@@ -171,7 +176,8 @@ def test_low_memory_still_loads_first_instance(monkeypatch):
 
 
 def test_low_memory_refuses_second_instance(monkeypatch):
-    """已有实例时拒绝第二份，避免叠加 OOM；内存恢复后可再加载"""
+    """Refuse a second one if an instance exists, to avoid running out of memory. It can
+    load once memory is available again"""
     created = []
     factory = _factory(created, _Instance)
     assert _get("fun_local", factory, {"model_dir": "/a"}) is created[0]
@@ -187,7 +193,8 @@ def test_low_memory_refuses_second_instance(monkeypatch):
 
 
 def test_far_below_need_refuses_even_first_instance(monkeypatch):
-    """低于固定下限：首份也不尝试，避免加载期被 OOM 打断"""
+    """Below the fixed lower limit: do not try even the first one, so loading is not cut
+    off by the OOM killer"""
     monkeypatch.setattr(asr, "available_memory", lambda *a, **k: 300 * 1024**2)
     created = []
     factory = _factory(created, _Instance)
@@ -197,11 +204,12 @@ def test_far_below_need_refuses_even_first_instance(monkeypatch):
 
 
 def test_failed_build_releases_slot(monkeypatch):
-    """构建抛异常也要释放额度，否则后续一直被当成「正在加载」"""
+    """The reservation must also be released if a build raises, or it counts as
+    "loading" from then on"""
     monkeypatch.setattr(asr, "available_memory", lambda *a, **k: int(3.2 * 1024**3))
 
     def boom():
-        raise RuntimeError("桩：加载失败")
+        raise RuntimeError("stub: loading failed")
 
     with pytest.raises(RuntimeError):
         _get("fun_local", boom, {"model_dir": "/a"})
@@ -212,7 +220,8 @@ def test_failed_build_releases_slot(monkeypatch):
 
 
 def test_concurrent_keys_count_in_flight_build(monkeypatch):
-    """不同配置并发冷启动：在途构建要占额度，否则两份 3.5GB 会同时进入工厂"""
+    """Concurrent cold starts of different configurations: builds in progress must hold
+    a reservation, or two 3.5GB models enter the factory at once"""
     monkeypatch.setattr(asr, "available_memory", lambda *a, **k: int(6.5 * 1024**3))
     loading = threading.Event()
     release = threading.Event()
@@ -233,7 +242,7 @@ def test_concurrent_keys_count_in_flight_build(monkeypatch):
 
     first = threading.Thread(target=get, args=("/a",), daemon=True)
     first.start()
-    assert loading.wait(5), "第一个构建没进入工厂"
+    assert loading.wait(5), "The first build did not enter the factory"
 
     second = threading.Thread(target=get, args=("/b",), daemon=True)
     second.start()
@@ -241,13 +250,14 @@ def test_concurrent_keys_count_in_flight_build(monkeypatch):
     release.set()
     first.join(5)
 
-    assert results["/b"] is None, "第二份应被内存门拒绝"
-    assert len(created) == 1, f"两份模型同时加载了：{len(created)} 份"
+    assert results["/b"] is None, "The second one should be refused by the memory check"
+    assert len(created) == 1, f"Both models were loaded at once: {len(created)}"
     assert len(asr._LOCAL_ASR_CACHE) == 1
 
 
 def test_concurrent_keys_respect_each_provider_need(monkeypatch):
-    """在途预扣按各自 provider 的需求算：6.5GB 下两份 sherpa 不应被当成两份大模型"""
+    """Reservations use each provider's own requirement: with 6.5GB, two sherpa builds
+    should not count as two large models"""
     monkeypatch.setattr(asr, "available_memory", lambda *a, **k: int(6.5 * 1024**3))
     barrier = threading.Barrier(2)
     created = []
@@ -256,7 +266,7 @@ def test_concurrent_keys_respect_each_provider_need(monkeypatch):
     def factory(model_dir):
         with lock:
             created.append(model_dir)
-        time.sleep(0.2)  # 让两份构建真正重叠
+        time.sleep(0.2)  # Make the two builds really overlap
         return _Instance()
 
     def get(model_dir):
@@ -275,7 +285,8 @@ def test_concurrent_keys_respect_each_provider_need(monkeypatch):
 
 
 def test_first_instance_floor_is_fixed_not_derived(monkeypatch):
-    """2GB 可用：按下限判定必须拒绝（按「参考值一半」的 1.75GB 就会放行 3.0GB 模型）"""
+    """2GB available: the lower limit must refuse it (a limit of "half the reference
+    value", 1.75GB, would let a 3.0GB model through)"""
     monkeypatch.setattr(asr, "available_memory", lambda *a, **k: 2 * 1024**3)
     created = []
     factory = _factory(created, _Instance)
@@ -285,7 +296,8 @@ def test_first_instance_floor_is_fixed_not_derived(monkeypatch):
 
 
 def test_sherpa_keeps_its_own_low_floor(monkeypatch):
-    """sherpa 权重小，400MB 仍放行首份；同一条件下 fun_local 拒绝"""
+    """sherpa has small weights, so 400MB still allows the first one. Under the same
+    conditions fun_local is refused"""
     monkeypatch.setattr(asr, "available_memory", lambda *a, **k: 400 * 1024**2)
     created = []
     factory = _factory(created, _Instance)
@@ -294,13 +306,15 @@ def test_sherpa_keeps_its_own_low_floor(monkeypatch):
 
 
 def test_unknown_provider_uses_fallback():
-    """分档表里没有的 provider 走同一个兜底值，不因查表失败而崩"""
+    """Providers missing from the table use the same fallback value, without failing on
+    the lookup"""
     assert asr.memory_need_for("aliyun") == asr.min_free_for("aliyun")
     assert asr.memory_need_for("aliyun") == asr.MIN_FREE_MEMORY_FOR_MODEL
 
 
 def test_memory_check_runs_once_per_config(monkeypatch):
-    """内存预检仅在实际加载时执行，命中缓存不再读内存"""
+    """The memory check runs only when actually loading. Cache hits do not read the
+    memory again"""
     calls = []
 
     def fake_available(*a, **k):
@@ -317,7 +331,8 @@ def test_memory_check_runs_once_per_config(monkeypatch):
 
 
 def test_build_locks_are_recycled():
-    """构建锁用完即删，不随配置数堆积"""
+    """Build locks are deleted after use and do not pile up with the number of
+    configurations"""
     factory = _factory([])
     for i in range(6):
         _get("fun_local", factory, {"model_dir": f"/m{i}"})
@@ -345,9 +360,9 @@ def test_cache_hit_is_not_blocked_by_a_slow_build():
     warm = _get("fun_local", _factory(created, _Instance), {"model_dir": "/warm"})
     hit = _get("fun_local", _factory(created, _Instance), {"model_dir": "/warm"})
 
-    # 先断言再 join：join 会把 build_done 置为 True
+    # Assert before join: join would set build_done to True
     assert hit is warm
-    assert not build_done.is_set(), "缓存命中被另一条 key 的冷启动阻塞了"
+    assert not build_done.is_set(), "A cache hit was blocked by the cold start of another key"
     builder.join(timeout=5)
 
 
@@ -365,7 +380,7 @@ def _install_fake_provider(monkeypatch, name, created):
 
 
 def test_create_instance_caches_local_type(monkeypatch):
-    """位置参数与关键字参数必须映射到同一个 key。"""
+    """Positional and keyword arguments must map to the same key."""
     created = []
     _install_fake_provider(monkeypatch, "fun_local", created)
     config = {"model_dir": "/tmp/funasr"}

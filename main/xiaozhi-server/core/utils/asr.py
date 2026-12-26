@@ -1,4 +1,4 @@
-"""ASR 实例工厂与跨连接实例缓存（装配层）。"""
+"""ASR instance factory and instance cache shared across connections (assembly layer)."""
 
 import importlib
 import json
@@ -16,27 +16,29 @@ from config.logger import setup_logging
 TAG = __name__
 logger = setup_logging()
 
-# 可共享实例的本地 ASR：每次调用自建 cache/流；vosk 的 recognizer 有跨调用状态。
+# Local ASR whose instances can be shared: each call creates its own cache/stream. The
+# vosk recognizer keeps state across calls.
 LOCAL_ASR_TYPES = {"fun_local", "sherpa_onnx_local"}
 
-# key -> 实例；同一 key 只加载一次，不淘汰
+# key -> instance. Each key is loaded only once and never evicted
 _LOCAL_ASR_CACHE: dict = {}
 _LOCAL_ASR_CACHE_LOCK = threading.Lock()
-_LOCAL_ASR_BUILD_LOCKS: dict = {}  # key -> [Lock, 引用计数]
-_LOCAL_ASR_LOADS_IN_FLIGHT: dict = {}  # class_name -> 已拿到许可、正在构建的份数
-_KEY_FAILURES: dict = {}  # class_name -> 生成 key 失败的累计次数
+_LOCAL_ASR_BUILD_LOCKS: dict = {}  # key -> [Lock, reference count]
+_LOCAL_ASR_LOADS_IN_FLIGHT: dict = {}  # class_name -> number of instances approved and being built
+_KEY_FAILURES: dict = {}  # class_name -> total number of failures to generate a key
 _KEY_FAILURE_LOCK = threading.Lock()
 _KEY_FAILURE_WARN_EVERY = 100
 
 _KEY_PARAM_NAMES = ("config", "delete_audio_file")
 
-# 进入 key 的配置项：只放影响模型加载或推理的字段
+# Settings included in the key: only fields that affect model loading or inference
 _KEY_FIELDS = {
     "fun_local": ("model_dir", "language"),
     "sherpa_onnx_local": ("model_dir", "model_type"),
 }
 
-# provider 的默认值：字段缺失或留空等价；改 provider 默认值时同步
+# Provider defaults: a missing field equals an empty one. Keep in sync when provider
+# defaults change
 _KEY_DEFAULTS = {
     "fun_local": {"language": "auto"},
     "sherpa_onnx_local": {"model_type": "sense_voice"},
@@ -44,7 +46,7 @@ _KEY_DEFAULTS = {
 
 
 def _bind_args(args, kwargs) -> dict:
-    """位置参数与关键字参数统一成 参数名 -> 值。"""
+    """Normalize positional and keyword arguments to parameter name -> value."""
     bound = {}
     for index, value in enumerate(args):
         name = _KEY_PARAM_NAMES[index] if index < len(_KEY_PARAM_NAMES) else f"arg{index}"
@@ -55,7 +57,8 @@ def _bind_args(args, kwargs) -> dict:
 
 
 def _norm(value):
-    """转成可稳定序列化的值；Path/Enum 按其真实值参与 key。"""
+    """Convert to a value that serializes consistently. Path and Enum use their real
+    values in the key."""
     if value is None or isinstance(value, (bool, int, float, str)):
         return value
     if isinstance(value, os.PathLike):
@@ -70,7 +73,8 @@ def _norm(value):
 
 
 def _key_config(class_name: str, config: dict) -> dict:
-    """取参与 key 的字段值；缺省或空值都按 provider 默认值补齐。"""
+    """Get the values of the key fields. Missing and empty values both use the provider
+    default."""
     fields = _KEY_FIELDS.get(class_name)
     if fields is None:
         return config
@@ -90,9 +94,10 @@ def _cache_key(class_name: str, args, kwargs):
         bound = _bind_args(args, kwargs)
         config = bound.pop("config", None)
         if not isinstance(config, dict):
-            raise TypeError(f"config 不是 dict: {type(config).__name__}")
+            raise TypeError(f"config is not a dict: {type(config).__name__}")
         payload_config = _key_config(class_name, config)
-        # 其余构造参数一并进 key（如热词表），配置不同不能共用实例
+        # The other constructor arguments are part of the key too (such as the hotword
+        # list). Different settings cannot share an instance
         payload = [_norm(payload_config), _norm(bound)]
         return f"{class_name}:{json.dumps(payload, sort_keys=True)}"
     except Exception as exc:
@@ -101,14 +106,14 @@ def _cache_key(class_name: str, args, kwargs):
             _KEY_FAILURES[class_name] = count
         if count == 1 or count % _KEY_FAILURE_WARN_EVERY == 0:
             logger.bind(tag=TAG).warning(
-                f"{class_name} 的配置无法生成缓存 key（累计 {count} 次），"
-                f"该配置每条连接都会重新加载模型: {exc!r}"
+                f"Could not generate a cache key from the configuration of {class_name} ({count} times so far), "
+                f"every connection will reload the model with this configuration: {exc!r}"
             )
         return None
 
 
 def _label(key: str) -> str:
-    """把缓存 key 转成可读标识：类型(模型, 区分项)。"""
+    """Convert a cache key to a readable label: type(model, distinguishing items)."""
     name, _, payload = key.partition(":")
     try:
         config, extra = json.loads(payload)
@@ -135,7 +140,7 @@ def _lookup(key: str):
 
 @contextmanager
 def _build_guard(key: str):
-    """同 key 串行加载；锁按引用计数回收。"""
+    """Load the same key one at a time. Locks are released by reference count."""
     with _LOCAL_ASR_CACHE_LOCK:
         entry = _LOCAL_ASR_BUILD_LOCKS.get(key)
         if entry is None:
@@ -152,16 +157,17 @@ def _build_guard(key: str):
                 _LOCAL_ASR_BUILD_LOCKS.pop(key, None)
 
 
-# 未知 provider 的兜底门槛
+# Fallback threshold for unknown providers
 MIN_FREE_MEMORY_FOR_MODEL = 2 * 1024 * 1024 * 1024
 
-# 各 provider 的加载参考值（权重 + 运行时，实测峰值）
+# Reference values for loading each provider (weights + runtime, measured peak)
 _LOCAL_ASR_MEMORY_NEED = {
     "fun_local": 3584 * 1024 * 1024,
     "sherpa_onnx_local": 512 * 1024 * 1024,
 }
 
-# 首份也拒绝的下限（fun_local 实测峰值 3.0GB）
+# Lower limit below which even the first instance is refused (measured fun_local peak:
+# 3.0 GB)
 _LOCAL_ASR_MIN_FREE = {
     "fun_local": 3072 * 1024 * 1024,
     "sherpa_onnx_local": 256 * 1024 * 1024,
@@ -169,40 +175,43 @@ _LOCAL_ASR_MIN_FREE = {
 
 
 def memory_need_for(class_name: str) -> int:
-    """该 provider 加载时大致需要的可用内存。"""
+    """Approximate free memory needed to load this provider."""
     return _LOCAL_ASR_MEMORY_NEED.get(class_name, MIN_FREE_MEMORY_FOR_MODEL)
 
 
 def min_free_for(class_name: str) -> int:
-    """首份也拒绝的固定下限。"""
+    """Fixed lower limit below which even the first instance is refused."""
     return _LOCAL_ASR_MIN_FREE.get(class_name, MIN_FREE_MEMORY_FOR_MODEL)
 
 
 def available_memory():
-    """当前可用内存（available，而非 total）；读不到返回 None。"""
+    """Memory available now (available, not total). Returns None if it cannot be read."""
     try:
         return psutil.virtual_memory().available
     except Exception as exc:
-        logger.bind(tag=TAG).warning(f"获取系统内存信息失败，跳过内存预检: {exc}")
+        logger.bind(tag=TAG).warning(f"Failed to get system memory information, skipping the memory check: {exc}")
         return None
 
 
 def _pending_need() -> int:
-    """在途构建尚未体现在 available 上的内存需求（调用方持有缓存锁）。"""
+    """Memory needed by builds in progress that available does not show yet (the caller
+    holds the cache lock)."""
     return sum(
         memory_need_for(name) * count for name, count in _LOCAL_ASR_LOADS_IN_FLIGHT.items()
     )
 
 
 def _try_reserve_load(class_name: str, label: str) -> bool:
-    """判定与占位在同一把锁内完成；首份按下限，追加份按需求叠加在途预留。"""
+    """The check and the reservation happen under one lock. The first instance uses the
+    lower limit. Additional ones use the full requirement plus reservations in progress."""
     need = memory_need_for(class_name)
     free = available_memory()
     with _LOCAL_ASR_CACHE_LOCK:
         if free is None:
             required = None
         elif _LOCAL_ASR_CACHE or _LOCAL_ASR_LOADS_IN_FLIGHT:
-            # 已有实例的占用已反映在 available 下降里，只需再扣在途构建
+            # The usage of existing instances already shows in available, so only
+            # subtract builds in progress
             required = need + _pending_need()
         else:
             required = min_free_for(class_name)
@@ -214,14 +223,14 @@ def _try_reserve_load(class_name: str, label: str) -> bool:
 
     if not allowed:
         logger.bind(tag=TAG).error(
-            f"拒绝加载 {label}：可用内存 {free / 1024**2:.0f} MB 低于所需 "
+            f"Refused to load {label}: available memory {free / 1024**2:.0f} MB is below the required "
             f"{required / 1024**2:.0f} MB"
         )
         return False
     if required is not None and free < need:
         logger.bind(tag=TAG).warning(
-            f"可用内存仅 {free / 1024**2:.0f} MB，低于 {need / 1024**2:.0f} MB 参考值，"
-            f"加载 {label} 可能失败或触发 OOM"
+            f"Only {free / 1024**2:.0f} MB of memory is available, below the reference value of {need / 1024**2:.0f} MB, "
+            f"loading {label} may fail or run out of memory"
         )
     return True
 
@@ -236,7 +245,8 @@ def _release_load_slot(class_name: str):
 
 
 def cached_local_instance(class_name: str, factory, args, kwargs):
-    """按「类型 + 模型配置」复用本地 ASR 实例；非本地类型直接新建。"""
+    """Reuse local ASR instances by type + model configuration. Other types always get a
+    new instance."""
     key = _cache_key(class_name, args, kwargs)
     if key is None:
         return factory()
@@ -244,14 +254,14 @@ def cached_local_instance(class_name: str, factory, args, kwargs):
     label = _label(key)
     instance = _lookup(key)
     if instance is not None:
-        logger.bind(tag=TAG).info(f"复用已加载的本地 ASR 实例: {label}")
+        logger.bind(tag=TAG).info(f"Reusing the loaded local ASR instance: {label}")
         return instance
 
     with _build_guard(key):
-        # 同 key 仅一个线程加载，其余在此等待后命中
+        # Only one thread loads each key. The others wait here and then hit the cache
         instance = _lookup(key)
         if instance is not None:
-            logger.bind(tag=TAG).info(f"复用已加载的本地 ASR 实例: {label}")
+            logger.bind(tag=TAG).info(f"Reusing the loaded local ASR instance: {label}")
             return instance
         if not _try_reserve_load(class_name, label):
             return None
@@ -261,12 +271,13 @@ def cached_local_instance(class_name: str, factory, args, kwargs):
                 _LOCAL_ASR_CACHE[key] = instance
         finally:
             _release_load_slot(class_name)
-        logger.bind(tag=TAG).info(f"本地 ASR 已加载，后续连接共享: {label}")
+        logger.bind(tag=TAG).info(f"Local ASR loaded, shared by later connections: {label}")
         return instance
 
 
 def clear_local_cache():
-    """清空缓存（仅测试用）；仍被等待的构建锁保留。"""
+    """Clear the cache (for tests only). Build locks that are still being waited on are
+    kept."""
     with _LOCAL_ASR_CACHE_LOCK:
         _LOCAL_ASR_CACHE.clear()
         _LOCAL_ASR_LOADS_IN_FLIGHT.clear()
@@ -277,7 +288,7 @@ def clear_local_cache():
 
 
 def create_instance(class_name: str, *args, **kwargs) -> ASRProviderBase:
-    """工厂方法创建ASR实例"""
+    """Factory method that creates an ASR instance"""
     if os.path.exists(os.path.join('core', 'providers', 'asr', f'{class_name}.py')):
         lib_name = f'core.providers.asr.{class_name}'
         if lib_name not in sys.modules:
@@ -290,4 +301,4 @@ def create_instance(class_name: str, *args, **kwargs) -> ASRProviderBase:
             return cached_local_instance(class_name, _build, args, kwargs)
         return _build()
 
-    raise ValueError(f"不支持的ASR类型: {class_name}，请检查该配置的type是否设置正确")
+    raise ValueError(f"Unsupported ASR type: {class_name}. Check that type is set correctly in its configuration")

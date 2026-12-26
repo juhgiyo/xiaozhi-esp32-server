@@ -1,9 +1,13 @@
-"""ASR 专用线程池。
+"""Thread pools dedicated to ASR.
 
-ASR 的同步 SDK 卸载若与意图识别、记忆等慢调用共用事件循环默认池，会在同一个 FIFO
-队列里互相排队；这里单独开池做隔离。池为模块级、跨事件循环共享，线程按需创建。
+If the synchronous ASR SDK calls shared the event loop's default pool with slow calls
+such as intent recognition and memory, they would wait for each other in the same FIFO
+queue. Separate pools isolate them. The pools are module-level and shared across event
+loops, and threads are created on demand.
 
-I/O 型线程阻塞时不占 CPU，池可远大于核数；CPU 型受 GIL 与超订限制，池需贴近核数。
+Threads blocked on I/O use no CPU, so that pool can be much larger than the core count.
+CPU-bound threads are limited by the GIL and oversubscription, so that pool must stay
+close to the core count.
 """
 
 import asyncio
@@ -20,7 +24,7 @@ _CGROUP_V1_PERIOD = "/sys/fs/cgroup/cpu/cpu.cfs_period_us"
 
 
 def _cgroup_cpu_quota():
-    """容器 CPU 限额（cgroup v2 / v1）；无限制或读不到返回 None。"""
+    """Container CPU limit (cgroup v2 / v1). Returns None if unlimited or unreadable."""
     try:
         with open(_CGROUP_V2_MAX, encoding="utf8") as f:
             quota, period = f.read().split()
@@ -43,7 +47,8 @@ def _cgroup_cpu_quota():
 
 
 def _affinity_cpu_count():
-    """进程可用核数；平台不支持返回 None。"""
+    """Number of cores available to the process. Returns None if the platform does not
+    support it."""
     try:
         return len(os.sched_getaffinity(0))
     except AttributeError:
@@ -51,7 +56,7 @@ def _affinity_cpu_count():
 
 
 def _effective_cpu_count():
-    """取各来源中最严格的限制：容器限额、亲和性、逻辑核数。"""
+    """The strictest of all limits: container limit, affinity, and logical core count."""
     candidates = [c for c in (_cgroup_cpu_quota(), _affinity_cpu_count(), os.cpu_count()) if c]
     return max(1, min(candidates or [1]))
 
@@ -71,10 +76,10 @@ async def _run(pool, func, *args, **kwargs):
 
 
 async def run_in_io_pool(func, *args, **kwargs):
-    """云端 ASR 请求、音频落盘等 I/O 型阻塞。"""
+    """I/O-bound blocking, such as cloud ASR requests and writing audio to disk."""
     return await _run(_io_pool, func, *args, **kwargs)
 
 
 async def run_in_cpu_pool(func, *args, **kwargs):
-    """本地 ASR 解码等 CPU 型阻塞。"""
+    """CPU-bound blocking, such as local ASR decoding."""
     return await _run(_cpu_pool, func, *args, **kwargs)

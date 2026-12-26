@@ -1,7 +1,10 @@
-"""qwen3_asr_flash / vosk 异步化回归测试：识别期间事件循环必须保持可响应。
+"""Regression tests for making qwen3_asr_flash / vosk asynchronous: the event loop must
+stay responsive during recognition.
 
-``tests/conftest.py`` 会把 ``asyncio.sleep`` 替换成空函数，等待一律用 ``loop.call_later``。
-baidu 未覆盖：``baidu-aip`` 未声明 ``chardet`` 依赖，干净环境 ``import aip`` 会失败。
+``tests/conftest.py`` replaces ``asyncio.sleep`` with an empty function, so all waiting
+uses ``loop.call_later``.
+baidu is not covered: ``baidu-aip`` does not declare its ``chardet`` dependency, so
+``import aip`` fails in a clean environment.
 """
 
 import asyncio
@@ -11,13 +14,13 @@ from types import SimpleNamespace
 from core.providers.asr import qwen3_asr_flash as qwen3_asr
 from core.providers.asr import vosk as vosk_asr
 
-BLOCK_SEC = 0.5      # 桩内同步阻塞时长
-MAX_LOOP_GAP = 0.25  # 真阻塞时 gap ≈ BLOCK_SEC
+BLOCK_SEC = 0.5      # How long the stub blocks synchronously
+MAX_LOOP_GAP = 0.25  # When it really blocks, gap ≈ BLOCK_SEC
 HEARTBEAT_SEC = 0.01
 
 
 def _delay(seconds):
-    """等待，不依赖被 conftest 置空的 asyncio.sleep。"""
+    """Waits without asyncio.sleep, which conftest has emptied."""
 
     async def _wait():
         loop = asyncio.get_running_loop()
@@ -34,7 +37,7 @@ def _delay(seconds):
 
 
 class _LoopHeartbeat:
-    """量事件循环的最大卡顿。"""
+    """Measures the longest stall of the event loop."""
 
     def __init__(self, interval=HEARTBEAT_SEC):
         self._interval = interval
@@ -54,7 +57,8 @@ class _LoopHeartbeat:
 
 
 async def _run_and_measure(coro):
-    """跑 coro 并返回 (结果, 事件循环最大卡顿)；收尾需再让出一轮，否则漏记阻塞。"""
+    """Run coro and return (result, longest event loop stall). Yields one more round at
+    the end, or the blocking would not be recorded."""
     hb = _LoopHeartbeat()
     try:
         result = await coro
@@ -68,7 +72,7 @@ async def _run_and_measure(coro):
 
 
 class _StubAioMultiModalConversation:
-    """替身：返回异步生成器模拟流式响应。"""
+    """Stand-in: returns an async generator that simulates a streaming response."""
 
     calls = []
 
@@ -110,13 +114,13 @@ async def test_qwen3_asr_request_non_blocking(tmp_path, monkeypatch):
     )
 
     assert text == "你好"
-    assert gap < MAX_LOOP_GAP, "qwen3 ASR 阻塞了事件循环（%.3fs）" % gap
+    assert gap < MAX_LOOP_GAP, "qwen3 ASR blocked the event loop (%.3fs)" % gap
     assert _StubAioMultiModalConversation.calls[0]["stream"] is True
     assert _StubAioMultiModalConversation.calls[0]["api_key"] == "secret-key"
 
 
 async def test_qwen3_asr_does_not_write_global_api_key(tmp_path, monkeypatch):
-    """不得写入模块级 dashscope.api_key。"""
+    """Must not write the module-level dashscope.api_key."""
     import dashscope
 
     monkeypatch.setattr(
@@ -137,7 +141,7 @@ async def test_qwen3_asr_does_not_write_global_api_key(tmp_path, monkeypatch):
 
 
 async def test_qwen3_asr_total_timeout(tmp_path, monkeypatch):
-    """整次识别总时长超时。"""
+    """Timeout for the total duration of one recognition."""
     import dashscope
 
     monkeypatch.setattr(
@@ -160,7 +164,7 @@ async def test_qwen3_asr_total_timeout(tmp_path, monkeypatch):
     elapsed = time.monotonic() - started
 
     assert text == ""
-    assert elapsed < BLOCK_SEC, "总时长超时未生效（耗时 %.3fs）" % elapsed
+    assert elapsed < BLOCK_SEC, "The total timeout did not take effect (took %.3fs)" % elapsed
 
 
 # ----------------------------------------------------------------- vosk
@@ -178,7 +182,7 @@ async def test_vosk_recognition_non_blocking(tmp_path):
         def FinalResult(self):
             return '{"text": ""}'
 
-    # 绕开 __init__ 的模型加载
+    # Bypass the model loading in __init__
     provider = vosk_asr.ASRProvider.__new__(vosk_asr.ASRProvider)
     provider.model = object()
     provider.recognizer = FakeRecognizer()
@@ -193,4 +197,4 @@ async def test_vosk_recognition_non_blocking(tmp_path):
     )
 
     assert "你好" in text
-    assert gap < MAX_LOOP_GAP, "vosk 识别阻塞了事件循环（%.3fs）" % gap
+    assert gap < MAX_LOOP_GAP, "vosk recognition blocked the event loop (%.3fs)" % gap

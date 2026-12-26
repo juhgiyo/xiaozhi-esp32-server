@@ -1,10 +1,12 @@
-"""check_model_key 的行为约束。
+"""Requirements for the behavior of check_model_key.
 
-背景：智控台下发的配置里未必带 api_key 字段，本地 LLM 场景也常把它留空。
-原来的实现直接写 ``"你" in modelKey``，modelKey 为 None 时抛
+Background: the configuration sent by the console may not have an api_key field, and
+local LLM setups often leave it empty.
+The original code was ``"你" in modelKey``, which raises
 ``TypeError: argument of type 'NoneType' is not iterable``，
-把「配置没填」这种业务错误变成了 provider 构造期的崩溃 ——
-调用方想看到的那句「API key 未设置」根本来不及打印。
+when modelKey is None. That turned a simple "not configured" error into a crash while
+creating the provider, and the message the caller wanted to see, saying that the API key
+is not set, was never printed.
 """
 import pytest
 
@@ -13,27 +15,29 @@ from core.utils.util import check_model_key
 
 @pytest.mark.parametrize("model_key", [None, ""])
 def test_missing_key_reports_error_instead_of_crashing(model_key):
-    """key 没配（None / 空串）时返回提示文案，不能抛 TypeError。"""
+    """Returns a message if the key is not configured (None / empty string), and must
+    not raise a TypeError."""
     msg = check_model_key("LLM", model_key)
-    assert msg is not None, "缺少 api_key 时应当返回提示文案"
-    assert "API key 未设置" in msg
+    assert msg is not None, "Should return a message when api_key is missing"
+    assert "is not set" in msg
 
 
 @pytest.mark.parametrize("model_key", ["your-api-key", "你的api_key"])
 def test_placeholder_key_reports_error_with_current_value(model_key):
-    """出厂占位符仍按原样提示，并带上当前值，方便用户对照改。"""
+    """The shipped placeholder is still reported as before, with the current value, so
+    the user can compare and change it."""
     msg = check_model_key("LLM", model_key)
     assert msg is not None
-    assert "API key 未设置" in msg
+    assert "is not set" in msg
     assert model_key in msg
 
 
 def test_real_key_passes():
-    """真 key 不该被拦。"""
+    """A real key should not be blocked."""
     assert check_model_key("LLM", "sk-abcdef123456") is None
 
 
 def test_model_type_is_mentioned_in_the_message():
-    """提示文案里要带上是哪个模块出的问题。"""
+    """The message must say which module has the problem."""
     msg = check_model_key("VLLM", None)
     assert "VLLM" in msg

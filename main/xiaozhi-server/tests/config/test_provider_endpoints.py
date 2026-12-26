@@ -1,16 +1,19 @@
-"""供应器默认端点自检：防止不同 provider 的 base_url 被复制粘贴串台。
+"""Self-check of the default provider endpoints: catches a base_url copied from another
+provider.
 
-背景：``config.yaml`` 里每个 provider 的 ``base_url`` / ``url`` 都是照抄对应
-厂商文档填的，很容易从相邻的 provider 直接复制粘贴。真实案例：``VLLM``
-段的 ``XunfeiSparkLLM`` 抄了上面 ``LLM.DoubaoLLM`` 的火山方舟地址
-（ark.cn-beijing.volces.com），选它做视觉模型时会把讯飞的 api_key 发给
-火山引擎，而 ``model_name: lite`` 在那个端点上并不存在。
+Background: each provider's ``base_url`` / ``url`` in ``config.yaml`` is copied from the
+vendor's docs, so it is easy to paste one from the provider next to it. A real case:
+``XunfeiSparkLLM`` in the ``VLLM`` section copied the Volcano Ark address of
+``LLM.DoubaoLLM`` above it (ark.cn-beijing.volces.com). Choosing it as the vision model
+would send the iFlytek api_key to Volcano Engine, and ``model_name: lite`` does not
+exist on that endpoint.
 
-这里用一张「配置块 -> 端点主机名」的对照表把这类串台钉死。新增 provider
-时顺手往表里加一行即可。
+A table of "configuration block -> endpoint host name" catches this kind of mix-up.
+When you add a provider, add a line to the table.
 
-注意：本用例读的是仓库里**出厂的** ``config.yaml``，不是用户
-``data/.config.yaml`` 合并后的结果 —— 要守的就是这份出厂默认值。
+Note: this test reads the ``config.yaml`` **shipped** in the repository, not the result
+of merging the user's ``data/.config.yaml``, because the shipped defaults are what it
+protects.
 """
 from __future__ import annotations
 
@@ -21,7 +24,7 @@ import pytest
 from config.config_loader import get_project_dir, read_config
 
 
-# (模块段, provider 名, 端点主机名里必须出现的片段)
+# (module section, provider name, text the endpoint host name must contain)
 PROVIDER_ENDPOINT_HOSTS = [
     ("LLM", "AliLLM", "dashscope.aliyuncs.com"),
     ("LLM", "AliAppLLM", "dashscope.aliyuncs.com"),
@@ -45,16 +48,17 @@ PROVIDER_ENDPOINT_HOSTS = [
 
 @pytest.fixture(scope="module")
 def default_config():
-    """仓库里出厂的默认配置（未经用户 data/.config.yaml 覆盖）。"""
+    """The default configuration shipped in the repository (not overridden by the user's
+    data/.config.yaml)."""
     return read_config(get_project_dir() + "config.yaml")
 
 
 def _endpoint_of(block: dict) -> str:
-    """取 provider 配置块里生效的端点。
+    """Get the effective endpoint from a provider's configuration block.
 
-    顺序与运行时一致：``core/providers/vllm/openai.py`` 和
-    ``core/providers/llm/openai/openai.py`` 都是 ``base_url`` 优先、
-    ``url`` 兜底；部分 TTS 用 ``api_url``。
+    Same order as at runtime: ``core/providers/vllm/openai.py`` and
+    ``core/providers/llm/openai/openai.py`` both prefer ``base_url`` and fall back to
+    ``url``. Some TTS providers use ``api_url``.
     """
     return block.get("base_url") or block.get("url") or block.get("api_url") or ""
 
@@ -67,15 +71,15 @@ def _endpoint_of(block: dict) -> str:
 def test_provider_endpoint_matches_platform(
     default_config, module, provider, expected_host
 ):
-    """provider 的端点必须落在它自己那家厂商的域名下。"""
+    """A provider's endpoint must be on its own vendor's domain."""
     block = default_config.get(module, {}).get(provider)
-    assert block is not None, f"config.yaml 里找不到 {module}.{provider} 配置块"
+    assert block is not None, f"config.yaml has no {module}.{provider} configuration block"
 
     endpoint = _endpoint_of(block)
-    assert endpoint, f"{module}.{provider} 没有配置 base_url / url / api_url"
+    assert endpoint, f"{module}.{provider} has no base_url / url / api_url configured"
 
     host = urlparse(endpoint).netloc
     assert expected_host in host, (
-        f"{module}.{provider} 的端点 {endpoint!r} 解析出的主机是 {host!r}，"
-        f"与平台不符（期望包含 {expected_host!r}）—— 疑似从别的 provider 复制粘贴时带串了"
+        f"The endpoint {endpoint!r} of {module}.{provider} resolves to host {host!r}, "
+        f"which does not match the platform (expected it to contain {expected_host!r}). It was probably copied from another provider"
     )

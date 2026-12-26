@@ -1,21 +1,24 @@
-"""LLM 链路测试。
+"""LLM tests.
 
-Mock 模式（默认）：从 data/.config.yaml 拿配置构造真实 provider，
-网络调用走 conftest 注入的 shim —— 不发任何请求。
-Live 模式（``RUN_LIVE_API_TESTS=1``）：调真实 LLM provider，参考
-``performance_tester_llm.py`` 的 ThreadPoolExecutor + 10s 超时模式。
+Mock mode (default): creates the real provider from the configuration in
+data/.config.yaml.
+Network calls use the shims injected by conftest, and no requests are sent.
+Live mode (``RUN_LIVE_API_TESTS=1``): calls the real LLM provider, following the
+ThreadPoolExecutor + 10s timeout pattern in ``performance_tester_llm.py``.
 
-接口约定（core/providers/llm/base.py）：
-    response(session_id, dialogue) -> Iterator[str]，同步流式生成器
+Interface (core/providers/llm/base.py):
+    response(session_id, dialogue) -> Iterator[str], a synchronous streaming generator
     response_no_stream(system_prompt, user_content) -> str
 
-特殊处理：
-- CozeLLM 看 bot_id / user_id 而非 api_key
-- Ollama（type=ollama）免鉴权：api_key 占位值 "ollama" 不算缺失，
-  只要求 model_name 已配置；mock 模式无本地服务桩直接 skip，
-  live 模式下直连本地 Ollama 服务
-- placeholder 检测（"your-" / "你的" / "placeholder" / "xxx" / "sk-xxx"）
-- 因为 LLM 是同步 generator，不能直接 asyncio.wait_for → 线程池
+Special cases:
+- CozeLLM needs bot_id / user_id instead of api_key
+- Ollama (type=ollama) needs no authentication: the api_key placeholder "ollama" does
+not count as missing, and only model_name must be configured. Mock mode has no stub for
+the local service and skips it.
+  Live mode connects to the local Ollama service
+  - placeholder detection ("your-" / "你的" / "placeholder" / "xxx" / "sk-xxx")
+- the LLM is a synchronous generator, so asyncio.wait_for cannot be used directly →
+thread pool
 """
 from __future__ import annotations
 
@@ -41,52 +44,56 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 def _build_provider():
     name = get_selected_provider_name("LLM")
     if not name:
-        pytest.skip("selected_module.LLM 未设置")
+        pytest.skip("selected_module.LLM is not set")
     cfg = get_provider_config("LLM", name)
     if not cfg:
-        pytest.skip(f"LLM provider '{name}' 配置缺失")
+        pytest.skip(f"LLM provider '{name}' has no configuration")
 
     ptype = get_provider_type("LLM", name)
     if not ptype:
-        pytest.skip(f"LLM '{name}' 的 type 字段缺失")
+        pytest.skip(f"LLM '{name}' has no type field")
 
-    # 任何模式下：key 是占位符 → skip。真请求需要真 key；mock 模式下
-    # 没有真 key 跑下去也会撞真 SDK 的网络栈（openai/edge_tts）报错。
-    # Ollama 免鉴权供应器（比照 conftest._check_modules_ready 按 type 判断，
-    # provider 名是 OllamaLLM 而非 Ollama）：api_key 占位 "ollama" 不算缺失，
-    # 只校验 model_name。
+    # In every mode: if the key is a placeholder → skip. Real requests need a real key,
+    # and in mock mode running without one ends in an error from the real SDK's network
+    # stack (openai/edge_tts).
+    # Ollama needs no authentication (checked by type, as in
+    # conftest._check_modules_ready, because the provider is named OllamaLLM, not
+    # Ollama): the api_key placeholder "ollama" does not count as missing, and only
+    # model_name is checked.
     if str(cfg.get("type", "")).lower() == "ollama":
         if not cfg.get("model_name"):
-            pytest.skip(f"LLM '{name}' 的 model_name 未配置")
+            pytest.skip(f"LLM '{name}' has no model_name configured")
         if not LIVE_API_TESTS:
-            # mock 层没有本地 Ollama / openai 响应桩（httpx 网络桩只会抛
-            # ConnectError），链路测试放行只会 fail —— 仅 live 模式运行。
+            # The mock layer has no stub for local Ollama / openai responses (the httpx
+            # stub only raises ConnectError), so this test could only fail. It runs in
+            # live mode only.
             pytest.skip(
-                "ollama 链路测试仅 live 模式运行（mock 层无本地 Ollama 响应桩）。"
-                "真请求模式：export RUN_LIVE_API_TESTS=1 并确保本地 Ollama 可用。"
+                "The ollama test runs in live mode only (the mock layer has no stub for local Ollama responses). "
+                "For real requests: export RUN_LIVE_API_TESTS=1 and make sure the local Ollama is available."
             )
     elif name == "CozeLLM":
         if is_placeholder(cfg.get("bot_id")) or is_placeholder(cfg.get("user_id")):
-            pytest.skip("LLM 'CozeLLM' 的 bot_id/user_id 未配置")
+            pytest.skip("LLM 'CozeLLM' has no bot_id/user_id configured")
     elif not has_real_key(cfg, "api_key"):
         if LIVE_API_TESTS:
-            pytest.skip(f"LLM '{name}' 的 api_key 未配置")
+            pytest.skip(f"LLM '{name}' has no api_key configured")
         else:
             pytest.skip(
-                f"LLM '{name}' 的 api_key 是占位符（mock 模式不会真发请求）。"
-                "真请求模式：export RUN_LIVE_API_TESTS=1 并填真 key 后再跑。"
+                f"The api_key of LLM '{name}' is a placeholder (mock mode sends no real requests). "
+                "For real requests: export RUN_LIVE_API_TESTS=1, set a real key, and run again."
             )
 
 
     ptype = get_provider_type("LLM", name)
     if not ptype:
-        pytest.skip(f"LLM '{name}' 的 type 字段缺失")
+        pytest.skip(f"LLM '{name}' has no type field")
     if not LIVE_API_TESTS:
-        # mock 模式把网络拦了，这条链路拿不到真实回复，跑下来只是一次连接失败。
-        # 真要验这条链路，用 RUN_LIVE_API_TESTS=1 配真 key 跑
+        # Mock mode blocks the network, so there is no real reply here and running it is
+        # just a failed connection.
+        # To really test this, use RUN_LIVE_API_TESTS=1 with a real key
         pytest.skip(
-            f"mock 模式不发真请求，跳过 LLM '{name}' 的链路验证。"
-            "真请求模式：export RUN_LIVE_API_TESTS=1 并填真 key 后再跑。"
+            f"Mock mode sends no real requests, skipping the test of LLM '{name}'."
+            "For real requests: export RUN_LIVE_API_TESTS=1, set a real key, and run again."
         )
     from core.utils.llm import create_instance
 
@@ -94,14 +101,14 @@ def _build_provider():
 
 
 def _collect_with_timeout(provider, session_id: str, dialogue, timeout: float = 10.0):
-    """调同步 generator response()，用线程池加 10s 超时。"""
+    """Call the synchronous generator response() in a thread pool with a 10s timeout."""
     with concurrent.futures.ThreadPoolExecutor(max_workers=1) as executor:
         future = executor.submit(lambda: list(provider.response(session_id, dialogue)))
         return future.result(timeout=timeout)
 
 
 def test_llm_response_streams_non_empty() -> None:
-    """response(session_id, dialogue) 应产生非空 token 流。"""
+    """response(session_id, dialogue) should produce a non-empty token stream."""
     provider = _build_provider()
     dialogue = [
         {"role": "system", "content": "你是助手"},
@@ -110,23 +117,23 @@ def test_llm_response_streams_non_empty() -> None:
     chunks = _collect_with_timeout(provider, "test-session", dialogue, timeout=10.0)
 
     full = "".join(chunks).strip()
-    assert isinstance(full, str), f"LLM chunks join 应是 str，得到 {type(full).__name__}"
-    assert full, f"LLM 返回空响应（provider={type(provider).__name__}）"
+    assert isinstance(full, str), f"The joined LLM chunks should be a str, got {type(full).__name__}"
+    assert full, f"The LLM returned an empty response (provider={type(provider).__name__})"
 
 
 def test_llm_response_no_stream_returns_string() -> None:
-    """response_no_stream 应返回非空字符串。"""
+    """response_no_stream should return a non-empty string."""
     provider = _build_provider()
     text = provider.response_no_stream("你是助手", "介绍一下北京").strip()
 
-    assert isinstance(text, str), f"response_no_stream 应返回 str，得到 {type(text).__name__}"
-    assert text, "response_no_stream 返回空字符串"
+    assert isinstance(text, str), f"response_no_stream should return a str, got {type(text).__name__}"
+    assert text, "response_no_stream returned an empty string"
 
 
 def test_llm_dialogue_min_length_one_user() -> None:
-    """至少一条 user 消息的 dialogue 应能跑通。"""
+    """A dialogue with at least one user message should work."""
     provider = _build_provider()
     dialogue = [{"role": "user", "content": "ping"}]
     chunks = _collect_with_timeout(provider, "s1", dialogue, timeout=10.0)
 
-    assert "".join(chunks).strip(), "单 user 消息应返回内容"
+    assert "".join(chunks).strip(), "A single user message should return content"

@@ -1,4 +1,5 @@
-"""OpenAI 兼容 provider（openai/xinference/ollama）流式链路上的思考块过滤接线测试。"""
+"""Wiring tests for the thinking block filter in the streaming path of OpenAI-compatible
+providers (openai/xinference/ollama)."""
 
 from types import SimpleNamespace
 

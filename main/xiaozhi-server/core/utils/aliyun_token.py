@@ -1,4 +1,5 @@
-"""阿里云 NLS Token 工具：签名 URL 构造与同步换取，供 ASR/TTS provider 共用。"""
+"""Alibaba Cloud NLS token tools: builds the signed URL and exchanges it synchronously,
+shared by ASR and TTS providers."""
 
 import base64
 import hashlib
@@ -58,7 +59,8 @@ class AccessToken:
 
     @staticmethod
     def create_token(access_key_id, access_key_secret, timeout):
-        """同步换取 Token，返回 (token, expire_time)；失败返回 (None, None)。"""
+        """Get a token synchronously. Returns (token, expire_time), or (None, None) on
+        failure."""
         response = requests.get(
             AccessToken.build_token_url(access_key_id, access_key_secret),
             timeout=timeout,

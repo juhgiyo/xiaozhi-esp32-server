@@ -1,6 +1,7 @@
-"""本地 ASR 的共享实例行为：stdout 抓取、fun_local 并发、sherpa 解码不占事件循环。
+"""Shared instance behavior of local ASR: capturing stdout, fun_local concurrency, and
+sherpa decoding off the event loop.
 
-都用桩模型，不加载真实权重。
+All tests use stub models and load no real weights.
 """
 import asyncio
 import sys
@@ -16,7 +17,8 @@ from core.providers.asr.utils import CaptureOutput
 
 
 def _ensure_modelscope_stub():
-    """测试环境没装 modelscope 时给个空实现，只为让 provider 模块能导入。"""
+    """If modelscope is not installed in the test environment, provide an empty version
+    so the provider module can be imported."""
     try:
         import modelscope.hub.file_download  # noqa: F401
     except Exception:
@@ -42,7 +44,7 @@ from core.providers.asr import sherpa_onnx_local as sherpa  # noqa: E402
 
 
 def test_capture_is_per_thread():
-    """两个线程各自抓取：互不阻塞，输出不串"""
+    """Two threads capture separately: they do not block each other or mix output"""
     real_stdout = sys.stdout
     barrier = threading.Barrier(2)
     outputs = {}
@@ -50,7 +52,7 @@ def test_capture_is_per_thread():
     def worker(name):
         with CaptureOutput() as cap:
             print(f"{name}-head")
-            # 串行会让栅栏超时
+            # Running one after the other would make the barrier time out
             barrier.wait(timeout=5)
             print(f"{name}-tail")
         outputs[name] = cap.output
@@ -62,29 +64,30 @@ def test_capture_is_per_thread():
         t.start()
     for t in threads:
         t.join(timeout=5)
-        assert not t.is_alive(), "线程卡在 CaptureOutput 上"
+        assert not t.is_alive(), "A thread is stuck in CaptureOutput"
 
-    assert sys.stdout is real_stdout, "sys.stdout 未恢复成进入前的对象"
-    assert not getattr(sys.stdout, "closed", False), "sys.stdout 指向了已关闭的流"
+    assert sys.stdout is real_stdout, "sys.stdout was not restored to the object from before"
+    assert not getattr(sys.stdout, "closed", False), "sys.stdout points to a closed stream"
     assert "a-head" in outputs["a"] and "b-tail" not in outputs["a"]
     assert "b-head" in outputs["b"] and "a-tail" not in outputs["b"]
-    print("after-capture")  # 未还原会抛 ValueError
+    print("after-capture")  # Raises ValueError if it was not restored
 
 
 def test_capture_restores_stdout_on_exception():
-    """with 体内抛异常也要还原 stdout，否则后续构建全卡死。"""
+    """stdout must also be restored if the with body raises, or all later builds hang."""
     real_stdout = sys.stdout
     with pytest.raises(RuntimeError):
         with CaptureOutput():
             print("boom")
-            raise RuntimeError("桩：构建失败")
+            raise RuntimeError("stub: build failed")
 
     assert sys.stdout is real_stdout
     print("after-exception")
 
 
 def test_nested_capture_collects_into_innermost():
-    """同线程嵌套：内层只拿自己的输出，外层仍能看到全部"""
+    """Nested in the same thread: the inner one gets only its own output, and the outer
+    one still sees everything"""
     real_stdout = sys.stdout
     with CaptureOutput() as outer:
         print("outer-1")
@@ -98,7 +101,8 @@ def test_nested_capture_collects_into_innermost():
 
 
 def test_capture_logs_under_caller_tag(monkeypatch):
-    """构建输出要记在调用方模块名下，按 tag 过滤日志才看得到。"""
+    """Build output must be logged under the caller's module name, so it can be found
+    when filtering logs by tag."""
     tags = []
 
     class _Recorder:
@@ -128,7 +132,7 @@ class _StubModel:
         self.active = 0
         self.max_active = 0
         self._lock = threading.Lock()
-        # 用栅栏而非总耗时：串行会超时
+        # Uses a barrier instead of total time: running one after the other times out
         self._barrier = threading.Barrier(barrier_size) if barrier_size else None
 
     def generate(self, **kwargs):
@@ -138,7 +142,7 @@ class _StubModel:
             if failing:
                 self.fail_times -= 1
         if failing:
-            raise OSError("桩：模拟读取失败")
+            raise OSError("stub: simulated read failure")
         with self._lock:
             self.active += 1
             self.max_active = max(self.max_active, self.active)
@@ -170,10 +174,11 @@ def _artifacts(cls):
 
 
 async def test_shared_instance_inference_runs_concurrently():
-    """共享实例不加串行化：CPU 池内有几路就应同时进推理，而不是排队"""
+    """Shared instances are not serialized: inference should run on as many threads as
+    the CPU pool has, without queueing"""
     concurrency = min(5, asr_executor.CPU_MAX_WORKERS)
     if concurrency < 2:
-        pytest.skip("CPU 池只有 1 个线程，无法验证并发")
+        pytest.skip("The CPU pool has only 1 thread, so concurrency cannot be verified")
 
     provider = _make_fun_provider(barrier_size=concurrency)
     artifacts = _artifacts(fun_local.ASRProvider)
@@ -186,13 +191,14 @@ async def test_shared_instance_inference_runs_concurrently():
     )
 
     assert provider.model.calls == concurrency
-    assert provider.model.max_active == concurrency, "推理被串行化了（并发未达 CPU 池上限）"
+    assert provider.model.max_active == concurrency, "Inference was serialized (concurrency did not reach the CPU pool limit)"
     assert not provider.model._barrier.broken
     assert all(text["content"] == "你好" for text, _ in results)
 
 
 async def test_retry_awaits_asyncio_sleep(monkeypatch):
-    """重试等待必须走 asyncio.sleep（conftest 已把它换成空实现，只能观察调用）"""
+    """Waiting to retry must use asyncio.sleep (conftest has replaced it with an empty
+    version, so only the call can be observed)"""
     delays = []
 
     async def _spy_sleep(seconds):
@@ -203,9 +209,9 @@ async def test_retry_awaits_asyncio_sleep(monkeypatch):
     provider = _make_fun_provider(delay=0, fail_times=1)
     text, _ = await provider.speech_to_text(None, "session-0", _artifacts(fun_local.ASRProvider))
 
-    assert provider.model.calls == 2, "一次失败后应重试一次"
+    assert provider.model.calls == 2, "Should retry once after one failure"
     assert text["content"] == "你好"
-    assert delays == [fun_local.RETRY_DELAY], "重试间隔没有走 asyncio.sleep"
+    assert delays == [fun_local.RETRY_DELAY], "The retry delay did not use asyncio.sleep"
 
 
 # ------------------------------------------------------------ sherpa_onnx_local
@@ -223,7 +229,8 @@ def _make_sherpa_provider(decode_delay=0.3, text="你好"):
 
 
 def test_decode_does_not_block_event_loop():
-    # 解码 0.6s、定时器 0.1s：阻塞式实现下定时器要到 0.6s 才触发，留足慢拍余量
+    # Decoding takes 0.6s and the timer 0.1s: with a blocking implementation the timer
+    # fires only at 0.6s, which leaves room for slow runs
     provider = _make_sherpa_provider(decode_delay=0.6)
     artifacts = SimpleNamespace(file_path="tmp/fake.wav")
 
@@ -231,7 +238,8 @@ def test_decode_does_not_block_event_loop():
         loop = asyncio.get_running_loop()
         fired = []
         t0 = time.monotonic()
-        # conftest 把 asyncio.sleep 换成了空实现，用定时器观察事件循环
+        # conftest replaced asyncio.sleep with an empty version, so a timer is used to
+        # observe the event loop
         timer = loop.call_later(0.1, lambda: fired.append(time.monotonic() - t0))
         try:
             result = await provider.speech_to_text(None, "session-0", artifacts)
@@ -243,15 +251,15 @@ def test_decode_does_not_block_event_loop():
 
     assert text == "你好"
     assert file_path == "tmp/fake.wav"
-    assert fired, "0.1s 定时器在解码结束前没触发，事件循环被解码占住了"
-    assert fired[0] < 0.4, f"解码阻塞事件循环，定时器 {fired[0]:.2f}s 才触发"
+    assert fired, "The 0.1s timer did not fire before decoding finished, so decoding blocked the event loop"
+    assert fired[0] < 0.4, f"Decoding blocked the event loop, the timer fired only after {fired[0]:.2f}s"
 
 
 def test_decode_error_returns_empty_text():
     provider = sherpa.ASRProvider.__new__(sherpa.ASRProvider)
 
     def _boom(file_path: str) -> str:
-        raise OSError("桩：读文件失败")
+        raise OSError("stub: failed to read the file")
 
     provider._decode = _boom
     artifacts = SimpleNamespace(file_path="tmp/fake.wav")

@@ -1,6 +1,6 @@
-"""天气插件的凭据、健壮性和报告格式测试。
+"""Tests for the weather plugin's credentials, robustness, and report format.
 
-接口一律换成假客户端，不碰网络。
+All API calls use a fake client, without any network access.
 """
 import datetime
 from datetime import timedelta as _timedelta
@@ -25,7 +25,7 @@ class FakeResponse:
 
 
 class FakeAsyncClient:
-    """顶替 httpx.AsyncClient，把建客户端时的参数记下来"""
+    """Replaces httpx.AsyncClient and records the arguments used to create the client"""
 
     requests = []
     responder = None
@@ -56,7 +56,8 @@ def fake_http(monkeypatch):
 
 @pytest.fixture(autouse=True)
 def clear_weather_cache():
-    """天气缓存是全局的，清一下免得上一条用例的结果串到下一条"""
+    """The weather cache is global, so clear it to keep the result of one test out of
+    the next"""
     from core.utils.cache.manager import cache_manager, CacheType
 
     cache_manager.clear(CacheType.WEATHER)
@@ -71,12 +72,14 @@ class FakeConn:
 
 
 def _today():
-    # 报告日期按北京时间算，预期值用同一口径，服务器时区不同断言也不会漂
+    # Report dates use Beijing time. The expected values are computed the same way, so
+    # the assertions do not depend on the server's time zone
     return weather_module.beijing_today()
 
 
 def _web_page(date_text, temp_high="13°", temp_low="9°", current_time=None):
-    """照着和风天气网页的样子拼一段，解析要的就是这些结构和写法"""
+    """Build a page like the QWeather one, with the structure and wording the parser
+    needs"""
     time_block = (
         f'<div class="current-weather__bg"><span class="current-time">{current_time}</span></div>'
         if current_time
@@ -114,12 +117,12 @@ def _web_page(date_text, temp_high="13°", temp_low="9°", current_time=None):
 
 
 # ---------------------------------------------------------------------------
-# 凭据
+# Credentials
 # ---------------------------------------------------------------------------
 
 
 class RecordingLogger:
-    """把日志收下来，好断言告警里带着文档路径"""
+    """Collects the logs, to assert that the warning contains the documentation path"""
 
     def __init__(self):
         self.messages = []
@@ -167,7 +170,8 @@ async def test_blank_api_key_counts_as_missing():
 
 
 async def test_missing_credentials_are_logged_with_the_doc_path(monkeypatch):
-    """日志里得写清楚缺哪一项、去哪儿申请，开发看日志就能定位"""
+    """The log must say what is missing and where to apply for it, so developers can
+    find the problem from the log"""
     recorder = RecordingLogger()
     monkeypatch.setattr(weather_module, "logger", recorder)
 
@@ -175,15 +179,16 @@ async def test_missing_credentials_are_logged_with_the_doc_path(monkeypatch):
         FakeConn({"get_weather": {"api_host": "h"}}), location="没配密钥市"
     )
 
-    assert recorder.messages, "凭据缺失时一条日志都没有"
+    assert recorder.messages, "Nothing was logged when the credentials were missing"
     assert any(
         "api_key" in message and "docs/weather-integration.md" in message
         for message in recorder.messages
-    ), f"告警里没写清楚缺哪一项、文档在哪儿：{recorder.messages}"
+    ), f"The warning does not say what is missing or where the documentation is: {recorder.messages}"
 
 
 async def test_missing_credentials_are_not_cached():
-    """凭据缺失的提示不能进缓存，配好之后还得重新走一遍链路"""
+    """The message about missing credentials must not be cached. Once they are
+    configured, the whole chain must run again"""
     from core.utils.cache.manager import cache_manager, CacheType
 
     await weather_module.get_weather(
@@ -194,7 +199,8 @@ async def test_missing_credentials_are_not_cached():
 
 
 async def test_no_credential_leaves_the_request_out(monkeypatch):
-    """没配凭据就别去撞接口，调用次数得是零"""
+    """Without credentials the API must not be called, so the number of calls must be
+    zero"""
     called = []
 
     async def fake_city_info(*args, **kwargs):
@@ -209,12 +215,13 @@ async def test_no_credential_leaves_the_request_out(monkeypatch):
 
 
 # ---------------------------------------------------------------------------
-# 网页解析
+# Web page parsing
 # ---------------------------------------------------------------------------
 
 
 def test_parse_weather_info_returns_none_when_city_name_missing():
-    """页面结构变了要返回 None，抛异常的话 Python 原文会被念给用户"""
+    """Must return None when the page structure changes. If it raised, Python's message
+    would be read out to the user"""
     soup = BeautifulSoup("<html><div>没有城市名</div></html>", "html.parser")
 
     assert weather_module.parse_weather_info(soup) is None
@@ -260,7 +267,7 @@ async def test_broken_web_page_gives_a_neutral_message(monkeypatch):
 
 
 # ---------------------------------------------------------------------------
-# 报告内容
+# Report content
 # ---------------------------------------------------------------------------
 
 
@@ -275,7 +282,8 @@ def test_report_carries_the_observation_time():
 
 
 def test_report_falls_back_to_the_top_level_update_time():
-    """没有观测时间的时候，顶层那个是数据更新时间，标签不能写成观测时间"""
+    """Without an observation time, the top-level one is when the data was updated, so
+    the label must not say observation time"""
     report = weather_module.build_weather_report(
         {"name": "杭州"},
         {"updateTime": "2026-10-24T10:00+08:00", "now": {"text": "多云"}},
@@ -310,10 +318,10 @@ def test_report_without_any_time_has_no_empty_line():
 
 
 # ---------------------------------------------------------------------------
-# 日期按北京时间
+# Dates use Beijing time
 # ---------------------------------------------------------------------------
 
-# 时间停在 UTC 的 10 月 23 日晚上 16:30，北京时间已经是 24 号了
+# Time is frozen at 16:30 UTC on October 23, which is already the 24th in Beijing
 FROZEN_UTC = datetime.datetime(2026, 10, 23, 16, 30, tzinfo=datetime.timezone.utc)
 
 
@@ -324,7 +332,7 @@ class FrozenDatetime(datetime.datetime):
 
 
 class FrozenDate(datetime.date):
-    """服务器本地时区是 UTC，这个时刻服务器那边还是 23 号"""
+    """The server's local time zone is UTC, where it is still the 23rd at this moment"""
 
     @classmethod
     def today(cls):
@@ -339,20 +347,22 @@ class FrozenDatetimeModule:
 
 
 def test_today_follows_beijing_time_not_the_server_clock(monkeypatch):
-    """服务器时区是 UTC 时，「今天」得按北京时间算，否则凌晨八点前会说错一整天"""
-    # 桩固定在 UTC 23 日，「今天」只能由北京时间推出来；误用本地日期就会露馅
+    """When the server runs in UTC, "today" must use Beijing time, or it is off by a
+    whole day before 8 a.m."""
+    # The stub is fixed at the 23rd in UTC, so "today" can only come from Beijing time.
+    # Using the local date by mistake would show
     monkeypatch.setattr(weather_module, "datetime", FrozenDatetimeModule)
 
     assert weather_module.beijing_today() == datetime.date(2026, 10, 24)
     assert (
         weather_module.format_forecast_date("2026-10-24") == "今天10月24日"
-    ), "北京已经跨天了，「今天」还停在 23 号"
+    ), "It is already the next day in Beijing, but the report still says the 23rd"
     assert weather_module.format_forecast_date("2026-10-25") == "明天10月25日"
 
 
 
 # ---------------------------------------------------------------------------
-# 两条路径的写法
+# Wording on both paths
 # ---------------------------------------------------------------------------
 
 
@@ -366,7 +376,8 @@ def test_forecast_date_writing_is_the_same_on_both_paths():
     assert weather_module.format_forecast_date("2026-10-27", today) == "周二10月27日"
     assert weather_module.format_forecast_date("周二10月27日", today) == "周二10月27日"
 
-    # 跨年：网页日期不带年份，按今年拼会比今天早，要归到明年
+    # Around New Year: dates on the web page have no year. If this year gives a date
+    # before today, it belongs to next year
     new_year_eve = datetime.date(2026, 12, 31)
     assert weather_module.format_forecast_date("明天1月1日", new_year_eve) == "明天1月1日"
     assert weather_module.format_forecast_date("1月2日", new_year_eve) == "后天1月2日"
@@ -448,7 +459,7 @@ def test_web_page_temperature_uses_the_same_unit_as_the_api_path():
 
 
 def test_web_page_carries_the_observation_time():
-    """网页这条路也得有观测时间，两条路径的报告才对得齐"""
+    """The web page path must have an observation time too, so both reports match"""
     parsed = weather_module.parse_weather_info(
         BeautifulSoup(
             _web_page("今天10月24日", current_time="10月24日 09:52"), "html.parser"
@@ -460,7 +471,8 @@ def test_web_page_carries_the_observation_time():
 
 
 def test_web_page_without_a_time_element_is_not_an_error():
-    """页面结构变了取不到时间，就当作没有，不能抛异常"""
+    """If the page structure changes and the time cannot be found, treat it as missing
+    without raising"""
     parsed = weather_module.parse_weather_info(
         BeautifulSoup(_web_page("今天10月24日"), "html.parser")
     )
@@ -470,16 +482,18 @@ def test_web_page_without_a_time_element_is_not_an_error():
 
 
 def test_parse_weather_info_returns_none_without_forecast_rows():
-    """页面取不到预报行时和取不到城市名一样返回 None，不能给出空预报的报告"""
+    """If no forecast rows are found, return None as with a missing city name, instead
+    of a report with an empty forecast"""
     soup = BeautifulSoup('<h1 class="c-submenu__location">杭州市</h1>', "html.parser")
     assert weather_module.parse_weather_info(soup) is None
 
 
 async def test_network_errors_return_none_instead_of_raising(fake_http):
-    """DNS 失败、连接拒绝要变成 None 走失败缓存和中性提示，不能把报错原文念给用户"""
+    """DNS failures and refused connections must become None, use the failure cache, and
+    give a neutral message, instead of reading the raw error out to the user"""
 
     def boom(url, params):
-        raise httpx.ConnectError("DNS 解析失败")
+        raise httpx.ConnectError("DNS lookup failed")
 
     fake_http.responder = boom
 
@@ -488,12 +502,12 @@ async def test_network_errors_return_none_instead_of_raising(fake_http):
 
 
 # ---------------------------------------------------------------------------
-# 等待时间
+# Waiting time
 # ---------------------------------------------------------------------------
 
 
 async def test_web_fallback_does_not_wait_long(fake_http):
-    """网页只是兜底，等太久不值得"""
+    """The web page is only a fallback and not worth a long wait"""
     fake_http.responder = lambda url, params: FakeResponse(text="<html></html>")
 
     await weather_module.fetch_weather_page("https://example.com/x.html")
@@ -502,7 +516,7 @@ async def test_web_fallback_does_not_wait_long(fake_http):
 
 
 async def test_failure_is_remembered_so_the_next_ask_does_not_wait(monkeypatch):
-    """上游挂着的时候别每次都把整条链路重走一遍"""
+    """While the upstream service is down, do not go through the whole chain every time"""
     calls = []
 
     async def fake_city_info(*args, **kwargs):
