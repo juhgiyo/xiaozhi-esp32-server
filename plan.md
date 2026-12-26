@@ -28,6 +28,10 @@ One PR per task. Confirm that a task has landed before starting the next.
   - New Liquibase migration for the Chinese model, provider, and plugin names in the database. It also adds the English wake words and exit commands from task 2, because deployments with the console read them from `sys_params`. **Never edit existing changelog files**: Liquibase checks their checksums
   - Deployments with the console also get the reply language, agent prompts, and tool descriptions from the console (`ConfigServiceImpl.java` and the database), so they can still reply in Chinese until this task is done. Change the defaults to English here
   - Translate `DEFAULT_SUMMARY_PROMPT` in `OpenAIStyleLLMServiceImpl.java`
+  - Remove political instructions and the Taiwan persona, in the Python server as well:
+    - Delete the `<safety_compliance>` section of `agent-base-prompt.txt`, whose only rule is political
+    - Make the default persona neutral in `config.yaml`, `change_role.py`, the example in `docs/Deployment.md`, and the agent templates in the database (new migration)
+    - Label the `+886` phone code "Taiwan" instead of "Taiwan, China". The code itself stays
 - [ ] **5. Web, mobile, and test page** (#5). Blocked by: 4
   - `manager-web`, `manager-mobile`, `test-voice`, including their `.env` files
   - Change the web fallback locale from `zh_CN` to `en`
