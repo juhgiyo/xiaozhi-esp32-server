@@ -327,6 +327,12 @@ public interface Constant {
     public static final String VERSION = "0.9.9";
 
     /**
+     * Version of the cached data. The cache is cleared at startup when it changes.
+     * Raise the suffix when a migration changes cached data without a new VERSION.
+     */
+    public static final String CACHE_VERSION = VERSION + "-1";
+
+    /**
      * 无效固件URL
      */
     String INVALID_FIRMWARE_URL = "http://xiaozhi.server.com:8002/xiaozhi/otaMag/download/NOT_ACTIVATED_FIRMWARE_THIS_IS_A_INVALID_URL";

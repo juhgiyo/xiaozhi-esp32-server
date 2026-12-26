@@ -60,9 +60,28 @@ public class OpenAIStyleLLMServiceImpl implements LLMService {
         }
     }
 
-    private static final String DEFAULT_SUMMARY_PROMPT = "你是一个经验丰富的记忆总结者，擅长将对话内容进行总结摘要，遵循以下规则：\n1、总结用户的重要信息，以便在未来的对话中提供更个性化的服务\n2、不要重复总结，不要遗忘之前记忆，除非原来的记忆超过了1800字，否则不要遗忘、不要压缩用户的历史记忆\n3、用户操控的设备音量、播放音乐、天气、退出、不想对话等和用户本身无关的内容，这些信息不需要加入到总结中\n4、聊天内容中的今天的日期时间、今天的天气情况与用户事件无关的数据，这些信息如果当成记忆存储会影响后续对话，这些信息不需要加入到总结中\n5、不要把设备操控的成果结果和失败结果加入到总结中，也不要把用户的一些废话加入到总结中\n6、不要为了总结而总结，如果用户的聊天没有意义，请返回原来的历史记录也是可以的\n7、只需要返回总结摘要，严格控制在1800字内\n8、不要包含代码、xml，不需要解释、注释和说明，保存记忆时仅从对话提取信息，不要混入示例内容\n9、如果提供了历史记忆，请将新对话内容与历史记忆进行智能合并，保留有价值的历史信息，同时添加新的重要信息\n\n历史记忆：\n{history_memory}\n\n新对话内容：\n{conversation}";
+    private static final String DEFAULT_SUMMARY_PROMPT = """
+            You are experienced at summarizing conversations into memory. Follow these rules:
+            1. Summarize the important information about the user, so future conversations can be more personal
+            2. Do not repeat yourself, and do not forget earlier memory. Do not drop or shorten the user's past memory unless it is longer than 1000 words
+            3. Leave out anything that is not about the user, such as changing the device volume, playing music, the weather, exiting, or not wanting to talk
+            4. Leave out today's date, time, and weather when they have nothing to do with events in the user's life. Stored as memory, they would mislead later conversations
+            5. Leave out whether device commands succeeded or failed, and leave out small talk
+            6. Do not summarize for the sake of it. If the chat has no meaningful content, you may return the past memory unchanged
+            7. Return only the summary, and keep it within 1000 words
+            8. Do not include code, XML, explanations, or notes. Take information only from the conversation, and never from examples
+            9. If past memory is provided, merge the new conversation into it. Keep what is still valuable and add what is new and important
+            10. Write the summary in the language the user speaks
 
-    private static final String DEFAULT_TITLE_PROMPT = "请根据以下对话内容，生成一个简洁的会话标题（约15字以内），只返回标题，不要包含任何解释或标点符号：\n{conversation}";
+            Past memory:
+            {history_memory}
+
+            New conversation:
+            {conversation}""";
+
+    private static final String DEFAULT_TITLE_PROMPT = """
+            Write a short title (at most 6 words) for the conversation below, in the language the user speaks. Return only the title, without explanations or punctuation:
+            {conversation}""";
 
     /**
      * Ollama的OpenAI兼容端点位于{base_url}/v1下，与xiaozhi-server侧ollama provider逻辑保持一致：
@@ -457,9 +476,9 @@ public class OpenAIStyleLLMServiceImpl implements LLMService {
                     JSONObject messageObj = choice.getJSONObject("message");
                     String title = messageObj.getStr("content");
                     if (StringUtils.isNotBlank(title)) {
-                        title = title.trim().replaceAll("[，。！？、：；''\"\"【】（）]", "");
-                        if (title.length() > 15) {
-                            title = title.substring(0, 15);
+                        title = title.trim().replaceAll("[，。！？、：；\"【】（）]", "");
+                        if (title.length() > 60) {
+                            title = title.substring(0, 60);
                         }
                         return title;
                     }
