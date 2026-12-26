@@ -19,12 +19,13 @@ def test_missing_key_reports_error_instead_of_crashing(model_key):
     assert "API key 未设置" in msg
 
 
-def test_placeholder_key_reports_error_with_current_value():
+@pytest.mark.parametrize("model_key", ["your-api-key", "你的api_key"])
+def test_placeholder_key_reports_error_with_current_value(model_key):
     """出厂占位符仍按原样提示，并带上当前值，方便用户对照改。"""
-    msg = check_model_key("LLM", "你的api_key")
+    msg = check_model_key("LLM", model_key)
     assert msg is not None
     assert "API key 未设置" in msg
-    assert "你的api_key" in msg
+    assert model_key in msg
 
 
 def test_real_key_passes():

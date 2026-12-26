@@ -8,6 +8,8 @@ from typing import Optional, Dict
 
 import httpx
 
+from config.placeholder import is_placeholder
+
 TAG = __name__
 
 # _retry_wait 的分片粒度：safe_close 后 ~100ms 内收尾，轮询开销可忽略
@@ -53,7 +55,7 @@ class ManageApiClient:
         if not cls.config.get("url") or not cls.config.get("secret"):
             raise Exception("manager-api的url或secret配置错误")
 
-        if "你" in cls.config.get("secret"):
+        if is_placeholder(cls.config.get("secret")):
             raise Exception("请先配置manager-api的secret")
 
         cls._secret = cls.config.get("secret")

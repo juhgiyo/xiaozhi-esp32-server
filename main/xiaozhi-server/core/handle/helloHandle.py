@@ -23,7 +23,7 @@ from core.utils.util import (
     audio_to_conn_data,
     audio_to_data,
     opus_datas_to_wav_bytes,
-    remove_punctuation_and_length,
+    matches_phrase,
 )
 
 TAG = __name__
@@ -106,8 +106,7 @@ async def checkWakeupWords(conn: "ConnectionHandler", text):
     if not enable_wakeup_words_response_cache:
         return False
 
-    _, filtered_text = remove_punctuation_and_length(text)
-    if filtered_text not in conn.config.get("wakeup_words"):
+    if not matches_phrase(text, conn.config.get("wakeup_words")):
         return False
 
     conn.just_woken_up = True

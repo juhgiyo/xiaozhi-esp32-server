@@ -14,7 +14,7 @@ Live 模式（``RUN_LIVE_API_TESTS=1``）：调真实 LLM provider，参考
 - Ollama（type=ollama）免鉴权：api_key 占位值 "ollama" 不算缺失，
   只要求 model_name 已配置；mock 模式无本地服务桩直接 skip，
   live 模式下直连本地 Ollama 服务
-- placeholder 检测（"你的" / "placeholder" / "xxx" / "sk-xxx"）
+- placeholder 检测（"your-" / "你的" / "placeholder" / "xxx" / "sk-xxx"）
 - 因为 LLM 是同步 generator，不能直接 asyncio.wait_for → 线程池
 """
 from __future__ import annotations
@@ -25,6 +25,7 @@ from pathlib import Path
 
 import pytest
 
+from config.placeholder import is_placeholder
 from tests.conftest import (
     CONFIG,
     LIVE_API_TESTS,
@@ -65,9 +66,7 @@ def _build_provider():
                 "真请求模式：export RUN_LIVE_API_TESTS=1 并确保本地 Ollama 可用。"
             )
     elif name == "CozeLLM":
-        if any(x in cfg.get("bot_id", "") for x in ["你的"]) or any(
-            x in cfg.get("user_id", "") for x in ["你的"]
-        ):
+        if is_placeholder(cfg.get("bot_id")) or is_placeholder(cfg.get("user_id")):
             pytest.skip("LLM 'CozeLLM' 的 bot_id/user_id 未配置")
     elif not has_real_key(cfg, "api_key"):
         if LIVE_API_TESTS:

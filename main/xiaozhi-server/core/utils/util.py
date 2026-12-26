@@ -14,6 +14,7 @@ import numpy as np
 import opuslib_next
 from io import BytesIO
 from contextlib import contextmanager
+from config.placeholder import is_placeholder
 from core.utils.pcm_encoder_utils import PcmFrameEncoder
 from pydub import AudioSegment
 from typing import Callable, Any, List
@@ -179,16 +180,30 @@ def remove_punctuation_and_length(text):
     return len(result), result
 
 
+def matches_phrase(text, phrases) -> bool:
+    """Return True if text is one of phrases, ignoring case, spaces, and punctuation.
+
+    Speech recognition returns "Hello, Xiaozhi." for the wake word "Hello Xiaozhi",
+    so both sides are normalized before comparing.
+    """
+
+    def normalize(value):
+        return remove_punctuation_and_length(str(value))[1].casefold()
+
+    target = normalize(text)
+    return bool(target) and any(normalize(p) == target for p in phrases or [])
+
+
 def check_model_key(modelType, modelKey):
     """检查 API key 是不是还停留在出厂占位符上。
 
     modelKey 允许是 None / 空串：智控台下发的配置里未必带 api_key 字段
-    （本地 LLM 场景也常把它留空），而 ``"你" in None`` 会直接抛
+    （本地 LLM 场景也常把它留空），而对 None 做 ``in`` 判断会直接抛
     TypeError，把「配置没填」这种业务错误变成了 provider 构造期的崩溃。
     """
     if not modelKey:
         return f"配置错误: {modelType} 的 API key 未设置"
-    if "你" in modelKey:
+    if is_placeholder(modelKey):
         return f"配置错误: {modelType} 的 API key 未设置,当前值为: {modelKey}"
     return None
 
@@ -670,7 +685,7 @@ def get_vision_url(config: dict) -> str:
     """
     server_config = config["server"]
     vision_explain = server_config.get("vision_explain", "")
-    if "你的" in vision_explain:
+    if is_placeholder(vision_explain):
         local_ip = get_local_ip()
         port = int(server_config.get("http_port", 8003))
         vision_explain = f"http://{local_ip}:{port}/mcp/vision/explain"

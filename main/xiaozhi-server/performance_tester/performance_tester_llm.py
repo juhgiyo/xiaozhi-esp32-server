@@ -9,6 +9,7 @@ import yaml
 import aiohttp
 from tabulate import tabulate
 from core.utils.llm import create_instance as create_llm_instance
+from config.placeholder import is_placeholder
 from config.settings import load_config
 
 # 设置全局日志级别为 WARNING，抑制 INFO 级别日志
@@ -255,8 +256,9 @@ class LLMPerformanceTester:
                         "error_type": "网络错误",
                     }
             else:
-                if "api_key" in config and any(
-                    x in config["api_key"] for x in ["你的", "placeholder", "sk-xxx"]
+                if "api_key" in config and (
+                    is_placeholder(config["api_key"])
+                    or any(x in config["api_key"] for x in ["placeholder", "sk-xxx"])
                 ):
                     print(f"跳过未配置的 LLM: {llm_name}")
                     return {
@@ -467,13 +469,14 @@ class LLMPerformanceTester:
             for llm_name, config in self.config.get("LLM", {}).items():
                 # 检查配置有效性
                 if llm_name == "CozeLLM":
-                    if any(x in config.get("bot_id", "") for x in ["你的"]) or any(
-                        x in config.get("user_id", "") for x in ["你的"]
+                    if is_placeholder(config.get("bot_id")) or is_placeholder(
+                        config.get("user_id")
                     ):
                         print(f"LLM {llm_name} 未配置 bot_id/user_id，已跳过")
                         continue
-                elif "api_key" in config and any(
-                    x in config["api_key"] for x in ["你的", "placeholder", "sk-xxx"]
+                elif "api_key" in config and (
+                    is_placeholder(config["api_key"])
+                    or any(x in config["api_key"] for x in ["placeholder", "sk-xxx"])
                 ):
                     print(f"LLM {llm_name} 未配置 api_key，已跳过")
                     continue

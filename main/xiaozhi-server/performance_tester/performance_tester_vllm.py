@@ -6,6 +6,7 @@ import base64
 from typing import Dict
 from tabulate import tabulate
 from core.utils.vllm import create_instance
+from config.placeholder import is_placeholder
 from config.settings import load_config
 
 # 设置全局日志级别为WARNING，抑制INFO级别日志
@@ -34,8 +35,9 @@ class AsyncVisionPerformanceTester:
         """异步测试单个视觉大模型性能"""
         try:
             # 检查API密钥配置
-            if "api_key" in config and any(
-                x in config["api_key"] for x in ["你的", "placeholder", "sk-xxx"]
+            if "api_key" in config and (
+                is_placeholder(config["api_key"])
+                or any(x in config["api_key"] for x in ["placeholder", "sk-xxx"])
             ):
                 print(f"⏭️  VLLM {vllm_name} 未配置api_key，已跳过")
                 return {"name": vllm_name, "type": "vllm", "errors": 1}
@@ -157,8 +159,9 @@ class AsyncVisionPerformanceTester:
         # VLLM测试任务
         if self.config.get("VLLM") is not None:
             for vllm_name, config in self.config.get("VLLM", {}).items():
-                if "api_key" in config and any(
-                    x in config["api_key"] for x in ["你的", "placeholder", "sk-xxx"]
+                if "api_key" in config and (
+                    is_placeholder(config["api_key"])
+                    or any(x in config["api_key"] for x in ["placeholder", "sk-xxx"])
                 ):
                     print(f"⏭️  VLLM {vllm_name} 未配置api_key，已跳过")
                     continue

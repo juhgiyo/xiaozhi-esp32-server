@@ -1,6 +1,7 @@
 import asyncio
 from aiohttp import web
 from config.logger import setup_logging
+from config.placeholder import is_placeholder
 from core.api.ota_handler import OTAHandler
 from core.api.vision_handler import VisionHandler
 
@@ -27,7 +28,7 @@ class SimpleHttpServer:
         server_config = self.config["server"]
         websocket_config = server_config.get("websocket")
 
-        if websocket_config and "你" not in websocket_config:
+        if websocket_config and not is_placeholder(websocket_config):
             return websocket_config
         else:
             return f"ws://{local_ip}:{port}/xiaozhi/v1/"

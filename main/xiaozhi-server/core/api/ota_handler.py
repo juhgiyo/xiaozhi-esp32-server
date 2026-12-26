@@ -9,6 +9,7 @@ import glob
 from typing import Dict, List, Tuple
 from aiohttp import web
 
+from config.placeholder import is_placeholder
 from core.auth import AuthManager
 from core.utils.util import get_local_ip, get_vision_url
 from core.api.base_handler import BaseHandler
@@ -135,7 +136,7 @@ class OTAHandler(BaseHandler):
         server_config = self.config["server"]
         websocket_config = server_config.get("websocket", "")
 
-        if "你的" not in websocket_config:
+        if not is_placeholder(websocket_config):
             return websocket_config
         else:
             return f"ws://{local_ip}:{port}/xiaozhi/v1/"
