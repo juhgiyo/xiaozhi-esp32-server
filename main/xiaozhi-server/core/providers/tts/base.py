@@ -92,6 +92,7 @@ class TTSProviderBase(ABC):
             "?",
             "！",
             "!",
+            ".",
             "；",
             ";",
             "：",
@@ -106,6 +107,7 @@ class TTSProviderBase(ABC):
             "?",
             "！",
             "!",
+            ".",
             "；",
             ";",
             "：",
@@ -566,6 +568,10 @@ class TTSProviderBase(ABC):
     # the colon in 15：30.
     _NUMERIC_COMMAS = frozenset(",，")
     _NUMERIC_COLONS = frozenset("：")
+    # A period after one of these does not end a sentence
+    _ABBREVIATIONS = frozenset(
+        ("mr", "mrs", "ms", "dr", "prof", "st", "vs", "no", "approx", "jr", "sr")
+    )
 
     @classmethod
     def _is_numeric_separator(cls, text: str, index: int) -> bool:
@@ -585,6 +591,39 @@ class TTSProviderBase(ABC):
         return index + 1 >= len(text) or text[index + 1].isdigit()
 
     @classmethod
+    def _is_inner_period(cls, text: str, index: int) -> bool:
+        """Whether an English period does not end a sentence, as in 3.5, example.com,
+        "Dr. Smith", "U.S. team", or the list number "1.".
+
+        A period ends a sentence only if whitespace follows, possibly after a closing
+        quotation mark or bracket. If the next character has not arrived yet, wait.
+        """
+        if text[index] != ".":
+            return False
+        end = index + 1
+        while end < len(text) and text[end] in cls._CLOSERS:
+            end += 1
+        if end >= len(text) or not text[end].isspace():
+            return True
+        words = text[:index].split()
+        word = words[-1].lstrip("(\"'“‘[") if words else ""
+        if word.isdigit():
+            return len(words) == 1
+        return (
+            word.lower() in cls._ABBREVIATIONS
+            or (len(word) == 1 and word.isalpha() and word != "I")
+            or re.fullmatch(r"(?:[A-Za-z]\.)+[A-Za-z]", word) is not None
+        )
+
+    @classmethod
+    def _is_inner_punctuation(cls, text: str, index: int) -> bool:
+        """Punctuation that belongs to a number, name, or abbreviation, not a sentence
+        break."""
+        return cls._is_numeric_separator(text, index) or cls._is_inner_period(
+            text, index
+        )
+
+    @classmethod
     def _quote_safe_cut(cls, text: str, pos: int, punctuations) -> int:
         """Avoid splitting inside quotation marks (such as 「わぁ！」って / “好！”他说).
 
@@ -600,7 +639,7 @@ class TTSProviderBase(ABC):
         candidates = [pos] + [
             i
             for i, ch in enumerate(text)
-            if i > pos and ch in punctuations and not cls._is_numeric_separator(text, i)
+            if i > pos and ch in punctuations and not cls._is_inner_punctuation(text, i)
         ]
         for candidate in candidates:
             end = candidate + 1
@@ -649,7 +688,7 @@ class TTSProviderBase(ABC):
         # Split at the earliest valid sentence end
         first_punct_pos = -1
         for i, ch in enumerate(current_text):
-            if ch in punctuations_to_use and not self._is_numeric_separator(
+            if ch in punctuations_to_use and not self._is_inner_punctuation(
                 current_text, i
             ):
                 first_punct_pos = i

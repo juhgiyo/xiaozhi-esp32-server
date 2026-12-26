@@ -57,7 +57,7 @@ TAG = __name__
 PENDING_AUDIO_MAX_BYTES = 15 * 32000
 
 # Message sent to the device when ASR could not be loaded
-ASR_UNAVAILABLE_NOTICE = "语音识别暂不可用，请查看服务端日志"
+ASR_UNAVAILABLE_NOTICE = "Speech recognition is not available right now. Check the server logs."
 
 auto_import_modules("plugins_func.functions")
 
@@ -73,13 +73,13 @@ DIRECT_ANSWER_TOOL = {
     "type": "function",
     "function": {
         "name": "direct_answer",
-        "description": "当用户的请求不匹配其他任何工具时，可用此选项直接回复。将回复内容写在response参数里。",
+        "description": "When the user's request does not match any other tool, use this option to reply directly. Put the reply in the response parameter.",
         "parameters": {
             "type": "object",
             "properties": {
                 "response": {
                     "type": "string",
-                    "description": "你回复用户的完整内容",
+                    "description": "Your complete reply to the user",
                 },
             },
             "required": ["response"],
@@ -862,40 +862,40 @@ class ConnectionHandler:
         # Example 1: direct_answer (the reply is in the response parameter, no recursion
         # needed)
         da_tc_id = "fewshot_da_001"
-        self.dialogue.put(Message(role="user", content="给我讲个故事吧", is_temporary=True))
+        self.dialogue.put(Message(role="user", content="Tell me a story", is_temporary=True))
         self.dialogue.put(Message(
             role="assistant",
             tool_calls=[{
                 "id": da_tc_id,
-                "function": {"arguments": '{"response": "好呀，你想听什么类型的呀？童话、冒险还是搞笑的？选一个我给你开讲~"}', "name": "direct_answer"},
+                "function": {"arguments": '{"response": "Sure, what kind of story would you like? A fairy tale, an adventure, or something funny? Pick one and I\'ll start!"}', "name": "direct_answer"},
                 "type": "function", "index": 0,
             }],
             is_temporary=True,
         ))
         self.dialogue.put(Message(
             role="tool", tool_call_id=da_tc_id,
-            content="已直接回复", is_temporary=True,
+            content="Replied directly", is_temporary=True,
         ))
 
         # Example 2: a real tool call (handle_exit_intent)
         if "handle_exit_intent" in tool_names:
             tc_id = "fewshot_exit_001"
-            self.dialogue.put(Message(role="user", content="拜拜", is_temporary=True))
+            self.dialogue.put(Message(role="user", content="Bye", is_temporary=True))
             self.dialogue.put(Message(
                 role="assistant",
                 tool_calls=[{
                     "id": tc_id,
-                    "function": {"arguments": '{"say_goodbye": "再见，下次再聊~"}', "name": "handle_exit_intent"},
+                    "function": {"arguments": '{"say_goodbye": "Goodbye, let\'s talk again soon!"}', "name": "handle_exit_intent"},
                     "type": "function", "index": 0,
                 }],
                 is_temporary=True,
             ))
             self.dialogue.put(Message(
                 role="tool", tool_call_id=tc_id,
-                content="退出意图已处理", is_temporary=True,
+                content="Exit intent handled", is_temporary=True,
             ))
             self.dialogue.put(Message(
-                role="assistant", content="再见，下次再聊~", is_temporary=True,
+                role="assistant", content="Goodbye, let's talk again soon!", is_temporary=True,
             ))
 
         self.logger.bind(tag=TAG).debug("Injected few-shot tool call examples")
@@ -1289,7 +1289,7 @@ class ConnectionHandler:
             self.dialogue.put(
                 Message(
                     role="user",
-                    content="[系统提示] 已达到最大工具调用次数限制，请你基于目前已经获取的所有信息，直接给出最终答案。不要再尝试调用任何工具。",
+                    content="[System notice] The maximum number of tool calls has been reached. Give the final answer directly, based on all the information you have so far. Do not try to call any more tools.",
                 )
             )
 
@@ -1640,7 +1640,7 @@ class ConnectionHandler:
                             )
                             result = ActionResponse(
                                 action=Action.ERROR,
-                                result="工具没有返回结果，请稍后再试下！",
+                                result="The tool returned no result. Please try again later!",
                             )
                         tool_results.append((result, tool_call_data))
                         # Report the tool call result with the shared method
@@ -1653,7 +1653,7 @@ class ConnectionHandler:
                         # Return an error response on timeout, so the whole flow does
                         # not hang
                         tool_results.append((
-                            ActionResponse(action=Action.ERROR, result="哎呀，网络遇到点问题，请稍后再试下！"),
+                            ActionResponse(action=Action.ERROR, result="Oops, there is a network problem. Please try again later!"),
                             tool_call_data
                         ))
                         # Report the tool call error

@@ -106,27 +106,27 @@ def get_news_sources_from_config(conn):
 
 # Get the available news source names from the defaults (get_news_sources_from_config
 # gets them at runtime)
-example_sources_str = DEFAULT_NEWS_SOURCES.replace(";","、")
+example_sources_str = DEFAULT_NEWS_SOURCES.replace(";", ", ")
 
 GET_NEWS_FROM_NEWSNOW_FUNCTION_DESC = {
     "type": "function",
     "function": {
         "name": "get_news_from_newsnow",
-        "description": "当用户要求查看或收听新闻时调用（如'来条新闻''今天有什么新闻'）。",
+        "description": "Call this when the user asks to see or hear the news (such as 'give me a news story' or 'what is in the news today'). ",
         "parameters": {
             "type": "object",
             "properties": {
                 "source": {
                     "type": "string",
-                    "description": f"新闻源的标准中文名称，例如{example_sources_str}等。可选参数，如果不提供则使用默认新闻源",
+                    "description": f"Exact name of the news source, copied as written (names are in Chinese), such as {example_sources_str}. Optional. The default source is used if omitted",
                 },
                 "detail": {
                     "type": "boolean",
-                    "description": "是否获取详细内容，默认为false。如果为true，则获取上一条新闻的详细内容",
+                    "description": "Whether to get the full content, false by default. If true, gets the full content of the previous news item",
                 },
                 "lang": {
                     "type": "string",
-                    "description": "返回用户使用的语言code，例如zh_CN/zh_HK/en_US/ja_JP等，默认zh_CN",
+                    "description": "Code of the language the user speaks, such as en_US/zh_CN/zh_HK/ja_JP. Default: en_US",
                 },
             },
             "required": ["lang"],
@@ -188,12 +188,12 @@ async def fetch_news_detail(url):
         # If the cleaned content is empty, return a message
         if not clean_text or len(clean_text.strip()) == 0:
             logger.bind(tag=TAG).warning(f"The cleaned news content is empty: {url}")
-            return "无法解析新闻详情内容，可能是网站结构特殊或内容受限。"
+            return "Could not parse the news page. The website may have an unusual structure or restricted content."
 
         return clean_text
     except Exception as e:
         logger.bind(tag=TAG).error(f"Failed to get the news details: {e}")
-        return "无法获取详细内容"
+        return "Could not get the full content"
 
 
 @register_function(
@@ -205,7 +205,7 @@ async def get_news_from_newsnow(
     conn: "ConnectionHandler",
     source: str = "澎湃新闻",
     detail: bool = False,
-    lang: str = "zh_CN",
+    lang: str = "en_US",
 ):
     """Get the news and pick a random item to read out, or get the details of the
     previous item"""
@@ -223,18 +223,18 @@ async def get_news_from_newsnow(
             ):
                 return ActionResponse(
                     Action.REQLLM,
-                    "抱歉，没有找到最近查询的新闻，请先获取一条新闻。",
+                    "Sorry, no recent news item was found. Get a news item first.",
                     None,
                 )
 
             url = conn.last_newsnow_link.get("url")
-            title = conn.last_newsnow_link.get("title", "未知标题")
+            title = conn.last_newsnow_link.get("title", "Unknown title")
             source_id = conn.last_newsnow_link.get("source_id", "thepaper")
-            source_name = CHANNEL_MAP.get(source_id, "未知来源")
+            source_name = CHANNEL_MAP.get(source_id, "Unknown source")
 
             if not url or url == "#":
                 return ActionResponse(
-                    Action.REQLLM, "抱歉，该新闻没有可用的链接获取详细内容。", None
+                    Action.REQLLM, "Sorry, this news item has no link to its full content.", None
                 )
 
             logger.bind(tag=TAG).debug(
@@ -244,21 +244,21 @@ async def get_news_from_newsnow(
             # Get the news details
             detail_content = await fetch_news_detail(url)
 
-            if not detail_content or detail_content == "无法获取详细内容":
+            if not detail_content or detail_content == "Could not get the full content":
                 return ActionResponse(
                     Action.REQLLM,
-                    f"抱歉，无法获取《{title}》的详细内容，可能是链接已失效或网站结构发生变化。",
+                    f"Sorry, the full content of “{title}” could not be retrieved. The link may have expired or the website may have changed.",
                     None,
                 )
 
             # Build the detailed report
             detail_report = (
-                f"根据下列数据，用{lang}回应用户的新闻详情查询请求：\n\n"
-                f"新闻标题: {title}\n"
+                f"Use the data below to answer the user's request for news details, in the language {lang}. Translate the title and content if they are in another language:\n\n"
+                f"News title: {title}\n"
                 # f"News source: {source_name}\n"
-                f"详细内容: {detail_content}\n\n"
-                f"(请对上述新闻内容进行总结，提取关键信息，以自然、流畅的方式向用户播报，"
-                f"不要提及这是总结，就像是在讲述一个完整的新闻)"
+                f"Full content: {detail_content}\n\n"
+                f"(Summarize the news above, pick out the key information, and tell it to the user in a natural, fluent way. "
+                f"Do not mention that it is a summary. Tell it like a complete news story)"
             )
 
             return ActionResponse(Action.REQLLM, detail_report, None)
@@ -295,13 +295,13 @@ async def get_news_from_newsnow(
         if not news_items:
             return ActionResponse(
                 Action.REQLLM,
-                f"抱歉，未能从{source}获取到新闻信息，请稍后再试或尝试其他新闻源。",
+                f"Sorry, no news could be retrieved from {source}. Please try again later or try another source.",
                 None,
             )
 
         # Pick a random news item
         selected_news = random.choice(news_items)
-        title = selected_news.get("title", "未知标题")
+        title = selected_news.get("title", "Unknown title")
 
         # Save the current news link on the connection object, so its details can be
         # requested later
@@ -315,11 +315,10 @@ async def get_news_from_newsnow(
 
         # Build the news report
         news_report = (
-            f"根据下列数据，用{lang}回应用户的新闻查询请求：\n\n"
-            f"新闻标题: {title}\n"
-            # f"News source: {source}\n"
-            f"(请以自然、流畅的方式向用户播报这条新闻标题，"
-            f"提示用户可以要求获取详细内容，此时会获取新闻的详细内容。)"
+            f"Tell the user the news headline below in a natural, fluent way, "
+            f"and mention that they can ask for the full story. "
+            f"Reply in the language {lang}, and translate the headline if it is in another language.\n\n"
+            f"News headline: {title}"
         )
 
         return ActionResponse(Action.REQLLM, news_report, None)
@@ -327,5 +326,5 @@ async def get_news_from_newsnow(
     except Exception as e:
         logger.bind(tag=TAG).error(f"Error while getting news: {e}")
         return ActionResponse(
-            Action.REQLLM, "抱歉，获取新闻时发生错误，请稍后再试。", None
+            Action.REQLLM, "Sorry, an error occurred while getting the news. Please try again later.", None
         )

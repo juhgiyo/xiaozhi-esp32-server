@@ -76,7 +76,7 @@ class LLMProvider(LLMProviderBase):
                             if event["data"]["status"] == "succeeded":
                                 yield event["data"]["outputs"]["answer"]
                             else:
-                                yield "【服务响应异常】"
+                                yield "[Service error]"
             elif self.mode == "completion-messages":
                 for line in r.iter_lines():
                     if line.startswith(b"data: "):

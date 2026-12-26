@@ -27,7 +27,7 @@ TTS:
   EdgeTTS:
     # TTS API type
     type: edge
-    voice: zh-CN-XiaoxiaoNeural
+    voice: en-US-AvaMultilingualNeural
 
 VLLM:
   ChatGLMVLLM:

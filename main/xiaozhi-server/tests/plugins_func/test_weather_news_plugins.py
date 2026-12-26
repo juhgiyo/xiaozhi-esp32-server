@@ -68,7 +68,7 @@ class FakeConn:
 async def test_city_lookup_returns_none_on_error_code(fake_http):
     fake_http.responder = lambda url, params: FakeResponse(payload={"code": "402"})
 
-    result = await weather_module.fetch_city_info("杭州", "key", "host")
+    result = await weather_module.fetch_city_info("Hangzhou", "key", "host")
 
     assert result is None
 
@@ -78,7 +78,7 @@ async def test_city_lookup_returns_none_on_non_json_body(fake_http):
         text="<html>oops</html>", json_error=ValueError("not json")
     )
 
-    result = await weather_module.fetch_city_info("杭州", "key", "host")
+    result = await weather_module.fetch_city_info("Hangzhou", "key", "host")
 
     assert result is None
 
@@ -86,7 +86,7 @@ async def test_city_lookup_returns_none_on_non_json_body(fake_http):
 async def test_city_lookup_returns_none_on_non_dict_body(fake_http):
     fake_http.responder = lambda url, params: FakeResponse(payload=["not", "an", "object"])
 
-    result = await weather_module.fetch_city_info("杭州", "key", "host")
+    result = await weather_module.fetch_city_info("Hangzhou", "key", "host")
 
     assert result is None
 
@@ -96,7 +96,7 @@ async def test_city_lookup_returns_none_on_empty_location(fake_http):
         payload={"code": "200", "location": []}
     )
 
-    result = await weather_module.fetch_city_info("杭州", "key", "host")
+    result = await weather_module.fetch_city_info("Hangzhou", "key", "host")
 
     assert result is None
 
@@ -105,15 +105,15 @@ async def test_city_lookup_searches_all_cities(fake_http):
     """Without the range parameter the search is worldwide. With cn hardcoded, cities
     outside China would not be found."""
     fake_http.responder = lambda url, params: FakeResponse(
-        payload={"code": "200", "location": [{"id": "101210101", "name": "杭州"}]}
+        payload={"code": "200", "location": [{"id": "101210101", "name": "Hangzhou"}]}
     )
 
-    result = await weather_module.fetch_city_info("杭州", "key", "host")
+    result = await weather_module.fetch_city_info("Hangzhou", "key", "host")
 
-    assert result == {"id": "101210101", "name": "杭州"}
+    assert result == {"id": "101210101", "name": "Hangzhou"}
     sent = fake_http.requests[0]["params"]
     assert "range" not in sent
-    assert sent["location"] == "杭州"
+    assert sent["location"] == "Hangzhou"
     assert sent["number"] == 1
 
 
@@ -137,7 +137,7 @@ def _weather_responder(now_payload, daily_payload):
 
 async def test_weather_data_needs_both_now_and_daily(fake_http):
     fake_http.responder = _weather_responder(
-        {"code": "200", "now": {"text": "晴"}},
+        {"code": "200", "now": {"text": "Sunny"}},
         FakeResponse(status_code=401, payload={"code": "401"}),
     )
 
@@ -155,13 +155,13 @@ async def test_weather_data_needs_daily_when_now_failed(fake_http):
 
 async def test_weather_data_returns_both_when_all_succeed(fake_http):
     fake_http.responder = _weather_responder(
-        {"code": "200", "now": {"text": "晴"}},
+        {"code": "200", "now": {"text": "Sunny"}},
         {"code": "200", "daily": [{"fxDate": "2026-10-24"}]},
     )
 
     now, daily = await weather_module.fetch_weather_data({"id": "1"}, "key", "host")
 
-    assert now["now"]["text"] == "晴"
+    assert now["now"]["text"] == "Sunny"
     assert daily["daily"][0]["fxDate"] == "2026-10-24"
 
 
@@ -177,13 +177,13 @@ async def test_weather_page_follows_redirects(fake_http):
 
 def test_weather_report_keeps_pressure_and_precipitation():
     report = weather_module.build_weather_report(
-        {"name": "杭州"},
-        {"now": {"text": "多云", "temp": "24", "pressure": "1003", "precip": "0.0"}},
+        {"name": "Hangzhou"},
+        {"now": {"text": "Cloudy", "temp": "24", "pressure": "1003", "precip": "0.0"}},
         {"daily": []},
     )
 
-    assert "气压: 1003百帕" in report
-    assert "降水量: 0.0毫米" in report
+    assert "Pressure: 1003 hPa" in report
+    assert "Precipitation: 0.0 mm" in report
 
 
 async def test_weather_report_keeps_pressure_and_precipitation_in_flow(monkeypatch):
@@ -192,22 +192,22 @@ async def test_weather_report_keeps_pressure_and_precipitation_in_flow(monkeypat
     monkeypatch.setattr(
         weather_module,
         "fetch_city_info",
-        _async_value({"id": "1", "name": "杭州"}),
+        _async_value({"id": "1", "name": "Hangzhou"}),
     )
     monkeypatch.setattr(
         weather_module,
         "fetch_weather_data",
         _async_value(
-            ({"now": {"text": "多云", "pressure": "1003", "precip": "0.0"}}, {"daily": []})
+            ({"now": {"text": "Cloudy", "pressure": "1003", "precip": "0.0"}}, {"daily": []})
         ),
     )
 
     response = await weather_module.get_weather(
-        FakeConn({"get_weather": {"api_key": "k", "api_host": "h"}}), location="气压测试市"
+        FakeConn({"get_weather": {"api_key": "k", "api_host": "h"}}), location="Pressure city"
     )
 
-    assert "气压: 1003百帕" in response.result
-    assert "降水量: 0.0毫米" in response.result
+    assert "Pressure: 1003 hPa" in response.result
+    assert "Precipitation: 0.0 mm" in response.result
 
 
 async def test_missing_fxlink_does_not_call_web_fallback(monkeypatch):
@@ -216,7 +216,7 @@ async def test_missing_fxlink_does_not_call_web_fallback(monkeypatch):
     called = []
 
     async def fake_city_info(*args, **kwargs):
-        return {"id": "1", "name": "杭州"}
+        return {"id": "1", "name": "Hangzhou"}
 
     async def fake_weather_data(*args, **kwargs):
         return None
@@ -230,11 +230,11 @@ async def test_missing_fxlink_does_not_call_web_fallback(monkeypatch):
     monkeypatch.setattr(weather_module, "fetch_weather_page", fake_page)
 
     response = await weather_module.get_weather(
-        FakeConn({"get_weather": {"api_key": "k", "api_host": "h"}}), location="无链接市"
+        FakeConn({"get_weather": {"api_key": "k", "api_host": "h"}}), location="No link city"
     )
 
     assert called == []
-    assert response.result == "暂时查不到天气数据，请稍后再试"
+    assert response.result == "No weather data is available right now. Please try again later"
     assert response.response is None
 
 
@@ -248,11 +248,11 @@ async def test_city_not_found_message_does_not_blame_the_place_name(monkeypatch)
     monkeypatch.setattr(weather_module, "fetch_city_info", fake_city_info)
 
     response = await weather_module.get_weather(
-        FakeConn({"get_weather": {"api_key": "k", "api_host": "h"}}), location="随便什么市"
+        FakeConn({"get_weather": {"api_key": "k", "api_host": "h"}}), location="Any city"
     )
 
-    assert "请确认地点是否正确" not in response.result
-    assert "天气服务不可用" in response.result
+    assert "check the place" not in response.result
+    assert "weather service is down" in response.result
 
 
 # ---------------------------------------------------------------------------
@@ -301,7 +301,7 @@ def test_news_api_url_forms(configured_url, expected_url, expected_params):
 async def test_news_api_url_forms_are_actually_requested(fake_http):
     """An id in the configuration must not lead to a broken string either."""
     fake_http.responder = lambda url, params: FakeResponse(
-        payload={"items": [{"id": "1", "title": "标题"}]}
+        payload={"items": [{"id": "1", "title": "Title"}]}
     )
     conn = FakeConn({"get_news_from_newsnow": {"url": "https://newsnow.busiyi.world/api/s?id=thepaper"}})
 
@@ -327,12 +327,12 @@ async def test_news_items_without_title_are_filtered_out(fake_http):
 
 async def test_news_items_keep_valid_entries(fake_http):
     fake_http.responder = lambda url, params: FakeResponse(
-        payload={"items": [{"id": "1", "title": ""}, {"id": "2", "title": "有效标题"}]}
+        payload={"items": [{"id": "1", "title": ""}, {"id": "2", "title": "Valid title"}]}
     )
 
     items = await news_module.fetch_news_from_api(FakeConn(), "thepaper")
 
-    assert items == [{"id": "2", "title": "有效标题"}]
+    assert items == [{"id": "2", "title": "Valid title"}]
 
 
 def _async_value(value):

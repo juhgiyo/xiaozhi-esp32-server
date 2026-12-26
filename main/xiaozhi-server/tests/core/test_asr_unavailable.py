@@ -175,7 +175,7 @@ def test_notice_asr_unavailable_reaches_device():
     assert len(msgs) == 1
     assert msgs[0]["type"] == "tts"
     assert msgs[0]["state"] == "sentence_start"
-    assert "语音识别暂不可用" in msgs[0]["text"]
+    assert "Speech recognition is not available" in msgs[0]["text"]
 
 
 def _pending_conn(failed):
@@ -207,7 +207,7 @@ def test_pending_stop_notice_sent_after_device_idle():
     msgs = conn.websocket.sent
     assert len(msgs) == 1
     assert msgs[0]["state"] == "sentence_start"
-    assert "语音识别暂不可用" in msgs[0]["text"]
+    assert "Speech recognition is not available" in msgs[0]["text"]
 
 
 def test_loading_asr_keeps_stop_without_notice():

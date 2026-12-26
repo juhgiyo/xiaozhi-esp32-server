@@ -144,14 +144,14 @@ async def no_voice_close_connect(conn: "ConnectionHandler", have_voice):
                 return
             prompt = end_prompt.get("prompt")
             if not prompt:
-                prompt = "请你以```时间过得真快```未来头，用富有感情、依依不舍的话来结束这场对话吧。！"
+                prompt = "Start with ```Time flies``` and end this conversation with warm words that show how reluctant you are to say goodbye!"
             await startToChat(conn, prompt)
 
 
 async def max_out_size(conn: "ConnectionHandler"):
     # Play the message saying the output limit is exceeded
     conn.client_abort = False
-    text = "不好意思，我现在有点事情要忙，明天这个时候我们再聊，约好了哦！明天不见不散，拜拜！"
+    text = "Sorry, I have something to take care of right now. Let's talk again at this time tomorrow. It's a promise! See you tomorrow, bye!"
     await send_stt_message(conn, text)
     file_path = "config/assets/max_output_size.wav"
     audio_packets = await audio_to_conn_data(conn, file_path)
@@ -164,11 +164,11 @@ async def check_bind_device(conn: "ConnectionHandler"):
         # Make sure bind_code has 6 digits
         if len(conn.bind_code) != 6:
             conn.logger.bind(tag=TAG).error(f"Invalid binding code format: {conn.bind_code}")
-            text = "绑定码格式错误，请检查配置。"
+            text = "The binding code format is wrong. Please check the configuration."
             await send_stt_message(conn, text)
             return
 
-        text = f"请登录控制面板，输入{conn.bind_code}，绑定设备。"
+        text = f"Please log in to the console and enter {conn.bind_code} to bind the device."
         await send_stt_message(conn, text)
 
         # Play the notification sound
@@ -190,7 +190,7 @@ async def check_bind_device(conn: "ConnectionHandler"):
     else:
         # Play the "not bound" message
         conn.client_abort = False
-        text = f"没有找到该设备的版本信息，请正确配置 OTA地址，然后重新编译固件。"
+        text = f"No version information was found for this device. Set the correct OTA address, then rebuild the firmware."
         await send_stt_message(conn, text)
         music_path = "config/assets/bind_not_found.wav"
         audio_packets = await audio_to_conn_data(conn, music_path)

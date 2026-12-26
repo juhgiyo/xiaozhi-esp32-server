@@ -24,9 +24,9 @@ class TTSPerformanceTester:
         self.test_sentences = self.config.get("module_test", {}).get(
             "test_sentences",
             [
-                "永和九年，岁在癸丑，暮春之初；",
-                "夫人之相与，俯仰一世，或取诸怀抱，悟言一室之内；或因寄所托，放浪形骸之外。虽趣舍万殊，静躁不同，",
-                "每览昔人兴感之由，若合一契，未尝不临文嗟悼，不能喻之于怀。固知一死生为虚诞，齐彭殇为妄作。",
+                "It was a bright spring morning, and the garden was full of birdsong;",
+                "Some people like to share their thoughts with close friends in a quiet room; others would rather roam the hills and follow their hearts. Their tastes and tempers may differ,",
+                "Whenever I read what moved the writers of the past, I find that I feel the same, though I can never quite explain why.",
             ],
         )
         self.results = {}
@@ -66,7 +66,7 @@ class TTSPerformanceTester:
 
             # Connection test
             tmp_file = tts.generate_filename()
-            await tts.text_to_speak("连接测试", tmp_file)
+            await tts.text_to_speak("Connection test", tmp_file)
 
             if not tmp_file or not os.path.exists(tmp_file):
                 print(f"{tts_name} connection failed")

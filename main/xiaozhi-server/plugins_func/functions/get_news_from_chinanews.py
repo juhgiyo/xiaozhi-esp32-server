@@ -18,24 +18,24 @@ GET_NEWS_FROM_CHINANEWS_FUNCTION_DESC = {
     "function": {
         "name": "get_news_from_chinanews",
         "description": (
-            "当用户要求查看或收听新闻时调用（如'来条新闻''今天有什么新闻'）。"
-            "用户可以指定新闻类型，如社会新闻、科技新闻、国际新闻等。"
-            "如果没有指定，默认播报社会新闻。"
+            "Call this when the user asks to see or hear the news (such as 'give me a news story' or 'what is in the news today'). "
+            "The user can name a type of news, such as society, world, or finance. "
+            "If none is given, society news is read out."
         ),
         "parameters": {
             "type": "object",
             "properties": {
                 "category": {
                     "type": "string",
-                    "description": "新闻类别，例如社会、科技、国际。可选参数，如果不提供则使用默认类别",
+                    "description": "News category: society, world, or finance. Optional. The default category is used if omitted",
                 },
                 "detail": {
                     "type": "boolean",
-                    "description": "是否获取详细内容，默认为false。如果为true，则获取上一条新闻的详细内容",
+                    "description": "Whether to get the full content, false by default. If true, gets the full content of the previous news item",
                 },
                 "lang": {
                     "type": "string",
-                    "description": "返回用户使用的语言code，例如zh_CN/zh_HK/en_US/ja_JP等，默认zh_CN",
+                    "description": "Code of the language the user speaks, such as en_US/zh_CN/zh_HK/ja_JP. Default: en_US",
                 },
             },
             "required": ["lang"],
@@ -57,18 +57,18 @@ async def fetch_news_from_rss(rss_url):
         news_items = []
         for item in root.findall(".//item"):
             title = (
-                item.find("title").text if item.find("title") is not None else "无标题"
+                item.find("title").text if item.find("title") is not None else "No title"
             )
             link = item.find("link").text if item.find("link") is not None else "#"
             description = (
                 item.find("description").text
                 if item.find("description") is not None
-                else "无描述"
+                else "No description"
             )
             pubDate = (
                 item.find("pubDate").text
                 if item.find("pubDate") is not None
-                else "未知时间"
+                else "Unknown time"
             )
 
             news_items.append(
@@ -114,11 +114,11 @@ async def fetch_news_detail(url):
             return content[:2000]  # Limit the length
     except Exception as e:
         logger.bind(tag=TAG).error(f"Failed to get the news details: {e}")
-        return "无法获取详细内容"
+        return "Could not get the full content"
 
 
 def map_category(category_text):
-    """Map the Chinese category entered by the user to a category key in the config file"""
+    """Map a category in English or Chinese to a category key in the config file"""
     if not category_text:
         return None
 
@@ -126,12 +126,20 @@ def map_category(category_text):
     # the config file
     category_map = {
         # Society news
+        "society": "society_rss_url",
+        "social": "society_rss_url",
         "社会": "society_rss_url",
         "社会新闻": "society_rss_url",
         # World news
+        "world": "world_rss_url",
+        "international": "world_rss_url",
         "国际": "world_rss_url",
         "国际新闻": "world_rss_url",
         # Finance news
+        "finance": "finance_rss_url",
+        "financial": "finance_rss_url",
+        "business": "finance_rss_url",
+        "economy": "finance_rss_url",
         "财经": "finance_rss_url",
         "财经新闻": "finance_rss_url",
         "金融": "finance_rss_url",
@@ -139,7 +147,7 @@ def map_category(category_text):
     }
 
     # Convert to lowercase and remove spaces
-    normalized_category = category_text.lower().strip()
+    normalized_category = category_text.lower().strip().removesuffix("news").strip()
 
     # Return the mapped value, or the original input if nothing matches
     return category_map.get(normalized_category, category_text)
@@ -154,7 +162,7 @@ async def get_news_from_chinanews(
     conn: "ConnectionHandler",
     category: str = None,
     detail: bool = False,
-    lang: str = "zh_CN",
+    lang: str = "en_US",
 ):
     """Get the news and pick a random item to read out, or get the details of the
     previous item"""
@@ -168,16 +176,16 @@ async def get_news_from_chinanews(
             ):
                 return ActionResponse(
                     Action.REQLLM,
-                    "抱歉，没有找到最近查询的新闻，请先获取一条新闻。",
+                    "Sorry, no recent news item was found. Get a news item first.",
                     None,
                 )
 
             link = conn.last_news_link.get("link")
-            title = conn.last_news_link.get("title", "未知标题")
+            title = conn.last_news_link.get("title", "Unknown title")
 
             if link == "#":
                 return ActionResponse(
-                    Action.REQLLM, "抱歉，该新闻没有可用的链接获取详细内容。", None
+                    Action.REQLLM, "Sorry, this news item has no link to its full content.", None
                 )
 
             logger.bind(tag=TAG).debug(f"Getting news details: {title}, URL={link}")
@@ -185,20 +193,20 @@ async def get_news_from_chinanews(
             # Get the news details
             detail_content = await fetch_news_detail(link)
 
-            if not detail_content or detail_content == "无法获取详细内容":
+            if not detail_content or detail_content == "Could not get the full content":
                 return ActionResponse(
                     Action.REQLLM,
-                    f"抱歉，无法获取《{title}》的详细内容，可能是链接已失效或网站结构发生变化。",
+                    f"Sorry, the full content of “{title}” could not be retrieved. The link may have expired or the website may have changed.",
                     None,
                 )
 
             # Build the detailed report
             detail_report = (
-                f"根据下列数据，用{lang}回应用户的新闻详情查询请求：\n\n"
-                f"新闻标题: {title}\n"
-                f"详细内容: {detail_content}\n\n"
-                f"(请对上述新闻内容进行总结，提取关键信息，以自然、流畅的方式向用户播报，"
-                f"不要提及这是总结，就像是在讲述一个完整的新闻故事)"
+                f"Use the data below to answer the user's request for news details, in the language {lang}. Translate the title and content if they are in another language:\n\n"
+                f"News title: {title}\n"
+                f"Full content: {detail_content}\n\n"
+                f"(Summarize the news above, pick out the key information, and tell it to the user in a natural, fluent way. "
+                f"Do not mention that it is a summary. Tell it like a complete news story)"
             )
 
             return ActionResponse(Action.REQLLM, detail_report, None)
@@ -227,7 +235,7 @@ async def get_news_from_chinanews(
 
         if not news_items:
             return ActionResponse(
-                Action.REQLLM, "抱歉，未能获取到新闻信息，请稍后再试。", None
+                Action.REQLLM, "Sorry, no news could be retrieved. Please try again later.", None
             )
 
         # Pick a random news item
@@ -239,18 +247,18 @@ async def get_news_from_chinanews(
             conn.last_news_link = {}
         conn.last_news_link = {
             "link": selected_news.get("link", "#"),
-            "title": selected_news.get("title", "未知标题"),
+            "title": selected_news.get("title", "Unknown title"),
         }
 
         # Build the news report
         news_report = (
-            f"根据下列数据，用{lang}回应用户的新闻查询请求：\n\n"
-            f"新闻标题: {selected_news['title']}\n"
-            f"发布时间: {selected_news['pubDate']}\n"
-            f"新闻内容: {selected_news['description']}\n"
-            f"(请以自然、流畅的方式向用户播报这条新闻，可以适当总结内容，"
-            f"直接读出新闻即可，不需要额外多余的内容。"
-            f"如果用户询问更多详情，告知用户可以说'请详细介绍这条新闻'获取更多内容)"
+            f"Use the data below to answer the user's request for news, in the language {lang}. Translate the title and content if they are in another language:\n\n"
+            f"News title: {selected_news['title']}\n"
+            f"Published: {selected_news['pubDate']}\n"
+            f"News content: {selected_news['description']}\n"
+            f"(Tell the user this news item in a natural, fluent way. You may summarize it. "
+            f"Read out only the news, without anything extra. "
+            f"If the user wants more, tell them they can say 'tell me more about this story')"
         )
 
         return ActionResponse(Action.REQLLM, news_report, None)
@@ -258,5 +266,5 @@ async def get_news_from_chinanews(
     except Exception as e:
         logger.bind(tag=TAG).error(f"Error while getting news: {e}")
         return ActionResponse(
-            Action.REQLLM, "抱歉，获取新闻时发生错误，请稍后再试。", None
+            Action.REQLLM, "Sorry, an error occurred while getting the news. Please try again later.", None
         )

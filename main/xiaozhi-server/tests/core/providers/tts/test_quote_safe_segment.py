@@ -21,7 +21,7 @@ def _segments(text, step, first_sentence=False):
     At the end, _process_remaining_text_stream sends the remaining text at once.
     """
     tts = object.__new__(_TTS)
-    tts.punctuations = ("。", "？", "?", "！", "!", "；", ";", "：")
+    tts.punctuations = ("。", "？", "?", "！", "!", ".", "；", ";", "：")
     tts.first_sentence_punctuations = ("，", "~", "、", ",") + tts.punctuations
     tts.tts_text_buff, tts.processed_chars = [], 0
     tts.is_first_sentence = first_sentence
@@ -205,3 +205,26 @@ def test_long_text_does_not_accumulate_into_one_segment(step):
     segments = _segments(text, step)
     assert len(segments) == 7
     assert max(len(s) for s in segments) == 17
+
+
+@pytest.mark.parametrize("step", [1, 4, 200])
+@pytest.mark.parametrize(
+    "text, expected",
+    [
+        (
+            "Sure. It is 3.5 degrees outside. Take a coat",
+            ["Sure", "It is 3.5 degrees outside", "Take a coat"],
+        ),
+        (
+            "Dr. Smith met the U.S. team at example.com. Then he left.",
+            ["Dr. Smith met the U.S. team at example.com", "Then he left"],
+        ),
+        ("It ended in 2024. Then it began.", ["It ended in 2024", "Then it began"]),
+        ("So am I. What now?", ["So am I", "What now?"]),
+        ("1. Boil water. 2. Add tea.", ["1. Boil water", "2. Add tea"]),
+        ("Wait... I see. Good.", ["Wait", "I see", "Good"]),
+        ('He said "Stop here. Now." Then he left.', ['He said "Stop here. Now', "Then he left"]),
+    ],
+)
+def test_english_period_ends_a_sentence(text, expected, step):
+    assert _segments(text, step) == expected

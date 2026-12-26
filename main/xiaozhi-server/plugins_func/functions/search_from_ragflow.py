@@ -15,10 +15,10 @@ SEARCH_FROM_RAGFLOW_FUNCTION_DESC = {
     "type": "function",
     "function": {
         "name": "search_from_ragflow",
-        "description": "从知识库中查询信息",
+        "description": "Look up information in the knowledge base",
         "parameters": {
             "type": "object",
-            "properties": {"question": {"type": "string", "description": "查询的问题"}},
+            "properties": {"question": {"type": "string", "description": "The question to look up"}},
             "required": ["question"],
         },
     },
@@ -73,12 +73,12 @@ async def search_from_ragflow(conn: "ConnectionHandler", question=None):
             )
 
             # Build a detailed error response
-            error_response = f"RAG接口返回异常（错误码：{error_code}）"
+            error_response = f"The RAG API returned an error (error code: {error_code})"
 
             if error_message:
                 error_response += f"：{error_message}"
             if error_detail:
-                error_response += f"\n详情：{error_detail}"
+                error_response += f"\nDetails: {error_detail}"
 
             return ActionResponse(Action.RESPONSE, None, error_response)
 
@@ -97,37 +97,37 @@ async def search_from_ragflow(conn: "ConnectionHandler", question=None):
 
         if contents:
             # Format the knowledge base content as quotations
-            context_text = f"# 关于问题【{question}】查到知识库如下\n"
+            context_text = f"# Knowledge base results for the question [{question}]\n"
             context_text += "```\n\n\n".join(contents[:5])
             context_text += "\n```"
         else:
-            context_text = "根据知识库查询结果，没有相关信息。"
+            context_text = "The knowledge base has no information about this."
         return ActionResponse(Action.REQLLM, context_text, None)
 
     except httpx.TimeoutException as e:
-        error_response = "RAG接口请求超时"
-        error_response += "\n可能原因：RAGflow服务响应缓慢或网络延迟"
-        error_response += "\n解决方案：请稍后重试或检查RAGflow服务性能"
+        error_response = "The RAG API request timed out"
+        error_response += "\nPossible cause: the RAGFlow service is slow or there is network latency"
+        error_response += "\nSolution: try again later or check the performance of the RAGFlow service"
         return ActionResponse(Action.RESPONSE, None, error_response)
 
     except httpx.HTTPStatusError as e:
         if hasattr(e.response, "status_code"):
             status_code = e.response.status_code
-            error_response = f"RAG接口HTTP错误（状态码：{status_code}）"
+            error_response = f"RAG API HTTP error (status code: {status_code})"
             try:
                 error_detail = e.response.json().get("error", {}).get("message", "")
                 if error_detail:
-                    error_response += f"\n错误详情：{error_detail}"
+                    error_response += f"\nError details: {error_detail}"
             except:
                 pass
         else:
-            error_response = f"RAG接口HTTP异常：{str(e)}"
+            error_response = f"RAG API HTTP exception: {str(e)}"
         return ActionResponse(Action.RESPONSE, None, error_response)
 
     except httpx.HTTPError as e:
-        error_response = "无法连接到RAG接口"
-        error_response += "\n可能原因：RAGflow服务地址错误或服务未运行"
-        error_response += "\n解决方案：请检查RAGflow服务地址配置和服务状态"
+        error_response = "Could not connect to the RAG API"
+        error_response += "\nPossible cause: the RAGFlow address is wrong or the service is not running"
+        error_response += "\nSolution: check the RAGFlow address and whether the service is running"
         return ActionResponse(Action.RESPONSE, None, error_response)
 
     except Exception as e:
@@ -138,5 +138,5 @@ async def search_from_ragflow(conn: "ConnectionHandler", question=None):
         )
 
         # Provide detailed error information
-        error_response = f"RAG接口处理异常（{error_type}）：{str(e)}"
+        error_response = f"RAG API processing error ({error_type}): {str(e)}"
         return ActionResponse(Action.RESPONSE, None, error_response)

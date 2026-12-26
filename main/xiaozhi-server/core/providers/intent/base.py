@@ -25,11 +25,9 @@ class IntentProviderBase(ABC):
             dialogue_history: list of conversation history records, each with role and
             content
         Returns:
-            The recognized intent, in one of these formats:
-            - "继续聊天" (continue chatting)
-            - "结束聊天" (end the chat)
-            - "播放音乐 <song>" or "随机播放音乐" (play a song, or random music)
-            - "查询天气 <place>" or "查询天气 [当前位置]" (weather for a place, or the current
-            location)
+            The recognized intent as a JSON string that names a function, for example:
+            - {"function_call": {"name": "continue_chat"}} (continue chatting)
+            - {"function_call": {"name": "play_music", "arguments": {"song_name":
+            "random"}}} (call a tool)
         """
         pass

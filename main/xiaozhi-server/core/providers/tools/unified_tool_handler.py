@@ -164,7 +164,7 @@ class UnifiedToolHandler:
                     self.logger.error(f"Could not parse the function arguments: {arguments}")
                     return ActionResponse(
                         action=Action.ERROR,
-                        response="无法解析函数参数",
+                        response="Could not parse the function arguments",
                     )
 
             self.logger.debug(f"Calling function: {function_name}, arguments: {arguments}")
@@ -188,7 +188,7 @@ class UnifiedToolHandler:
     def _combine_responses(self, responses: List[ActionResponse]) -> ActionResponse:
         """Merge the responses of several function calls"""
         if not responses:
-            return ActionResponse(action=Action.NONE, response="无响应")
+            return ActionResponse(action=Action.NONE, response="No response")
 
         # If there is an error, return the first one
         for response in responses:

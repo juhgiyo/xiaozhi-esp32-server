@@ -10,8 +10,8 @@ import pytest
 import plugins_func.functions.hass_state  # noqa: F401  registers the hass_state module and fills module_func_map
 from plugins_func.functions.hass_init import append_devices_to_prompt, initialize_hass_handler
 
-HEADER = "\n下面是我家智能设备列表（位置，设备名，entity_id），可以通过homeassistant控制\n"
-BASE_PROMPT = "你是小智。"
+HEADER = "\nThese are the smart devices in my home (location, device name, entity_id), which can be controlled through Home Assistant\n"
+BASE_PROMPT = "You are Xiaozhi."
 
 
 class FakeDialogue:
@@ -40,19 +40,19 @@ def _plugin(**extra):
 
 def test_list_devices_one_per_line():
     conn = FakeConn(_plugin(devices=[
-        "客厅,玩具灯,switch.toy_lamp",
-        " 卧室,台灯,switch.desk_lamp ",
+        "Living room,Toy lamp,switch.toy_lamp",
+        " Bedroom,Desk lamp,switch.desk_lamp ",
         "",
     ]))
     append_devices_to_prompt(conn)
-    expected = BASE_PROMPT + HEADER + "客厅,玩具灯,switch.toy_lamp\n卧室,台灯,switch.desk_lamp\n"
+    expected = BASE_PROMPT + HEADER + "Living room,Toy lamp,switch.toy_lamp\nBedroom,Desk lamp,switch.desk_lamp\n"
     assert conn.prompt == expected
     assert conn.dialogue.system_messages == [expected]
 
 
 def test_string_devices_kept_as_is():
     # The web console and the HA integration docs give one string
-    devices = "客厅,玩具灯,switch.toy_lamp;\n卧室,台灯,switch.desk_lamp;"
+    devices = "Living room,Toy lamp,switch.toy_lamp;\nBedroom,Desk lamp,switch.desk_lamp;"
     conn = FakeConn(_plugin(devices=devices))
     append_devices_to_prompt(conn)
     assert conn.prompt == BASE_PROMPT + HEADER + devices + "\n"
@@ -61,17 +61,17 @@ def test_string_devices_kept_as_is():
 def test_mobile_console_hass_state_list():
     # The plugin configuration key sent by the console is hass_state. The mobile app
     # splits the array field into a list by line
-    conn = FakeConn(_plugin(devices=["客厅,玩具灯,switch.toy_lamp"]), source="hass_state")
+    conn = FakeConn(_plugin(devices=["Living room,Toy lamp,switch.toy_lamp"]), source="hass_state")
     append_devices_to_prompt(conn)
-    assert conn.prompt.endswith(HEADER + "客厅,玩具灯,switch.toy_lamp\n")
+    assert conn.prompt.endswith(HEADER + "Living room,Toy lamp,switch.toy_lamp\n")
 
 
 def test_module_name_in_functions():
     # functions contains the module name hass_state (as in the comments in config.yaml),
     # which should match once expanded
-    conn = FakeConn(_plugin(devices=["客厅,玩具灯,switch.toy_lamp"]), functions=("hass_state",))
+    conn = FakeConn(_plugin(devices=["Living room,Toy lamp,switch.toy_lamp"]), functions=("hass_state",))
     append_devices_to_prompt(conn)
-    assert conn.prompt.endswith(HEADER + "客厅,玩具灯,switch.toy_lamp\n")
+    assert conn.prompt.endswith(HEADER + "Living room,Toy lamp,switch.toy_lamp\n")
 
 
 @pytest.mark.parametrize("plugin", [_plugin(), _plugin(devices=None), _plugin(devices=[])])
@@ -82,7 +82,7 @@ def test_missing_or_empty_devices_does_not_raise(plugin):
 
 
 def test_without_hass_functions_prompt_unchanged():
-    conn = FakeConn(_plugin(devices=["客厅,玩具灯,switch.toy_lamp"]), functions=("get_weather",))
+    conn = FakeConn(_plugin(devices=["Living room,Toy lamp,switch.toy_lamp"]), functions=("get_weather",))
     append_devices_to_prompt(conn)
     assert conn.prompt == BASE_PROMPT
     assert conn.dialogue.system_messages == []

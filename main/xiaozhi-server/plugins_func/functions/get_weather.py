@@ -19,20 +19,20 @@ GET_WEATHER_FUNCTION_DESC = {
     "function": {
         "name": "get_weather",
         "description": (
-            "获取某个地点的天气，用户应提供一个位置，比如用户说杭州天气，参数为：杭州。"
-            "如果用户说的是省份，默认用省会城市。如果用户说的不是省份或城市而是一个地名，默认用该地所在省份的省会城市。"
-            "重要：本地未来7天天气已在上下文中提供，用户未指明其他城市时绝对不要调用此工具。"
+            "Gets the weather for a place. The user should name a place. For example, if the user asks for the weather in Paris, the argument is Paris. "
+            "If the user names a province or state, use its capital city. If the user names a place that is neither a province nor a city, use the nearest major city. "
+            "Important: the 7-day forecast for the local area is already in the context. Never call this tool unless the user names another city."
         ),
         "parameters": {
             "type": "object",
             "properties": {
                 "location": {
                     "type": "string",
-                    "description": "地点名，例如杭州。可选参数，如果不提供则不传",
+                    "description": "Name of the place, such as Paris. Optional. Leave it out if the user gives none",
                 },
                 "lang": {
                     "type": "string",
-                    "description": "返回用户使用的语言code，例如zh_CN/zh_HK/en_US/ja_JP等，默认zh_CN",
+                    "description": "Code of the language the user speaks, such as en_US/zh_CN/zh_HK/ja_JP. Default: en_US",
                 },
             },
             "required": ["lang"],
@@ -50,10 +50,10 @@ HEADERS = {
 # The repository no longer includes QWeather credentials. Anyone who deploys it must
 # apply for their own
 WEATHER_CREDENTIAL_HINT = (
-    "尚未配置和风天气 api_key，请参考 docs/weather-integration.md 申请后填入"
+    "The QWeather api_key is not configured. See docs/weather-integration.md for how to apply for one and enter it"
 )
 WEATHER_HOST_HINT = (
-    "尚未配置和风天气 api_host，请参考 docs/weather-integration.md 申请后填入"
+    "The QWeather api_host is not configured. See docs/weather-integration.md for how to find it and enter it"
 )
 
 # While the upstream service is down, every question would go through the whole chain
@@ -61,7 +61,7 @@ WEATHER_HOST_HINT = (
 # A failure does not change within a short time, so remember it and answer directly
 WEATHER_FAILURE_TTL = 300
 
-WEEKDAY_NAMES = ["周一", "周二", "周三", "周四", "周五", "周六", "周日"]
+WEEKDAY_NAMES = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
 
 # "Today" in the report is Beijing time. By default the server runs in UTC, so from
 # midnight to 8 a.m. Beijing time the server is still on yesterday, and "today" would be
@@ -70,88 +70,90 @@ WEEKDAY_NAMES = ["周一", "周二", "周三", "周四", "周五", "周六", "�
 # not have tzdata
 BEIJING_TZ = datetime.timezone(datetime.timedelta(hours=8))
 
-# The web page uses unit symbols. The report uses Chinese units everywhere, so both
-# paths read the same
-UNIT_NAMES = {
-    "km/h": "公里/小时",
-    "km": "公里",
-    "mm": "毫米",
-    "hpa": "百帕",
-    "°": "℃",
-    "°c": "℃",
-}
+MONTH_NAMES = (
+    "Jan",
+    "Feb",
+    "Mar",
+    "Apr",
+    "May",
+    "Jun",
+    "Jul",
+    "Aug",
+    "Sep",
+    "Oct",
+    "Nov",
+    "Dec",
+)
 
-# Parameter names on the web page differ from those in the API. The report uses the
-# API's
+# Parameter names on the web page differ from those in the report
 ITEM_NAMES = {
-    "大气压": "气压",
-    "相对湿度": "湿度",
+    "Feels Like": "Feels like",
 }
 
 # Weather codes: https://dev.qweather.com/docs/resource/icons/#weather-icons
 WEATHER_CODE_MAP = {
-    "100": "晴",
-    "101": "多云",
-    "102": "少云",
-    "103": "晴间多云",
-    "104": "阴",
-    "150": "晴",
-    "151": "多云",
-    "152": "少云",
-    "153": "晴间多云",
-    "300": "阵雨",
-    "301": "强阵雨",
-    "302": "雷阵雨",
-    "303": "强雷阵雨",
-    "304": "雷阵雨伴有冰雹",
-    "305": "小雨",
-    "306": "中雨",
-    "307": "大雨",
-    "308": "极端降雨",
-    "309": "毛毛雨/细雨",
-    "310": "暴雨",
-    "311": "大暴雨",
-    "312": "特大暴雨",
-    "313": "冻雨",
-    "314": "小到中雨",
-    "315": "中到大雨",
-    "316": "大到暴雨",
-    "317": "暴雨到大暴雨",
-    "318": "大暴雨到特大暴雨",
-    "350": "阵雨",
-    "351": "强阵雨",
-    "399": "雨",
-    "400": "小雪",
-    "401": "中雪",
-    "402": "大雪",
-    "403": "暴雪",
-    "404": "雨夹雪",
-    "405": "雨雪天气",
-    "406": "阵雨夹雪",
-    "407": "阵雪",
-    "408": "小到中雪",
-    "409": "中到大雪",
-    "410": "大到暴雪",
-    "456": "阵雨夹雪",
-    "457": "阵雪",
-    "499": "雪",
-    "500": "薄雾",
-    "501": "雾",
-    "502": "霾",
-    "503": "扬沙",
-    "504": "浮尘",
-    "507": "沙尘暴",
-    "508": "强沙尘暴",
-    "509": "浓雾",
-    "510": "强浓雾",
-    "511": "中度霾",
-    "512": "重度霾",
-    "513": "严重霾",
-    "514": "大雾",
-    "515": "特强浓雾",
-    "900": "热",
-    "901": "冷",
-    "999": "未知",
+    "100": "Sunny",
+    "101": "Cloudy",
+    "102": "Few clouds",
+    "103": "Partly cloudy",
+    "104": "Overcast",
+    "150": "Sunny",
+    "151": "Cloudy",
+    "152": "Few clouds",
+    "153": "Partly cloudy",
+    "300": "Showers",
+    "301": "Heavy showers",
+    "302": "Thunderstorms",
+    "303": "Heavy thunderstorms",
+    "304": "Thunderstorms with hail",
+    "305": "Light rain",
+    "306": "Moderate rain",
+    "307": "Heavy rain",
+    "308": "Extreme rain",
+    "309": "Drizzle",
+    "310": "Rainstorm",
+    "311": "Heavy rainstorm",
+    "312": "Severe rainstorm",
+    "313": "Freezing rain",
+    "314": "Light to moderate rain",
+    "315": "Moderate to heavy rain",
+    "316": "Heavy rain to rainstorm",
+    "317": "Rainstorm to heavy rainstorm",
+    "318": "Heavy to severe rainstorm",
+    "350": "Showers",
+    "351": "Heavy showers",
+    "399": "Rain",
+    "400": "Light snow",
+    "401": "Moderate snow",
+    "402": "Heavy snow",
+    "403": "Snowstorm",
+    "404": "Sleet",
+    "405": "Rain and snow",
+    "406": "Showers with sleet",
+    "407": "Snow showers",
+    "408": "Light to moderate snow",
+    "409": "Moderate to heavy snow",
+    "410": "Heavy snow to snowstorm",
+    "456": "Showers with sleet",
+    "457": "Snow showers",
+    "499": "Snow",
+    "500": "Mist",
+    "501": "Fog",
+    "502": "Haze",
+    "503": "Blowing sand",
+    "504": "Dust",
+    "507": "Sandstorm",
+    "508": "Severe sandstorm",
+    "509": "Dense fog",
+    "510": "Very dense fog",
+    "511": "Moderate haze",
+    "512": "Heavy haze",
+    "513": "Severe haze",
+    "514": "Heavy fog",
+    "515": "Extremely dense fog",
+    "900": "Hot",
+    "901": "Cold",
+    "999": "Unknown",
 }
 
 
@@ -182,9 +184,9 @@ def format_forecast_date(raw_date, today=None):
     Normalize forecast dates to today/tomorrow/the day after tomorrow, or the day of the
     week plus the date
 
-    The API returns dates like 2026-10-24, and the web page writes 今天10月24日. If each
-    path used its own format, users could not tell that it is the same data, so one
-    format is used.
+    The API returns dates like 2026-10-24, and the web page writes "Today 24 Oct". If
+    each path used its own format, users could not tell that it is the same data, so one
+    format is used: "Today (Oct 24)".
     """
     if not raw_date:
         return raw_date
@@ -197,12 +199,12 @@ def format_forecast_date(raw_date, today=None):
         month = int(iso.group(2))
         day = int(iso.group(3))
     else:
-        found = re.search(r"(\d{1,2})月(\d{1,2})日", text)
-        if not found:
+        found = re.search(r"(\d{1,2})\s+([A-Z][a-z]{2})", text)
+        if not found or found.group(2) not in MONTH_NAMES:
             return text
         year = today.year
-        month = int(found.group(1))
-        day = int(found.group(2))
+        month = MONTH_NAMES.index(found.group(2)) + 1
+        day = int(found.group(1))
 
     try:
         date_value = datetime.date(year, month, day)
@@ -219,30 +221,27 @@ def format_forecast_date(raw_date, today=None):
 
     delta = (date_value - today).days
     if delta == 0:
-        prefix = "今天"
+        prefix = "Today"
     elif delta == 1:
-        prefix = "明天"
+        prefix = "Tomorrow"
     elif delta == 2:
-        prefix = "后天"
+        prefix = "Day after tomorrow"
     else:
         prefix = WEEKDAY_NAMES[date_value.weekday()]
-    return f"{prefix}{month}月{day}日"
+    return f"{prefix} ({MONTH_NAMES[month - 1]} {day})"
 
 
 def normalize_unit(value):
-    """Convert unit symbols to Chinese units. Unknown ones are returned unchanged"""
+    """Separate the number and unit as in the API report: 9km becomes 9 km, and 13°
+    becomes 13℃. Other text is returned unchanged"""
     if value is None:
         return None
     text = str(value).strip()
-    if not text:
-        return text
-    matched = re.fullmatch(r"(.+?)([a-zA-Z°℃/]+)", text)
+    matched = re.fullmatch(r"(-?\d+(?:\.\d+)?)\s*(km|mm|hPa|°)", text)
     if not matched:
         return text
-    unit = matched.group(2).lower()
-    if unit not in UNIT_NAMES:
-        return text
-    return f"{matched.group(1)}{UNIT_NAMES[unit]}"
+    number, unit = matched.groups()
+    return f"{number}℃" if unit == "°" else f"{number} {unit}"
 
 
 def normalize_temperature(value):
@@ -254,13 +253,16 @@ def normalize_temperature(value):
 
 
 def normalize_wind_scale(value):
-    """Normalize wind force to a form with a unit, such as 3级"""
+    """Normalize wind force to a form with a unit, such as level 3"""
     if value is None:
         return None
     text = str(value).strip()
-    if not text or text.endswith("级"):
-        return text
-    return f"{text}级"
+    return f"level {text}" if text else text
+
+
+def english_page_url(url):
+    """Address of the English version of a QWeather web page"""
+    return re.sub(r"(qweather\.com)/weather/", r"\1/en/weather/", url, count=1)
 
 
 async def fetch_city_info(location, api_key, api_host):
@@ -272,7 +274,7 @@ async def fetch_city_info(location, api_key, api_host):
                 params={
                     "key": api_key,
                     "location": location,
-                    "lang": "zh",
+                    "lang": "en",
                     "number": 1,
                 },
                 headers=HEADERS,
@@ -304,7 +306,7 @@ async def fetch_weather_data(city_info, api_key, api_host):
         return None
 
     base_url = f"https://{api_host}/v7/weather"
-    params = {"key": api_key, "location": location_id, "lang": "zh"}
+    params = {"key": api_key, "location": location_id, "lang": "en"}
 
     async def request(client, endpoint):
         response = await client.get(f"{base_url}/{endpoint}", params=params, headers=HEADERS)
@@ -341,51 +343,51 @@ def format_weather_report(
     data_updated_at=None,
 ):
     """Both paths use the same report template, so dates and units match"""
-    weather_report = f"您查询的位置是：{city_name}\n\n当前天气: {current_text}\n"
+    weather_report = f"Location: {city_name}\n\nCurrent weather: {current_text}\n"
     if observed_at:
-        weather_report += f"观测时间：{observed_at}\n"
+        weather_report += f"Observed at: {observed_at}\n"
     elif data_updated_at:
         # The top-level one is when the API data was updated, not the observation time,
         # so the label must say so
-        weather_report += f"数据更新时间：{data_updated_at}\n"
+        weather_report += f"Data updated at: {data_updated_at}\n"
 
     if current_basic:
-        weather_report += "详细参数：\n"
+        weather_report += "Details:\n"
         weather_report += "".join(
             f"  · {key}: {value}\n" for key, value in current_basic.items()
         )
 
-    weather_report += "\n未来7天预报：\n"
+    weather_report += "\nForecast for the next 7 days:\n"
     weather_report += "".join(
-        f"{date}: {weather}，气温 {low}~{high}℃\n"
+        f"{date}: {weather}, {low}~{high}℃\n"
         for date, weather, high, low in temps_list
     )
-    weather_report += "\n（如需某一天的具体天气，请告诉我日期）"
+    weather_report += "\n(For the weather on a specific day, tell me the date)"
     return weather_report
 
 
 def build_weather_report(city_info, now_data, daily_data):
-    city_name = city_info.get("name") or city_info.get("adm2") or "未知位置"
+    city_name = city_info.get("name") or city_info.get("adm2") or "Unknown location"
     now = now_data.get("now", {})
 
     current_basic = {
-        "温度": f"{now['temp']}℃" if now.get("temp") is not None else None,
-        "体感温度": f"{now['feelsLike']}℃" if now.get("feelsLike") is not None else None,
-        "湿度": f"{now['humidity']}%" if now.get("humidity") is not None else None,
-        "风向": now.get("windDir"),
-        "风力": normalize_wind_scale(now.get("windScale")),
-        "能见度": f"{now['vis']}公里" if now.get("vis") is not None else None,
-        "气压": f"{now['pressure']}百帕" if now.get("pressure") is not None else None,
-        "降水量": f"{now['precip']}毫米" if now.get("precip") is not None else None,
+        "Temperature": f"{now['temp']}℃" if now.get("temp") is not None else None,
+        "Feels like": f"{now['feelsLike']}℃" if now.get("feelsLike") is not None else None,
+        "Humidity": f"{now['humidity']}%" if now.get("humidity") is not None else None,
+        "Wind direction": now.get("windDir"),
+        "Wind force": normalize_wind_scale(now.get("windScale")),
+        "Visibility": f"{now['vis']} km" if now.get("vis") is not None else None,
+        "Pressure": f"{now['pressure']} hPa" if now.get("pressure") is not None else None,
+        "Precipitation": f"{now['precip']} mm" if now.get("precip") is not None else None,
     }
     current_basic = {key: value for key, value in current_basic.items() if value}
 
     temps_list = []
     for item in daily_data.get("daily", [])[:7]:
-        date = format_forecast_date(item.get("fxDate") or "未知日期")
-        weather = item.get("textDay") or WEATHER_CODE_MAP.get(item.get("iconDay"), "未知")
-        high = normalize_temperature(item.get("tempMax")) or "未知"
-        low = normalize_temperature(item.get("tempMin")) or "未知"
+        date = format_forecast_date(item.get("fxDate") or "Unknown date")
+        weather = item.get("textDay") or WEATHER_CODE_MAP.get(item.get("iconDay"), "Unknown")
+        high = normalize_temperature(item.get("tempMax")) or "Unknown"
+        low = normalize_temperature(item.get("tempMin")) or "Unknown"
         temps_list.append((date, weather, high, low))
 
     # The observation time is in now.obsTime. The top-level update time is used only if
@@ -395,7 +397,7 @@ def build_weather_report(city_info, now_data, daily_data):
     data_updated_at = format_observation_time(now_data.get("updateTime"))
     return format_weather_report(
         city_name,
-        now.get("text", "未知"),
+        now.get("text", "Unknown"),
         current_basic,
         temps_list,
         observed_at,
@@ -434,20 +436,25 @@ def parse_weather_info(soup):
 
     current_abstract = soup.select_one(".c-city-weather-current .current-abstract")
     current_abstract = (
-        current_abstract.get_text(strip=True) if current_abstract else "未知"
+        " ".join(current_abstract.get_text().split()) if current_abstract else "Unknown"
     )
 
     current_basic = {}
     for item in soup.select(
         ".c-city-weather-current .current-basic .current-basic___item"
     ):
-        parts = item.get_text(strip=True, separator=" ").split(" ")
+        text = item.get_text(strip=True, separator=" ")
+        if text.endswith(" UV"):
+            current_basic["UV"] = text[: -len(" UV")]
+            continue
+        parts = text.split(" ", 1)
         if len(parts) == 2:
-            key, value = parts[1], parts[0]
-            # Wind direction and force are in one item. Split them to match the API
-            if key.endswith("风") and value.endswith("级"):
-                current_basic["风向"] = key
-                current_basic["风力"] = value
+            value, key = parts
+            # Wind speed and direction are in one item, such as "11KM/H N"
+            wind_speed = re.fullmatch(r"(\d+(?:\.\d+)?)km/h", value, re.IGNORECASE)
+            if wind_speed:
+                current_basic["Wind direction"] = key
+                current_basic["Wind speed"] = f"{wind_speed.group(1)} km/h"
                 continue
             key = ITEM_NAMES.get(key, key)
             value = normalize_unit(value)
@@ -474,15 +481,15 @@ def parse_weather_info(soup):
             logger.bind(tag=TAG).warning("Failed to parse the weather web page: a forecast row icon has no address")
             return None
         weather_code = icon_src.split("/")[-1].split(".")[0]
-        weather = WEATHER_CODE_MAP.get(weather_code, "未知")
+        weather = WEATHER_CODE_MAP.get(weather_code, "Unknown")
         temps = [span.get_text(strip=True) for span in row.select(".tmp-cont .temp")]
         high_temp, low_temp = (temps[0], temps[-1]) if len(temps) >= 2 else (None, None)
         temps_list.append(
             (
-                format_forecast_date(date_element.get_text(strip=True)),
+                format_forecast_date(date_element.get_text(" ", strip=True)),
                 weather,
-                normalize_temperature(high_temp) or "未知",
-                normalize_temperature(low_temp) or "未知",
+                normalize_temperature(high_temp) or "Unknown",
+                normalize_temperature(low_temp) or "Unknown",
             )
         )
 
@@ -494,13 +501,13 @@ def parse_weather_info(soup):
 
 
 @register_function("get_weather", GET_WEATHER_FUNCTION_DESC, ToolType.SYSTEM_CTL)
-async def get_weather(conn: "ConnectionHandler", location: str = None, lang: str = "zh_CN"):
+async def get_weather(conn: "ConnectionHandler", location: str = None, lang: str = "en_US"):
     from core.utils.cache.manager import cache_manager, CacheType
 
     weather_config = conn.config.get("plugins", {}).get("get_weather", {})
     api_key = str(weather_config.get("api_key") or "").strip()
     api_host = str(weather_config.get("api_host") or "").strip()
-    default_location = weather_config.get("default_location", "广州")
+    default_location = weather_config.get("default_location", "Guangzhou")
     client_ip = conn.client_ip
 
     # Without credentials no data can be fetched, so tell the user to apply for them
@@ -557,7 +564,7 @@ async def get_weather(conn: "ConnectionHandler", location: str = None, lang: str
     # Not cached, so get live weather data
     city_info = await fetch_city_info(location, api_key, api_host)
     if not city_info:
-        message = f"暂时查不到 {location} 的天气（城市未找到或天气服务不可用），请稍后再试"
+        message = f"The weather for {location} is not available right now (the city was not found or the weather service is down). Please try again later"
         cache_manager.set(
             CacheType.WEATHER, failure_cache_key, message, ttl=WEATHER_FAILURE_TTL
         )
@@ -567,10 +574,10 @@ async def get_weather(conn: "ConnectionHandler", location: str = None, lang: str
         weather_report = build_weather_report(city_info, *weather_data)
     else:
         fx_link = city_info.get("fxLink")
-        soup = await fetch_weather_page(fx_link) if fx_link else None
+        soup = await fetch_weather_page(english_page_url(fx_link)) if fx_link else None
         parsed = parse_weather_info(soup)
         if not parsed:
-            message = "暂时查不到天气数据，请稍后再试"
+            message = "No weather data is available right now. Please try again later"
             cache_manager.set(
                 CacheType.WEATHER, failure_cache_key, message, ttl=WEATHER_FAILURE_TTL
             )
