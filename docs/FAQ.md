@@ -102,12 +102,12 @@ VAD:
 
 Set the language to `Auto`. Xiaozhi then follows you when you switch languages, even within one conversation.
 
-- **Console**: open `Config Role` for the agent, choose `Auto` under `Select Language`, and save. Then restart the device. The voice list shows only the voices marked as multilingual, such as `EdgeTTS female - Ava`. New agents start with `Auto` if they use Ava, which is the default voice. Existing agents keep their language.
+- **Console**: open `Config Role` for the agent, choose `Auto` under `Select Language`, and save. Then restart the device. The voice list then shows only voices that speak many languages: Ava, Emma, and Brian for Edge TTS, and the voices of OpenAI, MiniMax, CosyVoice (SiliconFlow), GPT-SoVITS, and FishSpeech. If the list has no `Auto`, the voices of that service speak only one or two languages. New agents start with `Auto` if they use Ava, which is the default voice. Existing agents keep their language.
 - **Configuration file**: set `language: Auto` under the TTS you use in `config.yaml`. It is already set for `EdgeTTS`.
 
 Two other parts also need to support the languages you speak:
 
-- **Voice**: a voice made for one language cannot read the others properly. If you know that a voice in the console speaks many languages, add `Auto` to its languages, for example `Auto, English`.
+- **Voice**: a voice made for one language cannot read the others properly, and some return no sound at all. If you know that a voice in the console speaks many languages, add `Auto` to its languages, for example `Auto, English`.
 - **Speech recognition**: the default FunASR (SenseVoice) recognizes Mandarin, Cantonese, English, Japanese, and Korean, and its `language` must stay `auto`. For other languages, use a service such as OpenAI speech recognition.
 
 ### 13. For more questions, contact us 💬

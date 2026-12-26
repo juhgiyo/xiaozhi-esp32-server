@@ -49,6 +49,7 @@ One PR per task. Confirm that a task has landed before starting the next.
 
 - [x] **6. Reply in the language the user speaks** (#14). Blocked by: 5
   - `Auto` as an output language, next to fixed languages. It is a language of the multilingual voices, so the web console and the mobile app need no changes
+  - Only voices that can speak many languages get `Auto`. Emma and Brian are new Edge voices
   - Default for new agents and for `EdgeTTS` in `config.yaml`. Existing agents keep their language
   - Text that the server sends in the role of the user, such as the closing prompt, must not change the language
   - The prompt cache takes the language into account
