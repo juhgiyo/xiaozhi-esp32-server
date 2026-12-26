@@ -16,8 +16,8 @@ class ASRProvider(AsyncHttpClientMixin, AliyunTokenMixin, ASRProviderBase):
     def __init__(self, config: dict, delete_audio_file: bool):
         super().__init__()
         self.interface_type = InterfaceType.NON_STREAM
-        """阿里云ASR初始化"""
-        # 新增空值判断逻辑
+        """Alibaba Cloud ASR initialization"""
+        # Added a check for empty values
         self.access_key_id = config.get("access_key_id")
         self.access_key_secret = config.get("access_key_secret")
 
@@ -36,7 +36,7 @@ class ASRProvider(AsyncHttpClientMixin, AliyunTokenMixin, ASRProviderBase):
         os.makedirs(self.output_dir, exist_ok=True)
 
     def _construct_request_url(self) -> str:
-        """构造请求URL，包含参数"""
+        """Build the request URL with parameters"""
         request = f"{self.base_url}?appkey={self.app_key}"
         request += f"&format={self.format}"
         request += f"&sample_rate={self.sample_rate}"
@@ -46,7 +46,7 @@ class ASRProvider(AsyncHttpClientMixin, AliyunTokenMixin, ASRProviderBase):
         return request
 
     async def _send_request(self, pcm_data: bytes) -> Optional[str]:
-        """发送请求到阿里云ASR服务"""
+        """Send a request to the Alibaba Cloud ASR service"""
         try:
             headers = {
                 "X-NLS-Token": self.token,
@@ -65,33 +65,33 @@ class ASRProvider(AsyncHttpClientMixin, AliyunTokenMixin, ASRProviderBase):
 
                 if status == 20000000:
                     result = body_json.get("result", "")
-                    logger.bind(tag=TAG).debug(f"ASR结果: {result}")
+                    logger.bind(tag=TAG).debug(f"ASR result: {result}")
                     return result
                 else:
-                    logger.bind(tag=TAG).error(f"ASR失败，状态码: {status}")
+                    logger.bind(tag=TAG).error(f"ASR failed, status code: {status}")
                     return None
 
             except ValueError:
-                logger.bind(tag=TAG).error("响应不是JSON格式")
+                logger.bind(tag=TAG).error("The response is not JSON")
                 return None
 
         except Exception as e:
-            logger.bind(tag=TAG).error(f"ASR请求失败: {e}", exc_info=True)
+            logger.bind(tag=TAG).error(f"ASR request failed: {e}", exc_info=True)
             return None
 
     async def speech_to_text(
         self, opus_data: List[bytes], session_id: str, artifacts=None
     ) -> Tuple[Optional[str], Optional[str]]:
-        """将语音数据转换为文本"""
+        """Convert speech data to text"""
         try:
             if artifacts is None:
                 return "", None
             if self.access_key_id and self.access_key_secret and (
                 not self.token or self._is_token_expired()
             ):
-                logger.bind(tag=TAG).warning("Token为空或已过期，正在自动刷新...")
+                logger.bind(tag=TAG).warning("Token is empty or expired, refreshing it...")
                 await self._refresh_token()
-            # 发送请求并获取文本
+            # Send the request and get the text
             text = await self._send_request(artifacts.pcm_bytes)
 
             if text:
@@ -100,7 +100,7 @@ class ASRProvider(AsyncHttpClientMixin, AliyunTokenMixin, ASRProviderBase):
             return "", artifacts.file_path
 
         except Exception as e:
-            logger.bind(tag=TAG).error(f"语音识别失败: {e}", exc_info=True)
+            logger.bind(tag=TAG).error(f"Speech recognition failed: {e}", exc_info=True)
             return "", None
 
     async def close(self):

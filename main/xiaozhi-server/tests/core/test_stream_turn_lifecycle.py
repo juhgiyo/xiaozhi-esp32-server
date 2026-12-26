@@ -49,7 +49,8 @@ def test_huoshan_encoding_callback_keeps_original_turn(resource_type, switch_tur
 
 
 def test_huoshan_start_session_cancels_monitor_before_reset():
-    """start_session 必须先停旧监听任务、再复位流状态，顺序不能反。"""
+    """start_session must stop the old listener task before it resets the streaming
+    state, in that order."""
     provider = huoshan.TTSProvider.__new__(huoshan.TTSProvider)
     provider.conn = SimpleNamespace(sentence_id="B", client_abort=False)
     provider.current_sentence_id = "A"
@@ -78,7 +79,8 @@ def test_huoshan_start_session_cancels_monitor_before_reset():
 
 
 def test_huoshan_reused_connection_restarts_monitor_task():
-    """ws 复用早返回也必须保证监听任务在跑，否则第二轮起无人 recv、全程无声。"""
+    """The early return when ws is reused must also make sure the listener task is
+    running, or nobody calls recv from the second turn on and there is no sound."""
     async def scenario():
         provider = huoshan.TTSProvider.__new__(huoshan.TTSProvider)
         provider.enable_ws_reuse = True
@@ -95,7 +97,7 @@ def test_huoshan_reused_connection_restarts_monitor_task():
         task = provider._monitor_task
         assert task is not None and not task.done()
 
-        # 已有存活监听任务时不得重复创建
+        # Must not create another listener task while one is alive
         existing = asyncio.create_task(fake_monitor())
         provider._monitor_task = existing
         await provider._ensure_connection()

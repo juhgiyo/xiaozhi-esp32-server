@@ -1,4 +1,5 @@
-"""hello 音频协商：只凭 format 是否为 pcm 切出帧方式，采样率/welcome 恒用 config 值"""
+"""hello audio negotiation: the frame format depends only on whether format is pcm. The
+sample rate and welcome always use the config values"""
 
 import asyncio
 import json
@@ -60,14 +61,15 @@ def _hello(conn, audio_params):
     "declared, expected_format, encoder_synced",
     [
         ("pcm", "pcm", True),
-        ("PCM", "pcm", True),  # 大小写归一化
+        ("PCM", "pcm", True),  # Upper and lower case are normalized
         ("opus", "opus", False),
-        ("mp3", "opus", False),  # 未知格式不动作，保持默认
+        ("mp3", "opus", False),  # An unknown format changes nothing and keeps the default
         (None, "opus", False),
     ],
 )
 def test_only_pcm_switches_format_and_syncs_encoder(declared, expected_format, encoder_synced):
-    """默认已是 opus（connection.__init__），仅 pcm 需要切换并同步 TTS 编码器"""
+    """The default is already opus (connection.__init__), so only pcm needs switching
+    and updating the TTS encoder"""
     tts = Mock()
     conn = _make_conn(tts=tts)
     _hello(conn, {"format": declared})
@@ -77,7 +79,8 @@ def test_only_pcm_switches_format_and_syncs_encoder(declared, expected_format, e
 
 
 def test_config_is_single_source_of_truth():
-    """hello 只读 config：pcm 协商回显 format=pcm，采样率恒为 config 值，客户端声明不入状态"""
+    """hello only reads config: pcm negotiation echoes format=pcm, the sample rate is
+    always the config value, and what the client declares is not stored"""
     conn = _make_conn(sample_rate=24000)
     original_audio_params = conn.welcome_msg["audio_params"]
     _hello(conn, {"format": "pcm", "sample_rate": 48000})
@@ -85,12 +88,13 @@ def test_config_is_single_source_of_truth():
     sent = json.loads(conn.websocket.sent[-1])
     assert sent["audio_params"] == {"format": "pcm", "sample_rate": 24000}
     assert conn.sample_rate == 24000
-    # 回显走顶层替换，不污染 welcome_msg 原引用的嵌套对象
+    # The echo replaces only the top level and does not change nested objects of the
+    # original welcome_msg
     assert original_audio_params == {"format": "opus", "sample_rate": 24000}
 
 
 def test_opus_welcome_echoes_config_value():
-    """opus 场景 welcome 仍回显 config 原值"""
+    """With opus, welcome still echoes the original config values"""
     conn = _make_conn(sample_rate=24000)
     _hello(conn, {"format": "opus", "sample_rate": 48000})
 
@@ -99,14 +103,15 @@ def test_opus_welcome_echoes_config_value():
 
 
 def test_consecutive_connections_no_cross_talk():
-    """先 pcm 后 opus 两个连接，第二个 welcome 仍回显 config 原值（不串扰）"""
+    """Two connections, first pcm then opus: the second welcome still echoes the
+    original config values (no cross-talk)"""
     shared_audio_params = {"format": "opus", "sample_rate": 24000}
 
     conn1 = _make_conn()
     conn1.welcome_msg = {**conn1.welcome_msg, "audio_params": shared_audio_params}
     _hello(conn1, {"format": "pcm"})
     assert json.loads(conn1.websocket.sent[-1])["audio_params"]["format"] == "pcm"
-    # 顶层替换不得污染共享的嵌套对象
+    # Top-level replacement must not change shared nested objects
     assert shared_audio_params == {"format": "opus", "sample_rate": 24000}
 
     conn2 = _make_conn()
@@ -119,14 +124,15 @@ def test_consecutive_connections_no_cross_talk():
 @pytest.mark.parametrize(
     "tts_state, expect_sync",
     [
-        (None, False),  # hello 先于组件初始化
-        (SimpleNamespace(conn=None, ensure_encoder=Mock()), False),  # tts 已赋值、open 未跑的中间态
-        (Mock(), True),  # open_audio_channels 已绑定 conn
+        (None, False),  # hello arrives before the components are initialized
+        (SimpleNamespace(conn=None, ensure_encoder=Mock()), False),  # In-between state: tts is assigned but open has not run
+        (Mock(), True),  # open_audio_channels has bound conn
     ],
     ids=["no-tts", "unbound-tts", "bound-tts"],
 )
 def test_encoder_sync_requires_bound_tts(tts_state, expect_sync):
-    """中间态跳过，由 open_audio_channels 按协商格式建编码器"""
+    """The in-between state is skipped, and open_audio_channels creates the encoder in
+    the negotiated format"""
     conn = _make_conn(tts=tts_state)
     _hello(conn, {"format": "pcm"})
 

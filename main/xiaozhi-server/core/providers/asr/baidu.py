@@ -29,28 +29,28 @@ class ASRProvider(ASRProviderBase):
         self.client.setConnectionTimeoutInMillis(5000)
         self.client.setSocketTimeoutInMillis(20000)
 
-        # 确保输出目录存在
+        # Make sure the output directory exists
         os.makedirs(self.output_dir, exist_ok=True)
 
     async def speech_to_text(
         self, opus_data: List[bytes], session_id: str, artifacts=None
     ) -> Tuple[Optional[str], Optional[str]]:
-        """将语音数据转换为文本"""
+        """Convert speech data to text"""
         if not opus_data:
-            logger.bind(tag=TAG).warning("音频数据为空！")
+            logger.bind(tag=TAG).warning("The audio data is empty!")
             return None, None
 
         try:
-            # 检查配置是否已设置
+            # Check whether the configuration is set
             if not self.app_id or not self.api_key or not self.secret_key:
-                logger.bind(tag=TAG).error("百度语音识别配置未设置，无法进行识别")
+                logger.bind(tag=TAG).error("Baidu speech recognition is not configured, cannot recognize speech")
                 return None, None
 
             if artifacts is None:
                 return "", None
 
             start_time = time.time()
-            # 识别本地文件
+            # Recognize a local file
             result = await run_in_io_pool(
                 self.client.asr,
                 artifacts.pcm_bytes,
@@ -61,16 +61,16 @@ class ASRProvider(ASRProviderBase):
 
             if result and result["err_no"] == 0:
                 logger.bind(tag=TAG).debug(
-                    f"百度语音识别耗时: {time.time() - start_time:.3f}s | 结果: {result}"
+                    f"Baidu speech recognition took: {time.time() - start_time:.3f}s | result: {result}"
                 )
                 result = result["result"][0]
                 return result, artifacts.file_path
             else:
                 raise Exception(
-                    f"百度语音识别失败，错误码: {result['err_no']}，错误信息: {result['err_msg']}"
+                    f"Baidu speech recognition failed, error code: {result['err_no']}, error message: {result['err_msg']}"
                 )
                 return None, artifacts.file_path
 
         except Exception as e:
-            logger.bind(tag=TAG).error(f"处理音频时发生错误！{e}", exc_info=True)
+            logger.bind(tag=TAG).error(f"Error while processing audio! {e}", exc_info=True)
             return None, None

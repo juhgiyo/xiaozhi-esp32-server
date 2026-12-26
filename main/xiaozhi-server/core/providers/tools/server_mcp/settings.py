@@ -1,4 +1,5 @@
-"""本机共享 MCP 服务配置。文件不存在表示未配置，损坏不是空目录。"""
+"""Shared MCP service configuration on this machine. A missing file means not
+configured. A corrupted file is not an empty catalog."""
 import json
 from pathlib import Path
 

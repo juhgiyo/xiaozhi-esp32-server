@@ -1,4 +1,5 @@
-"""MCP 接入点 tools/call 通过 _meta 携带说话人，不改工具参数。"""
+"""MCP access point tools/call carries the speaker in _meta and does not change the tool
+arguments."""
 import json
 
 import pytest
@@ -29,13 +30,13 @@ def test_forwarding_defaults_on_and_can_be_disabled():
     assert should_forward_speaker({}) is True
     assert should_forward_speaker({"mcp_forward_speaker": True}) is True
     assert should_forward_speaker({"mcp_forward_speaker": False}) is False
-    # 字符串 false 可关闭；空值视为缺省开启
+    # The string false turns it off. An empty value counts as the default, on
     assert should_forward_speaker({"mcp_forward_speaker": "false"}) is False
     assert should_forward_speaker({"mcp_forward_speaker": "False"}) is False
     assert should_forward_speaker({"mcp_forward_speaker": "0"}) is False
     assert should_forward_speaker({"mcp_forward_speaker": "true"}) is True
     assert should_forward_speaker({"mcp_forward_speaker": None}) is True
-    # 空串按关闭处理，与 manager-api 的 Boolean.parseBoolean("") 一致
+    # An empty string counts as off, the same as Boolean.parseBoolean("") in manager-api
     assert should_forward_speaker({"mcp_forward_speaker": ""}) is False
 
 
@@ -60,7 +61,8 @@ def test_payload_without_meta_matches_previous_shape():
 
 
 class _Client:
-    # 忠实模拟 MCPEndpointClient：禁用策略经 name_mapping 还原原始名
+    # Faithfully simulates MCPEndpointClient: the disable policy restores original names
+    # through name_mapping
     name_mapping = {}
 
     async def is_ready(self):
@@ -145,7 +147,7 @@ async def test_executor_omits_meta_for_unknown_speaker(monkeypatch):
 
 @pytest.mark.asyncio
 async def test_executor_reads_snapshot_not_conn_state(monkeypatch):
-    """meta 取自快照，不受连接态影响。"""
+    """meta comes from the snapshot and is not affected by the connection state."""
     from core.providers.tools.mcp_endpoint import mcp_endpoint_executor as executor_mod
 
     captured = {}
@@ -156,7 +158,8 @@ async def test_executor_reads_snapshot_not_conn_state(monkeypatch):
 
     monkeypatch.setattr(executor_mod, "call_mcp_endpoint_tool", fake_call)
     conn = _Conn()
-    # 模拟并发场景：连接态已被下一轮覆盖成另一个人，meta 仍必须取自快照
+    # Simulates concurrency: the next turn has already set the connection state to
+    # someone else, but meta must still come from the snapshot
     conn.current_speaker = "旧说话人"
     await executor_mod.MCPEndpointExecutor(conn).execute(
         conn,

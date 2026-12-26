@@ -10,50 +10,50 @@ logger = setup_logging()
 
 punctuation_set = {
     "，",
-    ",",  # 中文逗号 + 英文逗号
+    ",",  # Chinese comma + English comma
     "。",
-    ".",  # 中文句号 + 英文句号
+    ".",  # Chinese period + English period
     "！",
-    "!",  # 中文感叹号 + 英文感叹号
+    "!",  # Chinese exclamation mark + English exclamation mark
     "“",
     "”",
-    '"',  # 中文双引号 + 英文引号
+    '"',  # Chinese double quotation marks + English quotation mark
     "：",
-    ":",  # 中文冒号 + 英文冒号
+    ":",  # Chinese colon + English colon
     "-",
-    "－",  # 英文连字符 + 中文全角横线
-    "、",  # 中文顿号
+    "－",  # English hyphen + Chinese full-width dash
+    "、",  # Chinese enumeration comma
     "[",
-    "]",  # 方括号
+    "]",  # Square brackets
     "【",
-    "】",  # 中文方括号
-    "~",  # 波浪号
+    "】",  # Chinese square brackets
+    "~",  # Tilde
 }
 
 def create_instance(class_name, *args, **kwargs):
-    # 创建TTS实例
+    # Create a TTS instance
     if os.path.exists(os.path.join('core', 'providers', 'tts', f'{class_name}.py')):
         lib_name = f'core.providers.tts.{class_name}'
         if lib_name not in sys.modules:
             sys.modules[lib_name] = importlib.import_module(f'{lib_name}')
         return sys.modules[lib_name].TTSProvider(*args, **kwargs)
 
-    raise ValueError(f"不支持的TTS类型: {class_name}，请检查该配置的type是否设置正确")
+    raise ValueError(f"Unsupported TTS type: {class_name}. Check that type is set correctly in its configuration")
 
 
 class MarkdownCleaner:
     """
-    封装 Markdown 清理逻辑：直接用 MarkdownCleaner.clean_markdown(text) 即可
+    Wraps the Markdown cleanup: just call MarkdownCleaner.clean_markdown(text)
     """
-    # 公式字符
+    # Formula characters
     NORMAL_FORMULA_CHARS = re.compile(r'[a-zA-Z\\^_{}\+\-\(\)\[\]=]')
 
     @staticmethod
     def _replace_inline_dollar(m: re.Match) -> str:
         """
-        只要捕获到完整的 "$...$":
-          - 如果内部有典型公式字符 => 去掉两侧 $
-          - 否则 (纯数字/货币等) => 保留 "$...$"
+        When a complete "$...$" is matched:
+          - if it contains typical formula characters => remove the $ on both sides
+          - otherwise (plain numbers, currency, and so on) => keep "$...$" as is
         """
         content = m.group(1)
         if MarkdownCleaner.NORMAL_FORMULA_CHARS.search(content):
@@ -64,7 +64,7 @@ class MarkdownCleaner:
     @staticmethod
     def _replace_table_block(match: re.Match) -> str:
         """
-        当匹配到一个整段表格块时，回调该函数。
+        Called back when a whole table block is matched.
         """
         block_text = match.group('table_block')
         lines = block_text.strip('\n').split('\n')
@@ -86,7 +86,7 @@ class MarkdownCleaner:
 
         lines_for_tts = []
         if len(parsed_table) == 1:
-            # 只有一行
+            # Only one row
             only_line_str = ", ".join(parsed_table[0])
             lines_for_tts.append(f"单行表格：{only_line_str}")
         else:
@@ -104,9 +104,11 @@ class MarkdownCleaner:
 
     @staticmethod
     def _replace_emphasis(m: re.Match) -> str:
-        """* 斜体：内容是 ASCII 词字符/数字/运算符且左侧紧贴 ASCII 词字符时保留标记。
+        """* italics: keep the markers if the content is ASCII word characters, digits,
+        or operators, and an ASCII word character is directly to the left.
 
-        内容判定区分乘法与强调，左侧判定区分词内与独立强调。
+        The content check tells multiplication from emphasis. The left check tells
+        markers inside a word from separate emphasis.
         """
         before = m.string[m.start() - 1] if m.start() > 0 else ""
         if not (before.isascii() and before.isalnum()):
@@ -117,7 +119,8 @@ class MarkdownCleaner:
 
     @staticmethod
     def _replace_underscore(m: re.Match) -> str:
-        """_ 斜体：词内不生效（CommonMark），任一侧紧贴 ASCII 词字符即保留标记。"""
+        """_ italics: not applied inside words (CommonMark), so keep the markers if an
+        ASCII word character touches either side."""
         before = m.string[m.start() - 1] if m.start() > 0 else ""
         after = m.string[m.end()] if m.end() < len(m.string) else ""
         before_word = before.isascii() and before.isalnum()
@@ -128,84 +131,88 @@ class MarkdownCleaner:
 
     @staticmethod
     def _replace_lone_marker(m: re.Match) -> str:
-        """落单的 ** ：左侧是词字符或参数列表分隔符时保留（幂运算/解包），否则剥掉。"""
+        """Unpaired ** : keep it if a word character or an argument separator is to the
+        left (exponentiation or unpacking), otherwise remove it."""
         before = m.string[m.start() - 1] if m.start() > 0 else ""
         if before and (before.isascii() and before.isalnum() or before in "(,"):
             return m.group(0)
         return ""
 
-    # 预编译所有正则表达式（按执行频率排序）
-    # replace_xxx 的静态方法必须定义在此列表之前，列表里统一取 __func__
+    # All regular expressions are precompiled (ordered by how often they run)
+    # The static replace_xxx methods must be defined before this list, which takes their
+    # __func__
     REGEXES = [
-        (re.compile(r'```.*?```', re.DOTALL), ''),  # 代码块
-        (re.compile(r'^#+\s*', re.MULTILINE), ''),  # 标题
-        # 粗体
+        (re.compile(r'```.*?```', re.DOTALL), ''),  # Code blocks
+        (re.compile(r'^#+\s*', re.MULTILINE), ''),  # Headings
+        # Bold
         (re.compile(r'\*\*(?=\S)(.+?)(?<=\S)\*\*'), r'\1'),
         (re.compile(r'__(?=\S)(.+?)(?<=\S)__'), r'\1'),
-        # 千分位分组符（1_000_000 -> 1000000），整段数字须独立于标识符
+        # Digit group separators (1_000_000 -> 1000000). The whole number must be
+        # separate from identifiers
         (re.compile(r'(?<![A-Za-z_])\d+(?:_\d{3})+(?![\dA-Za-z_])'), lambda m: m.group(0).replace("_", "")),
-        # 斜体 * 和 _，内容允许内部空白
+        # Italics with * and _, where the content may contain spaces
         (re.compile(r'(?<!\*)\*(?!\*)(?=\S)((?:[^*\s]|[ \t])+?)(?<=\S)\*'), _replace_emphasis.__func__),
         (re.compile(r'(?<!_)_(?!_)(?=\S)((?:[^_\s]|[ \t])+?)(?<=\S)_'), _replace_underscore.__func__),
-        (re.compile(r'!\[.*?\]\(.*?\)'), ''),  # 图片
-        (re.compile(r'\[(.*?)\]\(.*?\)'), r'\1'),  # 链接
-        (re.compile(r'^\s*>+\s*', re.MULTILINE), ''),  # 引用
+        (re.compile(r'!\[.*?\]\(.*?\)'), ''),  # Images
+        (re.compile(r'\[(.*?)\]\(.*?\)'), r'\1'),  # Links
+        (re.compile(r'^\s*>+\s*', re.MULTILINE), ''),  # Quotes
         (
             re.compile(r'(?P<table_block>(?:^[^\n]*\|[^\n]*\n)+)', re.MULTILINE),
             _replace_table_block.__func__
         ),
-        # 列表，排除 ** 形态
+        # Lists, excluding the ** form
         (re.compile(r'^\s*(?!\*\*)[*+-]\s*', re.MULTILINE), '- '),
-        # 落单的 **
+        # Unpaired **
         (re.compile(r'\*\*'), _replace_lone_marker.__func__),
-        (re.compile(r'\$\$.*?\$\$', re.DOTALL), ''),  # 块级公式
+        (re.compile(r'\$\$.*?\$\$', re.DOTALL), ''),  # Block formulas
         (
             re.compile(r'(?<![A-Za-z0-9])\$([^\n$]+)\$(?![A-Za-z0-9])'),
             _replace_inline_dollar.__func__
         ),
-        (re.compile(r'\n{2,}'), '\n'),  # 多余空行
+        (re.compile(r'\n{2,}'), '\n'),  # Extra blank lines
     ]
 
     @staticmethod
     def clean_markdown(text: str) -> str:
         """
-        主入口方法：依序执行所有正则，移除或替换 Markdown 元素
+        Main entry point: runs all regular expressions in order to remove or replace
+        Markdown
         """
         for regex, replacement in MarkdownCleaner.REGEXES:
             text = regex.sub(replacement, text)
 
-        # 去除emoji表情
+        # Remove emoji
         text = check_emoji(text)
 
-        # 检查文本是否全为英文和基本标点符号
+        # Check whether the text is all English and basic punctuation
         if text and all((c.isascii() or c.isspace() or c in punctuation_set) for c in text):
-            # 保留原始空格，直接返回
+            # Keep the original spaces and return directly
             return text
 
         return text.strip()
 
 def convert_percentage_to_range(percentage, min_val, max_val, base_val=None):
     """
-    将百分比(-100~100)转换为指定范围的值
+    Convert a percentage (-100 to 100) to a value in the given range
 
     Args:
-        percentage: 百分比值 (-100 到 100)
-        min_val: 目标范围最小值
-        max_val: 目标范围最大值
-        base_val: 基准值（可选，默认为范围中点）
+        percentage: percentage (-100 to 100)
+        min_val: minimum of the target range
+        max_val: maximum of the target range
+        base_val: base value (optional, the middle of the range by default)
 
     Returns:
-        转换后的值
+        The converted value
     """
     percentage, min_val, max_val = float(percentage), float(min_val), float(max_val)
     base_val = float(base_val) if base_val is not None else (min_val + max_val) / 2
 
     if percentage < 0:
-        # 负百分比：从 base_val 向 min_val 线性插值
+        # Negative percentage: interpolate linearly from base_val to min_val
         result = base_val + (base_val - min_val) * (percentage / 100)
     else:
-        # 正百分比：从 base_val 向 max_val 线性插值
+        # Positive percentage: interpolate linearly from base_val to max_val
         result = base_val + (max_val - base_val) * (percentage / 100)
 
-    # 确保结果在有效范围内
+    # Make sure the result is within the range
     return max(min_val, min(max_val, result))

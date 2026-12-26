@@ -1,4 +1,5 @@
-"""ASR 未就绪（内存不足）时，连接初始化不能中断其余组件。"""
+"""When ASR is not ready (out of memory), connection initialization must not stop the
+other components."""
 import asyncio
 import json
 
@@ -57,7 +58,8 @@ calls = []
 
 
 def test_asr_unavailable_keeps_other_components(monkeypatch):
-    """ASR 建不出来时跳过识别相关步骤，记忆/意图/上报照常初始化"""
+    """If ASR cannot be created, skip the recognition steps and still initialize
+    memory/intent/reporting"""
     calls.clear()
     conn = _conn()
     monkeypatch.setattr(connection_module, "build_module_string", lambda *a: "")
@@ -73,7 +75,7 @@ def test_asr_unavailable_keeps_other_components(monkeypatch):
     assert conn.asr is None
     assert conn._asr_ready is False
     assert conn._asr_load_failed is True
-    assert "ASR 未就绪" in conn.logger.error_msg
+    assert "ASR is not ready" in conn.logger.error_msg
     assert "_initialize_voiceprint" not in calls
     assert "_initialize_memory" in calls
     assert "_init_report_threads" in calls
@@ -81,12 +83,13 @@ def test_asr_unavailable_keeps_other_components(monkeypatch):
 
 
 def test_asr_init_exception_marks_failed(monkeypatch):
-    """ASR 构造抛异常（如 type 写错）也按不可用降级，不能让连接静默哑掉"""
+    """An exception while creating ASR (such as a wrong type) also counts as
+    unavailable. The connection must not go silent"""
     calls.clear()
     conn = _conn()
 
     def _boom():
-        raise ValueError("不支持的ASR类型: fun_locl")
+        raise ValueError("Unsupported ASR type: fun_locl")
 
     conn._initialize_asr = _boom
     monkeypatch.setattr(connection_module, "build_module_string", lambda *a: "")
@@ -102,13 +105,14 @@ def test_asr_init_exception_marks_failed(monkeypatch):
     assert conn.asr is None
     assert conn._asr_ready is False
     assert conn._asr_load_failed is True
-    assert "ASR 未就绪" in conn.logger.error_msg
+    assert "ASR is not ready" in conn.logger.error_msg
     assert "_initialize_memory" in calls
     conn.loop.close()
 
 
 def test_ready_is_set_after_consumer_channel_opened(monkeypatch):
-    """ready 必须在消费线程排上之后置位，否则队列会先按不设上限的方式收帧"""
+    """ready must be set after the consumer thread is scheduled, or the queue accepts
+    frames without a limit first"""
     order = []
 
     class _Asr:
@@ -154,7 +158,8 @@ class _Ws:
 
 
 def test_notice_asr_unavailable_reaches_device():
-    """ASR 不可用时下发一条 assistant 文本，且不触发 tts start/stop（否则手动机型回 Idle 会清屏）"""
+    """When ASR is unavailable, send one assistant text without triggering tts
+    start/stop (or push-to-talk devices clear the screen when they return to Idle)"""
     conn = ConnectionHandler.__new__(ConnectionHandler)
     conn.websocket = _Ws()
     conn.session_id = "sid"
@@ -174,7 +179,8 @@ def test_notice_asr_unavailable_reaches_device():
 
 
 def _pending_conn(failed):
-    """构造一条 ASR 为 None 的连接；failed 区分「已判定失败」与「仍在加载」"""
+    """Build a connection where ASR is None. failed tells a known failure from one that
+    is still loading."""
     conn = ConnectionHandler.__new__(ConnectionHandler)
     conn.websocket = _Ws()
     conn.session_id = "sid"
@@ -190,7 +196,8 @@ def _pending_conn(failed):
 
 
 def test_pending_stop_notice_sent_after_device_idle():
-    """按键松手时设备已回 Idle，此时补发的提示才不会被清屏带走"""
+    """The device is already Idle when the button is released, so a message sent then is
+    not cleared from the screen"""
     from core.handle.textHandler.listenMessageHandler import ListenTextMessageHandler
 
     conn = _pending_conn(failed=True)
@@ -204,7 +211,8 @@ def test_pending_stop_notice_sent_after_device_idle():
 
 
 def test_loading_asr_keeps_stop_without_notice():
-    """仍在加载时只记 pending：稍后识别成功，不能先说「不可用」"""
+    """While still loading, only record pending: recognition may succeed later, so do
+    not say "unavailable" yet"""
     from core.handle.textHandler.listenMessageHandler import ListenTextMessageHandler
 
     conn = _pending_conn(failed=False)

@@ -45,30 +45,35 @@ class TTSProviderBase(ABC):
         self.tts_audio_first_sentence = True
         self.before_stop_play_files = []
         self.report_on_last = False
-        # sentence_id 到文本的映射，用于流式TTS获取正确的字幕文本
+        # Mapping from sentence_id to text, so streaming TTS gets the right subtitle
+        # text
         self._sentence_text_map = {}
-        # 加载替换词，用于一次性正则替换
+        # Load the replacement words for a single regular expression replacement
         raw_words = config.get("correct_words", [])
         self.correct_words = {}
         for item in raw_words:
             parts = item.split("|", 1)
             if len(parts) == 2:
                 self.correct_words[parts[0]] = parts[1]
-        # 构建正则表达式，使用最长匹配优先（排序后转义拼接）
+        # Build the regular expression, longest match first (sorted, escaped, and
+        # joined)
         if self.correct_words:
-            # 按key长度降序排列，长的先匹配，避免短词部分干扰
+            # Sort by key length in descending order, so short words do not interfere
+            # with longer ones
             sorted_keys = sorted(self.correct_words.keys(), key=len, reverse=True)
             pattern_str = "|".join(re.escape(k) for k in sorted_keys)
             self._correct_words_pattern = re.compile(pattern_str)
-            # 构建反向替换正则，用于将TTS服务返回的替换后文本还原为原始文本（字幕显示）
+            # Build the reverse regular expression, which restores the original text
+            # from the replaced text returned by the TTS service (for subtitles)
             reverse_map = {v: k for k, v in self.correct_words.items()}
             sorted_reverse_keys = sorted(reverse_map.keys(), key=len, reverse=True)
             reverse_pattern_str = "|".join(re.escape(k) for k in sorted_reverse_keys)
             self._reverse_words_pattern = re.compile(reverse_pattern_str)
             self._reverse_words_map = reverse_map
-            # 流式滑动窗口：按首字分组的替换词字典，用于快速查找
+            # Streaming sliding window: replacement words grouped by first character for
+            # fast lookup
             self._words_by_first_char = {}
-            for key in sorted_keys:  # 使用已按长度降序排列的keys，确保长词优先匹配
+            for key in sorted_keys:  # Use the keys already sorted by length, so long words match first
                 first_char = key[0] if key else ""
                 if first_char not in self._words_by_first_char:
                     self._words_by_first_char[first_char] = []
@@ -78,7 +83,7 @@ class TTSProviderBase(ABC):
             self._reverse_words_pattern = None
             self._reverse_words_map = None
 
-        # 流式滑动窗口：待匹配的缓存文本
+        # Streaming sliding window: text waiting to be matched
         self._pending_prefix = ""
         self.tts_text_buff = []
         self.punctuations = (
@@ -115,11 +120,13 @@ class TTSProviderBase(ABC):
         )
 
     def is_turn_active(self, sentence_id):
-        """轮次是否仍有效：未被打断且未换轮。"""
+        """Whether the turn is still valid: not interrupted and not replaced by a new
+        turn."""
         return not self.conn.client_abort and sentence_id == self.conn.sentence_id
 
     def opus_handler_for_sentence(self, sentence_id):
-        """捕获来源轮次，编码回调不得用共享 ID 给旧音频重新贴标签。"""
+        """Capture the source turn. Encoder callbacks must not relabel old audio with
+        the shared ID."""
         def handle(opus_data):
             if not self.is_turn_active(sentence_id):
                 return
@@ -134,7 +141,8 @@ class TTSProviderBase(ABC):
         return getattr(self.conn, "audio_format", "opus") != "pcm"
 
     def _new_encoder(self):
-        """按连接格式新建编码器（需要独立状态时代替共享 opus_encoder）"""
+        """Create an encoder in the connection's format (replaces the shared
+        opus_encoder when separate state is needed)"""
         rate = getattr(self.conn, "sample_rate", 24000)
         if self.output_is_opus():
             return opus_encoder_utils.OpusEncoderUtils(
@@ -145,7 +153,8 @@ class TTSProviderBase(ABC):
         )
 
     def ensure_encoder(self):
-        """按连接格式/采样率返回编码器，未变化则复用；采样率取 conn.sample_rate"""
+        """Return the encoder for the connection's format and sample rate, reused if
+        unchanged. The sample rate is conn.sample_rate"""
         rate = getattr(self.conn, "sample_rate", 24000)
         encoder = getattr(self, "opus_encoder", None)
         if (
@@ -160,20 +169,21 @@ class TTSProviderBase(ABC):
 
     def to_tts_stream(self, text, opus_handler: Callable[[bytes], None] = None) -> None:
         self.ensure_encoder()
-        # 保留原始文本用于显示/上报
+        # Keep the original text for display and reporting
         original_text = text
         text = MarkdownCleaner.clean_markdown(text)
-        # 使用正则一次性替换，避免重复遍历和部分匹配问题
+        # Replace once with a regular expression, to avoid repeated passes and partial
+        # matches
         if self._correct_words_pattern:
             text = self._correct_words_pattern.sub(lambda m: self.correct_words[m.group(0)], text)
         max_repeat_time = 5
         if self.delete_audio_file:
-            # 需要删除文件的直接转为音频数据
+            # If the file is to be deleted, convert it directly to audio data
             while max_repeat_time > 0:
                 try:
                     audio_bytes = asyncio.run(self.text_to_speak(text, None))
                     if audio_bytes:
-                        # 使用原始文本用于显示/上报
+                        # Use the original text for display and reporting
                         self.tts_audio_queue.put((SentenceType.FIRST, None, original_text, getattr(self, 'current_sentence_id', None)))
                         audio_bytes_to_data_stream(
                             audio_bytes,
@@ -188,16 +198,16 @@ class TTSProviderBase(ABC):
                         max_repeat_time -= 1
                 except Exception as e:
                     logger.bind(tag=TAG).warning(
-                        f"语音生成失败{5 - max_repeat_time + 1}次: {original_text}，错误: {e}"
+                        f"Speech generation failed (attempt {5 - max_repeat_time + 1}): {original_text}, error: {e}"
                     )
                     max_repeat_time -= 1
             if max_repeat_time > 0:
                 logger.bind(tag=TAG).info(
-                    f"语音生成成功: {original_text}，重试{5 - max_repeat_time}次"
+                    f"Speech generated: {original_text}, retries: {5 - max_repeat_time}"
                 )
             else:
                 logger.bind(tag=TAG).error(
-                    f"语音生成失败: {original_text}，请检查网络或服务是否正常"
+                    f"Speech generation failed: {original_text}. Check the network and the service"
                 )
             return None
         else:
@@ -208,20 +218,20 @@ class TTSProviderBase(ABC):
                         asyncio.run(self.text_to_speak(text, tmp_file))
                     except Exception as e:
                         logger.bind(tag=TAG).warning(
-                            f"语音生成失败{5 - max_repeat_time + 1}次: {original_text}，错误: {e}"
+                            f"Speech generation failed (attempt {5 - max_repeat_time + 1}): {original_text}, error: {e}"
                         )
-                        # 未执行成功，删除文件
+                        # Failed, so delete the file
                         if os.path.exists(tmp_file):
                             os.remove(tmp_file)
                         max_repeat_time -= 1
 
                 if max_repeat_time > 0:
                     logger.bind(tag=TAG).info(
-                        f"语音生成成功: {original_text}:{tmp_file}，重试{5 - max_repeat_time}次"
+                        f"Speech generated: {original_text}:{tmp_file}, retries: {5 - max_repeat_time}"
                     )
                 else:
                     logger.bind(tag=TAG).error(
-                        f"语音生成失败: {original_text}，请检查网络或服务是否正常"
+                        f"Speech generation failed: {original_text}. Check the network and the service"
                     )
                 self.tts_audio_queue.put((SentenceType.FIRST, None, original_text, getattr(self, 'current_sentence_id', None)))
                 self._process_audio_file_stream(tmp_file, callback=opus_handler)
@@ -231,14 +241,14 @@ class TTSProviderBase(ABC):
     
     def to_tts(self, text):
         self.ensure_encoder()
-        # 保留原始文本用于日志/显示
+        # Keep the original text for logs and display
         original_text = text
         text = MarkdownCleaner.clean_markdown(text)
         if self._correct_words_pattern:
             text = self._correct_words_pattern.sub(lambda m: self.correct_words[m.group(0)], text)
         max_repeat_time = 5
         if self.delete_audio_file:
-            # 需要删除文件的直接转为音频数据
+            # If the file is to be deleted, convert it directly to audio data
             while max_repeat_time > 0:
                 try:
                     audio_bytes = asyncio.run(self.text_to_speak(text, None))
@@ -257,16 +267,16 @@ class TTSProviderBase(ABC):
                         max_repeat_time -= 1
                 except Exception as e:
                     logger.bind(tag=TAG).warning(
-                        f"语音生成失败{5 - max_repeat_time + 1}次: {original_text}，错误: {e}"
+                        f"Speech generation failed (attempt {5 - max_repeat_time + 1}): {original_text}, error: {e}"
                     )
                     max_repeat_time -= 1
             if max_repeat_time > 0:
                 logger.bind(tag=TAG).info(
-                    f"语音生成成功: {original_text}，重试{5 - max_repeat_time}次"
+                    f"Speech generated: {original_text}, retries: {5 - max_repeat_time}"
                 )
             else:
                 logger.bind(tag=TAG).error(
-                    f"语音生成失败: {original_text}，请检查网络或服务是否正常"
+                    f"Speech generation failed: {original_text}. Check the network and the service"
                 )
             return None
         else:
@@ -277,20 +287,20 @@ class TTSProviderBase(ABC):
                         asyncio.run(self.text_to_speak(text, tmp_file))
                     except Exception as e:
                         logger.bind(tag=TAG).warning(
-                            f"语音生成失败{5 - max_repeat_time + 1}次: {original_text}，错误: {e}"
+                            f"Speech generation failed (attempt {5 - max_repeat_time + 1}): {original_text}, error: {e}"
                         )
-                        # 未执行成功，删除文件
+                        # Failed, so delete the file
                         if os.path.exists(tmp_file):
                             os.remove(tmp_file)
                         max_repeat_time -= 1
 
                 if max_repeat_time > 0:
                     logger.bind(tag=TAG).info(
-                        f"语音生成成功: {original_text}:{tmp_file}，重试{5 - max_repeat_time}次"
+                        f"Speech generated: {original_text}:{tmp_file}, retries: {5 - max_repeat_time}"
                     )
                 else:
                     logger.bind(tag=TAG).error(
-                        f"语音生成失败: {original_text}，请检查网络或服务是否正常"
+                        f"Speech generation failed: {original_text}. Check the network and the service"
                     )
 
                 return tmp_file
@@ -305,13 +315,14 @@ class TTSProviderBase(ABC):
     def audio_to_pcm_data_stream(
         self, audio_file_path, callback: Callable[[Any], Any] = None
     ):
-        """音频文件转换为PCM编码"""
+        """Convert an audio file to PCM"""
         return audio_to_data_stream(audio_file_path, is_opus=False, callback=callback, sample_rate=self.conn.sample_rate, opus_encoder=None)
 
     def audio_to_opus_data_stream(
         self, audio_file_path, callback: Callable[[Any], Any] = None
     ):
-        """音频文件转 Opus；编码器每次新建，避免与流式线程共用"""
+        """Convert an audio file to Opus. A new encoder is created each time, so it is
+        not shared with the streaming thread"""
         return audio_to_data_stream(audio_file_path, is_opus=True, callback=callback, sample_rate=self.conn.sample_rate)
 
     def tts_one_sentence(
@@ -322,14 +333,14 @@ class TTSProviderBase(ABC):
         content_file=None,
         sentence_id=None,
     ):
-        """发送一句话"""
+        """Send one sentence"""
         if not sentence_id:
             if conn.sentence_id:
                 sentence_id = conn.sentence_id
             else:
                 sentence_id = str(uuid.uuid4().hex)
                 conn.sentence_id = sentence_id
-        # 对于单句的文本，进行分段处理
+        # Split the text of a single sentence into segments
         segments = re.split(r"([。！？!?；;\n])", content_detail)
         for seg in segments:
             self.tts_text_queue.put(
@@ -344,51 +355,53 @@ class TTSProviderBase(ABC):
 
     async def open_audio_channels(self, conn):
         self.conn = conn
-        # 双流线程直接引用，先建编码器
+        # Referenced directly by the bidirectional streaming thread, so create the
+        # encoder first
         self.ensure_encoder()
 
-        # tts 消化线程
+        # TTS consumer thread
         self.tts_priority_thread = threading.Thread(
             target=self.tts_text_priority_thread, daemon=True
         )
         self.tts_priority_thread.start()
 
-        # 音频播放 消化线程
+        # Audio playback consumer thread
         self.audio_play_priority_thread = threading.Thread(
             target=self._audio_play_priority_thread, daemon=True
         )
         self.audio_play_priority_thread.start()
 
     def store_tts_text(self, sentence_id, text):
-        """存储指定 sentence_id 对应的文本，用于流式TTS获取正确的字幕文本
+        """Store the text of a sentence_id, so streaming TTS gets the right subtitle
+        text
 
         Args:
-            sentence_id: 会话ID
-            text: 要存储的文本
+            sentence_id: session ID
+            text: text to store
         """
         if sentence_id and text:
             self._sentence_text_map[sentence_id] = text
-            # 只保留最近 5 个，防止内存泄漏
+            # Keep only the last 5, to prevent a memory leak
             if len(self._sentence_text_map) > 5:
                 oldest = next(iter(self._sentence_text_map))
                 del self._sentence_text_map[oldest]
 
     def get_tts_text(self, sentence_id):
-        """获取指定 sentence_id 对应的文本
+        """Get the text of a sentence_id
 
         Args:
-            sentence_id: 会话ID
+            sentence_id: session ID
 
         Returns:
-            str: 对应的文本，如果不存在返回 None
+            str: the text, or None if it does not exist
         """
         return self._sentence_text_map.get(sentence_id)
 
     def clear_tts_text(self, sentence_id):
-        """清除指定 sentence_id 的文本
+        """Clear the text of a sentence_id
 
         Args:
-            sentence_id: 会话ID
+            sentence_id: session ID
         """
         if sentence_id in self._sentence_text_map:
             del self._sentence_text_map[sentence_id]
@@ -400,16 +413,16 @@ class TTSProviderBase(ABC):
             lambda m: self._reverse_words_map[m.group(0)], text
         )
 
-    # 这里默认是非流式的处理方式
-    # 流式处理方式请在子类中重写
+    # This is the default, non-streaming handling
+    # Override it in a subclass for streaming
     def tts_text_priority_thread(self):
         while not self.conn.stop_event.is_set():
             try:
                 message = self.tts_text_queue.get(timeout=1)
                 if self.conn.client_abort:
-                    logger.bind(tag=TAG).info("收到打断信息，终止TTS文本处理线程")
+                    logger.bind(tag=TAG).info("Interrupted, stopping the TTS text processing thread")
                     continue
-                # 过滤旧消息：检查sentence_id是否匹配
+                # Filter out old messages: check whether sentence_id matches
                 if message.sentence_id != self.conn.sentence_id:
                     continue
                 opus_handler = self.opus_handler_for_sentence(message.sentence_id)
@@ -444,12 +457,12 @@ class TTSProviderBase(ABC):
                 continue
             except Exception as e:
                 logger.bind(tag=TAG).error(
-                    f"处理TTS文本失败: {str(e)}, 类型: {type(e).__name__}, 堆栈: {traceback.format_exc()}"
+                    f"Failed to process TTS text: {str(e)}, type: {type(e).__name__}, stack: {traceback.format_exc()}"
                 )
                 continue
 
     def _audio_play_priority_thread(self):
-        # 需要上报的文本和音频列表
+        # Text and audio list to report
         enqueue_text = None
         enqueue_audio = []
         while not self.conn.stop_event.is_set():
@@ -468,20 +481,23 @@ class TTSProviderBase(ABC):
                     continue
 
                 if self.conn.client_abort:
-                    logger.bind(tag=TAG).debug("收到打断信号，跳过当前音频数据")
+                    logger.bind(tag=TAG).debug("Interrupted, skipping the current audio data")
                     enqueue_text, enqueue_audio = None, []
                     continue
 
                 if sentence_id is not None and sentence_id != self.conn.sentence_id:
-                    # 丢弃旧轮残留时同步清理上报缓冲，防止混入下一轮上报
+                    # When dropping leftovers of an old turn, also clear the reporting
+                    # buffer, so they do not mix into the next report
                     enqueue_text, enqueue_audio = None, []
                     continue
 
-                # 收到下一个文本开始或会话结束时进行上报
+                # Report when the next text starts or the session ends
                 if sentence_type is not SentenceType.MIDDLE:
                     if self.report_on_last:
-                        # 累积模式：适用于全程只有一个语音流的TTS（如seed-tts-2.0）
-                        # FIRST时只记录文本，音频持续累积，仅在LAST时统一上报
+                        # Accumulation mode: for TTS with a single audio stream
+                        # throughout (such as seed-tts-2.0)
+                        # FIRST only records the text, audio keeps accumulating, and
+                        # everything is reported at LAST
                         if text:
                             enqueue_text = text
                         if sentence_type == SentenceType.LAST:
@@ -489,24 +505,24 @@ class TTSProviderBase(ABC):
                             enqueue_audio = []
                             enqueue_text = None
                     else:
-                        # 非累积模式：每个句子分别上报
+                        # Non-accumulation mode: report each sentence separately
                         if enqueue_text is not None:
                             enqueue_tts_report(self.conn, enqueue_text, enqueue_audio)
                         enqueue_audio = []
                         enqueue_text = text
 
-                # 收集上报音频数据
+                # Collect the audio data to report
                 if isinstance(audio_datas, bytes):
                     enqueue_audio.append(audio_datas)
 
-                # 发送音频
+                # Send the audio
                 future = asyncio.run_coroutine_threadsafe(
                     sendAudioMessage(self.conn, sentence_type, audio_datas, text, sentence_id),
                     self.conn.loop,
                 )
                 future.result()
 
-                # 记录输出和报告
+                # Record the output and report it
                 if self.conn.max_output_size > 0 and text:
                     add_device_output(self.conn.headers.get("device-id"), len(text))
 
@@ -520,12 +536,12 @@ class TTSProviderBase(ABC):
         pass
 
     async def close(self):
-        """资源清理方法"""
+        """Clean up resources"""
         self._sentence_text_map.clear()
         if hasattr(self, "ws") and self.ws:
             await self.ws.close()
 
-    # 右引号/右括号，以及它们对应的左侧符号
+    # Right quotation marks and brackets, and their matching left ones
     _QUOTE_PAIRS = (
         ("「", "」"),
         ("『", "』"),
@@ -540,22 +556,26 @@ class TTSProviderBase(ABC):
         ("［", "］"),
         ("[", "]"),
     )
-    # 注意：“（U+201C）有双重语义：中文里是开引号（对应 ”），
-    # 德语 „…“ 里是闭引号；二者冲突时计数法无法兼顾，
-    # 德语句子的切分只能靠“不平衡就顺延”保守处理（最终由 flush 兜底）。
+    # Note: “ (U+201C) has two meanings: an opening quotation mark in Chinese (matching
+    # ”), and a closing one in German „…“. When they conflict, counting cannot handle
+    # both, so German sentences are split conservatively, by moving on whenever the
+    # marks are unbalanced (flush handles the rest).
     _CLOSERS = '」』”》）"»“】〉］]'
     _QUOTE_CHARS = "".join(ch for pair in _QUOTE_PAIRS for ch in pair)
-    # 数字内部的分隔符不是句末：1,280 / 1，280 的逗号，15：30 的冒号。
+    # Separators inside numbers do not end a sentence: the comma in 1,280 / 1，280 and
+    # the colon in 15：30.
     _NUMERIC_COMMAS = frozenset(",，")
     _NUMERIC_COLONS = frozenset("：")
 
     @classmethod
     def _is_numeric_separator(cls, text: str, index: int) -> bool:
-        """数字里的逗号、冒号不能当断句点。
+        """Commas and colons inside numbers are not sentence breaks.
 
-        千分位（1,280、1，280）和时刻（15：30）要留在同一段里交给 TTS。
-        分隔符紧跟在数字后面、后一个字符还没到时也先不切，避免流式把
-        1,280 切成「1」；后一个字符到达后，只有数字才确认它是数字分隔符。
+        Thousands separators (1,280 and 1，280) and times (15：30) must stay in one
+        segment for TTS.
+        If a separator directly follows a digit and the next character has not arrived
+        yet, do not split either, so streaming does not cut 1,280 into "1". Once the
+        next character arrives, only a digit confirms that it is a number separator.
         """
         if index <= 0 or not text[index - 1].isdigit():
             return False
@@ -566,13 +586,16 @@ class TTSProviderBase(ABC):
 
     @classmethod
     def _quote_safe_cut(cls, text: str, pos: int, punctuations) -> int:
-        """避免在引号内切分（如 「わぁ！」って / “好！”他说）。
+        """Avoid splitting inside quotation marks (such as 「わぁ！」って / “好！”他说).
 
-        候选位置之后紧跟的右引号和句末标点一并带走；若候选位于未闭合的引号内，
-        或右引号后句子还在继续，则顺延到下一个标点；都不安全时返回 -1，等待更多文本。
+        Take the right quotation marks and end punctuation right after the candidate
+        position along. If the candidate is inside an open quotation, or the sentence
+        continues after the right quotation mark, move on to the next punctuation mark.
+        If none is safe, return -1 and wait for more text.
         """
         if not any(ch in cls._QUOTE_CHARS for ch in text):
-            # 全文不含引号/括号：不存在未闭合引号，右引号也无需携带，候选位置必然安全
+            # The text has no quotation marks or brackets: there is no open quotation
+            # and no right mark to take along, so the candidate is always safe
             return pos
         candidates = [pos] + [
             i
@@ -589,7 +612,9 @@ class TTSProviderBase(ABC):
                     carried_closer = True
                 end += 1
             segment = text[:end]
-            # 前后配对的引号（「」等）用计数差检测；前后同符的引号（"）用奇偶检测
+            # Quotation marks with different left and right forms (「」 and so on) are
+            # checked by comparing counts. Marks with the same form on both sides (")
+            # are checked by parity
             balanced = True
             for opener, closer in cls._QUOTE_PAIRS:
                 n_open = segment.count(opener)
@@ -603,24 +628,25 @@ class TTSProviderBase(ABC):
             if not balanced:
                 continue
             if carried_closer and (end == len(text) or not text[end].isspace()):
-                # 右引号之后句子还在继续（「…」って、“…”他说），或暂时看不到后文
+                # The sentence continues after the right quotation mark (「…」って, “…”他说),
+                # or what follows is not visible yet
                 continue
             return end - 1
         return -1
 
     def _get_segment_text(self) -> Optional[str]:
-        # 合并当前全部文本并处理未分割部分
+        # Merge all current text and process the part not yet split
         full_text = "".join(self.tts_text_buff)
-        current_text = full_text[self.processed_chars :]  # 从未处理的位置开始
+        current_text = full_text[self.processed_chars :]  # Start from the unprocessed position
 
-        # 根据是否是第一句话选择不同的标点符号集合
+        # Choose the punctuation set depending on whether this is the first sentence
         punctuations_to_use = (
             self.first_sentence_punctuations
             if self.is_first_sentence
             else self.punctuations
         )
 
-        # 取最早的合法句末作为切分点
+        # Split at the earliest valid sentence end
         first_punct_pos = -1
         for i, ch in enumerate(current_text):
             if ch in punctuations_to_use and not self._is_numeric_separator(
@@ -639,9 +665,10 @@ class TTSProviderBase(ABC):
             segment_text = textUtils.get_string_no_punctuation_or_emoji(
                 segment_text_raw
             )
-            self.processed_chars += len(segment_text_raw)  # 更新已处理字符位置
+            self.processed_chars += len(segment_text_raw)  # Update the processed position
 
-            # 如果是第一句话，在找到第一个逗号后，将标志设置为False
+            # For the first sentence, set the flag to False after the first comma is
+            # found
             if self.is_first_sentence:
                 self.is_first_sentence = False
 
@@ -652,14 +679,14 @@ class TTSProviderBase(ABC):
     def _process_audio_file_stream(
         self, tts_file, callback: Callable[[Any], Any]
     ) -> None:
-        """处理音频文件并转换为指定格式
+        """Process an audio file and convert it to the given format
 
         Args:
-            tts_file: 音频文件路径
-            callback: 文件处理函数
+            tts_file: audio file path
+            callback: file handler
         """
         if tts_file.endswith(".p3"):
-            # .p3 内是 16k/60ms Opus 帧
+            # .p3 contains 16k/60ms Opus frames
             with open(tts_file, "rb") as f:
                 audio_bytes_to_data_stream(
                     f.read(),
@@ -684,7 +711,8 @@ class TTSProviderBase(ABC):
     def _process_before_stop_play_files(self, sentence_id=None):
         sentence_id = sentence_id or getattr(self, 'current_sentence_id', None)
         if sentence_id is not None and not self.is_turn_active(sentence_id):
-            # 过期待播文件一并清掉，否则残留到下一轮会以新轮次 ID 播出
+            # Clear expired files waiting to play as well, or they would be played in
+            # the next turn with the new turn ID
             self.before_stop_play_files.clear()
             return
         for audio_datas, text in self.before_stop_play_files:
@@ -695,10 +723,10 @@ class TTSProviderBase(ABC):
     def _process_remaining_text_stream(
         self, opus_handler: Callable[[bytes], None] = None
     ):
-        """处理剩余的文本并生成语音
+        """Process the remaining text and generate speech
 
         Returns:
-            bool: 是否成功处理了文本
+            bool: whether the text was processed
         """
         full_text = "".join(self.tts_text_buff)
         remaining_text = full_text[self.processed_chars :]
@@ -706,26 +734,28 @@ class TTSProviderBase(ABC):
             segment_text = textUtils.get_string_no_punctuation_or_emoji(remaining_text)
             if segment_text:
                 self.to_tts_stream(segment_text, opus_handler=opus_handler)
-                # 本次只消费了 remaining_text，游标推进到已缓冲文本末尾
+                # Only remaining_text was consumed, so move the cursor to the end of the
+                # buffered text
                 self.processed_chars += len(remaining_text)
                 return True
         return False
 
     def _apply_percentage_params(self, config):
-        """根据子类定义的 TTS_PARAM_CONFIG 批量应用百分比参数"""
+        """Apply percentage parameters in bulk from the subclass's TTS_PARAM_CONFIG"""
         for config_key, attr_name, min_val, max_val, base_val, transform in self.TTS_PARAM_CONFIG:
             if config_key in config:
                 val = convert_percentage_to_range(config[config_key], min_val, max_val, base_val)
                 setattr(self, attr_name, transform(val) if transform else val)
 
     def _match_stream_text(self, text):
-        """流式文本滑动窗口匹配，用于处理跨分片的替换词
+        """Sliding window matching for streaming text, for replacement words that span
+        chunks
 
         Args:
-            text: 输入的文本片段
+            text: input text segment
 
         Returns:
-            tuple: (确定的文本列表, 剩余待匹配的前缀)
+            tuple: (list of confirmed text, remaining prefix still to match)
         """
         if not self.correct_words or not text:
             return [text] if text else [], ""
@@ -737,21 +767,21 @@ class TTSProviderBase(ABC):
         while i < len(text):
             char = text[i]
 
-            # 尝试：pending + 当前字符 是否能匹配替换词
+            # Try: does pending + the current character match a replacement word?
             test_text = pending + char
 
             matched = False
-            # 遍历可能匹配的替换词
+            # Go through the possible replacement words
             candidates = self._words_by_first_char.get(pending[0], []) if pending else self._words_by_first_char.get(char, [])
             for key in candidates:
                 if test_text == key:
-                    # 完整匹配，替换后发送
+                    # Complete match: replace it and send
                     result.append(self.correct_words[key])
                     pending = ""
                     matched = True
                     break
                 elif key.startswith(test_text):
-                    # 是替换词的前缀，继续等待
+                    # A prefix of a replacement word: keep waiting
                     pending = test_text
                     matched = True
                     break
@@ -760,12 +790,12 @@ class TTSProviderBase(ABC):
                 i += 1
                 continue
 
-            # 没有匹配到更长的词，pending 的内容确定可以发送
+            # No longer word matches, so the content of pending can be sent
             if pending:
                 result.append(pending)
                 pending = ""
 
-            # 检查当前字符是否是某个替换词的开头
+            # Check whether the current character starts a replacement word
             if char in self._words_by_first_char:
                 pending = char
             else:
@@ -776,8 +806,8 @@ class TTSProviderBase(ABC):
         return result, pending
 
     def reset_stream_state(self):
-        """重置流式处理状态，用于会话开始时清理残留状态"""
+        """Reset the streaming state at the start of a session"""
         self._pending_prefix = ""
-        # 清理编码器中未满一帧的PCM残留
+        # Clear leftover PCM in the encoder that does not fill a frame
         if getattr(self, "opus_encoder", None):
             self.opus_encoder.reset_state()

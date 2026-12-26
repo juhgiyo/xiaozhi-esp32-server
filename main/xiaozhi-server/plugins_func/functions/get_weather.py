@@ -47,7 +47,8 @@ HEADERS = {
     )
 }
 
-# 仓库里不再预置和风天气的凭据，自己部署的人得自己去申请一个
+# The repository no longer includes QWeather credentials. Anyone who deploys it must
+# apply for their own
 WEATHER_CREDENTIAL_HINT = (
     "尚未配置和风天气 api_key，请参考 docs/weather-integration.md 申请后填入"
 )
@@ -55,18 +56,22 @@ WEATHER_HOST_HINT = (
     "尚未配置和风天气 api_host，请参考 docs/weather-integration.md 申请后填入"
 )
 
-# 上游挂着的时候每次提问都要把整条链路重走一遍，用户要等二十几秒。
-# 失败结果短时间内不会变，先记下来直接回
+# While the upstream service is down, every question would go through the whole chain
+# again, and the user would wait over twenty seconds.
+# A failure does not change within a short time, so remember it and answer directly
 WEATHER_FAILURE_TTL = 300
 
 WEEKDAY_NAMES = ["周一", "周二", "周三", "周四", "周五", "周六", "周日"]
 
-# 报告里的「今天」按北京时间算。默认部署的服务器时区是 UTC，国内用户北京时间
-# 凌晨到早上八点这段时间服务器还在昨天，「今天」会说错一整天。
-# 时区自己造，不依赖 zoneinfo：容器和 Windows 上不一定有 tzdata
+# "Today" in the report is Beijing time. By default the server runs in UTC, so from
+# midnight to 8 a.m. Beijing time the server is still on yesterday, and "today" would be
+# off by a day.
+# The time zone is created here instead of using zoneinfo: containers and Windows may
+# not have tzdata
 BEIJING_TZ = datetime.timezone(datetime.timedelta(hours=8))
 
-# 网页上写的是符号单位，报告里统一用中文，两条路径读出来的东西才对得上
+# The web page uses unit symbols. The report uses Chinese units everywhere, so both
+# paths read the same
 UNIT_NAMES = {
     "km/h": "公里/小时",
     "km": "公里",
@@ -76,13 +81,14 @@ UNIT_NAMES = {
     "°c": "℃",
 }
 
-# 网页上的参数名和接口返回的不一样，报告里用接口那套
+# Parameter names on the web page differ from those in the API. The report uses the
+# API's
 ITEM_NAMES = {
     "大气压": "气压",
     "相对湿度": "湿度",
 }
 
-# 天气代码 https://dev.qweather.com/docs/resource/icons/#weather-icons
+# Weather codes: https://dev.qweather.com/docs/resource/icons/#weather-icons
 WEATHER_CODE_MAP = {
     "100": "晴",
     "101": "多云",
@@ -150,7 +156,7 @@ WEATHER_CODE_MAP = {
 
 
 def format_observation_time(raw_time):
-    """接口的观测时间带 T，报告里换成空格分隔"""
+    """Observation times from the API contain a T. The report uses a space instead"""
     if not raw_time:
         return None
     return str(raw_time).replace("T", " ", 1)
@@ -158,10 +164,11 @@ def format_observation_time(raw_time):
 
 def beijing_today(now=None):
     """
-    北京时间今天是哪天
+    Today's date in Beijing time
 
-    服务器本地时区不能拿来当准：默认部署写的是 UTC，国内用户北京时间凌晨到
-    早上八点这段时间，服务器还在昨天，「今天」会说错一整天。
+    The server's local time zone is not reliable: the default deployment uses UTC, so
+    from midnight to 8 a.m. Beijing time the server is still on yesterday, and "today"
+    would be off by a day.
     """
     if now is None:
         now = datetime.datetime.now(datetime.timezone.utc)
@@ -172,10 +179,12 @@ def beijing_today(now=None):
 
 def format_forecast_date(raw_date, today=None):
     """
-    预报日期统一成 今天/明天/后天 或者 星期加月日
+    Normalize forecast dates to today/tomorrow/the day after tomorrow, or the day of the
+    week plus the date
 
-    接口给的是 2026-10-24 这种写法，网页上写的是 今天10月24日，
-    两条路径各写各的，用户听不出来是同一份数据。统一成一种写法。
+    The API returns dates like 2026-10-24, and the web page writes 今天10月24日. If each
+    path used its own format, users could not tell that it is the same data, so one
+    format is used.
     """
     if not raw_date:
         return raw_date
@@ -200,7 +209,8 @@ def format_forecast_date(raw_date, today=None):
     except ValueError:
         return text
 
-    # 网页日期不带年份，跨年时按今年拼会比今天早，早了就归到明年
+    # Dates on the web page have no year. Around New Year, a date built with this year
+    # may be before today. If so, it belongs to next year
     if not iso and date_value < today:
         try:
             date_value = datetime.date(year + 1, month, day)
@@ -220,7 +230,7 @@ def format_forecast_date(raw_date, today=None):
 
 
 def normalize_unit(value):
-    """单位符号转中文写法，无法识别的原样返回"""
+    """Convert unit symbols to Chinese units. Unknown ones are returned unchanged"""
     if value is None:
         return None
     text = str(value).strip()
@@ -236,7 +246,7 @@ def normalize_unit(value):
 
 
 def normalize_temperature(value):
-    """温度只留数值，单位在报告里统一写一次"""
+    """Keep only the temperature value. The report writes the unit once"""
     if value is None:
         return None
     matched = re.match(r"-?\d+(?:\.\d+)?", str(value).strip())
@@ -244,7 +254,7 @@ def normalize_temperature(value):
 
 
 def normalize_wind_scale(value):
-    """风力统一成 3级 这种带单位的写法"""
+    """Normalize wind force to a form with a unit, such as 3级"""
     if value is None:
         return None
     text = str(value).strip()
@@ -268,21 +278,21 @@ async def fetch_city_info(location, api_key, api_host):
                 headers=HEADERS,
             )
     except Exception as e:
-        logger.bind(tag=TAG).warning(f"获取天气城市失败：{e}")
+        logger.bind(tag=TAG).warning(f"Failed to look up the weather city: {e}")
         return None
     try:
         data = response.json()
     except ValueError:
         logger.bind(tag=TAG).error(
-            f"获取天气城市失败：HTTP {response.status_code} 返回了非 JSON 内容"
+            f"Failed to look up the weather city: HTTP {response.status_code} returned content that is not JSON"
         )
         return None
     if not isinstance(data, dict):
-        logger.bind(tag=TAG).error("获取天气城市失败：响应不是 JSON 对象")
+        logger.bind(tag=TAG).error("Failed to look up the weather city: the response is not a JSON object")
         return None
     if response.status_code != 200 or data.get("code") != "200":
         logger.bind(tag=TAG).error(
-            f"获取天气城市失败：HTTP {response.status_code}，代码 {data.get('code')}"
+            f"Failed to look up the weather city: HTTP {response.status_code}, code {data.get('code')}"
         )
         return None
     return data.get("location", [])[0] if data.get("location") else None
@@ -304,7 +314,7 @@ async def fetch_weather_data(city_info, api_key, api_host):
             return None
         if response.status_code != 200 or data.get("code") != "200":
             logger.bind(tag=TAG).error(
-                f"获取天气数据失败：接口={endpoint} HTTP {response.status_code}，代码 {data.get('code')}"
+                f"Failed to get weather data: endpoint={endpoint} HTTP {response.status_code}, code {data.get('code')}"
             )
             return None
         return data
@@ -315,7 +325,7 @@ async def fetch_weather_data(city_info, api_key, api_host):
                 request(client, "now"), request(client, "7d")
             )
     except Exception as e:
-        logger.bind(tag=TAG).warning(f"获取天气 JSON 接口失败，将尝试网页接口: {e}")
+        logger.bind(tag=TAG).warning(f"The weather JSON API failed, trying the web page: {e}")
         return None
     if now is None or daily is None:
         return None
@@ -330,12 +340,13 @@ def format_weather_report(
     observed_at=None,
     data_updated_at=None,
 ):
-    """两条路径的报告走同一个模板，日期和单位的写法才对得上"""
+    """Both paths use the same report template, so dates and units match"""
     weather_report = f"您查询的位置是：{city_name}\n\n当前天气: {current_text}\n"
     if observed_at:
         weather_report += f"观测时间：{observed_at}\n"
     elif data_updated_at:
-        # 顶层那个是接口的数据更新时间，不是观测时间，标签得说清楚
+        # The top-level one is when the API data was updated, not the observation time,
+        # so the label must say so
         weather_report += f"数据更新时间：{data_updated_at}\n"
 
     if current_basic:
@@ -377,8 +388,9 @@ def build_weather_report(city_info, now_data, daily_data):
         low = normalize_temperature(item.get("tempMin")) or "未知"
         temps_list.append((date, weather, high, low))
 
-    # 观测时间在 now.obsTime 里，没有的时候才用响应顶层那个数据更新时间，
-    # 两个不是一个意思，标签得分开写
+    # The observation time is in now.obsTime. The top-level update time is used only if
+    # it is missing.
+    # They mean different things, so they have separate labels
     observed_at = format_observation_time(now.get("obsTime"))
     data_updated_at = format_observation_time(now_data.get("updateTime"))
     return format_weather_report(
@@ -398,24 +410,25 @@ async def fetch_weather_page(url):
         ) as client:
             response = await client.get(url, headers=HEADERS)
     except Exception as e:
-        logger.bind(tag=TAG).warning(f"获取天气网页失败：{e}")
+        logger.bind(tag=TAG).warning(f"Failed to get the weather web page: {e}")
         return None
     return BeautifulSoup(response.text, "html.parser") if response.status_code == 200 else None
 
 
 def parse_weather_info(soup):
     """
-    解析和风天气网页上的天气
+    Parse the weather on the QWeather web page
 
-    页面的结构一变，取不到元素就返回 None。抛异常的话 Python 的原文
-    会被当成回复内容念给用户，听着像系统在报错。
+    If the page structure changes and elements cannot be found, returns None. If an
+    exception were raised, Python's message would be read out to the user as the reply,
+    which sounds like a system error.
     """
     if soup is None:
         return None
 
     city_element = soup.select_one("h1.c-submenu__location")
     if city_element is None:
-        logger.bind(tag=TAG).warning("网页天气解析失败：取不到城市名")
+        logger.bind(tag=TAG).warning("Failed to parse the weather web page: city name not found")
         return None
     city_name = city_element.get_text(strip=True)
 
@@ -431,7 +444,7 @@ def parse_weather_info(soup):
         parts = item.get_text(strip=True, separator=" ").split(" ")
         if len(parts) == 2:
             key, value = parts[1], parts[0]
-            # 风向和风力挤在一项里，拆成两项跟接口那套对上
+            # Wind direction and force are in one item. Split them to match the API
             if key.endswith("风") and value.endswith("级"):
                 current_basic["风向"] = key
                 current_basic["风力"] = value
@@ -442,22 +455,23 @@ def parse_weather_info(soup):
                 continue
             current_basic[key] = value
 
-    # 网页上标的当前时间，取不到就当作没有。页面结构变了不该抛异常
+    # The current time shown on the web page. If not found, treat it as missing. A
+    # changed page structure must not raise an exception
     observed_at = None
     time_element = soup.select_one(".current-weather__bg .current-time")
     if time_element is not None:
         observed_at = time_element.get_text(strip=True) or None
 
     temps_list = []
-    for row in soup.select(".city-forecast-tabs__row")[:7]:  # 取前7天的数据
+    for row in soup.select(".city-forecast-tabs__row")[:7]:  # Take the first 7 days
         date_element = row.select_one(".date-bg .date")
         icon_element = row.select_one(".date-bg .icon")
         if date_element is None or icon_element is None:
-            logger.bind(tag=TAG).warning("网页天气解析失败：预报行缺日期或图标")
+            logger.bind(tag=TAG).warning("Failed to parse the weather web page: a forecast row has no date or icon")
             return None
         icon_src = icon_element.get("src")
         if not icon_src:
-            logger.bind(tag=TAG).warning("网页天气解析失败：预报行图标没有地址")
+            logger.bind(tag=TAG).warning("Failed to parse the weather web page: a forecast row icon has no address")
             return None
         weather_code = icon_src.split("/")[-1].split(".")[0]
         weather = WEATHER_CODE_MAP.get(weather_code, "未知")
@@ -473,7 +487,7 @@ def parse_weather_info(soup):
         )
 
     if not temps_list:
-        logger.bind(tag=TAG).warning("网页天气解析失败：取不到预报行")
+        logger.bind(tag=TAG).warning("Failed to parse the weather web page: no forecast rows found")
         return None
 
     return city_name, current_abstract, current_basic, temps_list, observed_at
@@ -489,32 +503,35 @@ async def get_weather(conn: "ConnectionHandler", location: str = None, lang: str
     default_location = weather_config.get("default_location", "广州")
     client_ip = conn.client_ip
 
-    # 凭据没配就没法取数据，直接告诉用户去申请，别拿空 key 去撞接口。
-    # 这句话要让开发者原样听到：走 LLM 转述的话，文档路径会被转述掉
+    # Without credentials no data can be fetched, so tell the user to apply for them
+    # instead of calling the API with an empty key.
+    # Developers must hear this message word for word: if the LLM rephrased it, the
+    # documentation path would be lost
     if not api_key:
         logger.bind(tag=TAG).warning(
-            "未配置和风天气 api_key，天气插件没法取数据。"
-            "申请和填写步骤见 docs/weather-integration.md 的「API Key 申请指南」"
+            "QWeather api_key is not configured, the weather plugin cannot get data. "
+            "For how to apply and configure it, see the API Key application guide in docs/weather-integration.md"
         )
         return ActionResponse(Action.RESPONSE, None, WEATHER_CREDENTIAL_HINT)
     if not api_host:
         logger.bind(tag=TAG).warning(
-            "未配置和风天气 api_host，天气插件没法取数据。"
-            "申请和填写步骤见 docs/weather-integration.md 的「API Key 申请指南」"
+            "QWeather api_host is not configured, the weather plugin cannot get data. "
+            "For how to apply and configure it, see the API Key application guide in docs/weather-integration.md"
         )
         return ActionResponse(Action.RESPONSE, None, WEATHER_HOST_HINT)
 
-    # 优先使用用户提供的location参数
+    # Prefer the location given by the user
     if not location:
-        # 通过客户端IP解析城市
+        # Look up the city from the client's IP
         if client_ip:
-            # 先从缓存获取IP对应的城市信息
+            # Try the cached city of this IP first
             cached_ip_info = cache_manager.get(CacheType.IP_INFO, client_ip)
             if cached_ip_info:
                 location = cached_ip_info.get("city")
             else:
-                # 缓存未命中，调用API获取
-                # get_ip_info 是同步 requests 调用，放线程池，避免卡住主事件循环
+                # Not cached, so call the API
+                # get_ip_info makes a synchronous requests call, so run it in a thread
+                # pool to avoid blocking the main event loop
                 ip_info = await asyncio.to_thread(get_ip_info, client_ip, logger)
                 if ip_info:
                     cache_manager.set(CacheType.IP_INFO, client_ip, ip_info)
@@ -523,20 +540,21 @@ async def get_weather(conn: "ConnectionHandler", location: str = None, lang: str
             if not location:
                 location = default_location
         else:
-            # 若无IP，使用默认位置
+            # No IP, so use the default location
             location = default_location
-    # 尝试从缓存获取完整天气报告
+    # Try to get the complete weather report from the cache
     weather_cache_key = f"full_weather_{location}_{lang}"
     failure_cache_key = f"failed_weather_{location}_{lang}"
     cached_weather_report = cache_manager.get(CacheType.WEATHER, weather_cache_key)
     if cached_weather_report:
         return ActionResponse(Action.REQLLM, cached_weather_report, None)
-    # 刚失败过就不要再走一遍链路，用户等不起
+    # If it has just failed, do not go through the chain again. The user cannot wait
+    # that long
     cached_failure = cache_manager.get(CacheType.WEATHER, failure_cache_key)
     if cached_failure:
         return ActionResponse(Action.REQLLM, cached_failure, None)
 
-    # 缓存未命中，获取实时天气数据
+    # Not cached, so get live weather data
     city_info = await fetch_city_info(location, api_key, api_host)
     if not city_info:
         message = f"暂时查不到 {location} 的天气（城市未找到或天气服务不可用），请稍后再试"
@@ -562,7 +580,7 @@ async def get_weather(conn: "ConnectionHandler", location: str = None, lang: str
             city_name, current_abstract, current_basic, temps_list, observed_at
         )
 
-    # 缓存完整的天气报告
+    # Cache the complete weather report
     cache_manager.set(CacheType.WEATHER, weather_cache_key, weather_report)
 
     return ActionResponse(Action.REQLLM, weather_report, None)

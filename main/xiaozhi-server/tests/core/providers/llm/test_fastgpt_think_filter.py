@@ -1,4 +1,4 @@
-"""FastGPT provider 流式链路上的思考块过滤接线测试。"""
+"""Wiring tests for the thinking block filter in the FastGPT provider's streaming path."""
 
 from core.providers.llm.fastgpt import fastgpt
 from core.providers.llm.fastgpt.fastgpt import LLMProvider

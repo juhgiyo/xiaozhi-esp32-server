@@ -14,7 +14,7 @@ from core.providers.asr import tencent as tencent_asr
 
 class _MockAsyncClient(httpx.AsyncClient):
     async def send(self, request, **kwargs):
-        # 绕过 conftest 对 httpx.AsyncClient.send 的全局网络 mock
+        # Bypass conftest's global network mock of httpx.AsyncClient.send
         return await self._transport.handle_async_request(request)
 
 
@@ -143,7 +143,7 @@ async def test_openai_asr_client_timeout_and_close(tmp_path):
 async def test_http_client_not_recreated_after_close(tmp_path):
     provider = _openai_provider(tmp_path)
     await provider.close()
-    with pytest.raises(RuntimeError, match="已关闭"):
+    with pytest.raises(RuntimeError, match="is closed"):
         await provider._get_http_client()
     assert provider._http_client is None
 
@@ -163,7 +163,7 @@ async def test_close_during_client_creation_leaves_no_client(tmp_path, monkeypat
     await started.wait()
     await provider.close()
     release.set()
-    with pytest.raises(RuntimeError, match="已关闭"):
+    with pytest.raises(RuntimeError, match="is closed"):
         await task
     assert provider._http_client is None
 

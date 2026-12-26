@@ -1,4 +1,4 @@
-"""MCP接入点工具执行器"""
+"""MCP access point tool executor"""
 
 from typing import Dict, Any, Optional
 from config.logger import setup_logging
@@ -14,12 +14,13 @@ logger = setup_logging()
 
 
 class MCPEndpointExecutor(ToolExecutor):
-    """MCP接入点工具执行器"""
+    """MCP access point tool executor"""
 
     def __init__(self, conn):
         self.conn = conn
-        # 按连接加载禁用集合；加载失败时对整个接入点来源 fail-closed，
-        # 不当作空集合放行（旧版管理端缺字段则按空集合兼容）。
+        # Load the disabled set per connection. If loading fails, the whole access point
+        # is blocked (fail-closed) instead of being treated as an empty set (an older
+        # console without this field counts as an empty set).
         self._policy_failed = False
         try:
             self._disabled_tools = load_disabled_tools(getattr(conn, "config", None))
@@ -27,11 +28,12 @@ class MCPEndpointExecutor(ToolExecutor):
             self._policy_failed = True
             self._disabled_tools = frozenset()
             logger.bind(tag=TAG).warning(
-                f"MCP接入点禁用策略加载失败，对该来源整体关闭: {e}"
+                f"Failed to load the MCP access point disable policy, blocking this whole source: {e}"
             )
 
     def _original_name(self, tool_name: str) -> str:
-        """把模型可见名还原为 tools/list 原始名（禁用策略按原始名匹配）"""
+        """Restore the name visible to the model to the original tools/list name (the
+        disable policy matches original names)"""
         client = getattr(self.conn, "mcp_endpoint_client", None)
         if client is not None:
             return client.name_mapping.get(tool_name, tool_name)
@@ -45,8 +47,9 @@ class MCPEndpointExecutor(ToolExecutor):
     async def execute(
         self, conn, tool_name: str, arguments: Dict[str, Any], speaker: Optional[SpeakerIdentification] = None
     ) -> ActionResponse:
-        """执行MCP接入点工具。speaker: 本轮说话人快照。"""
-        # 发送 tools/call 前再次检查：已禁用（含策略不可确认）则直接拦截
+        """Run an MCP access point tool. speaker: snapshot of this turn's speaker."""
+        # Check again before sending tools/call: block it if disabled (or if the policy
+        # cannot be confirmed)
         if self._is_disabled(tool_name):
             return ActionResponse(
                 action=Action.NOTFOUND,
@@ -66,7 +69,8 @@ class MCPEndpointExecutor(ToolExecutor):
             )
 
         try:
-            # 转换参数为JSON字符串。说话人身份不写入参数，只放在 _meta。
+            # Convert the arguments to a JSON string. The speaker identity is not
+            # written to the arguments, only to _meta.
             import json
 
             meta = None
@@ -77,7 +81,7 @@ class MCPEndpointExecutor(ToolExecutor):
 
             args_str = json.dumps(arguments) if arguments else "{}"
 
-            # 调用MCP接入点工具
+            # Call the MCP access point tool
             result = await call_mcp_endpoint_tool(
                 conn.mcp_endpoint_client, tool_name, args_str, meta=meta
             )
@@ -89,7 +93,7 @@ class MCPEndpointExecutor(ToolExecutor):
                 except Exception as e:
                     pass
 
-            # 视觉大模型不经过二次LLM处理
+            # Vision model results are not processed by a second LLM call
             if (
                 resultJson is not None
                 and isinstance(resultJson, dict)
@@ -108,7 +112,7 @@ class MCPEndpointExecutor(ToolExecutor):
             return ActionResponse(action=Action.ERROR, response=str(e))
 
     def get_tools(self) -> Dict[str, ToolDefinition]:
-        """获取所有MCP接入点工具（不含已禁用项）"""
+        """Get all MCP access point tools (without disabled ones)"""
         if (
             not hasattr(self.conn, "mcp_endpoint_client")
             or not self.conn.mcp_endpoint_client
@@ -130,7 +134,8 @@ class MCPEndpointExecutor(ToolExecutor):
         return tools
 
     def has_tool(self, tool_name: str) -> bool:
-        """检查是否有指定的MCP接入点工具（已禁用视为不可用）"""
+        """Check whether an MCP access point tool exists (disabled ones count as
+        unavailable)"""
         if (
             not hasattr(self.conn, "mcp_endpoint_client")
             or not self.conn.mcp_endpoint_client

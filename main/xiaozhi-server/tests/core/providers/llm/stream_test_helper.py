@@ -1,4 +1,4 @@
-"""LLM 流式链路接线测试的公共桩。"""
+"""Shared stubs for the wiring tests of LLM streaming."""
 from types import SimpleNamespace
 
 
@@ -20,7 +20,8 @@ def make_chunk(content=None, tool_calls=None):
 
 
 def fake_client(stream):
-    """构造替换 provider.client 的桩，create() 返回给定 stream。"""
+    """Build a stub that replaces provider.client, where create() returns the given
+    stream."""
     return SimpleNamespace(
         chat=SimpleNamespace(completions=SimpleNamespace(create=lambda **kwargs: stream))
     )

@@ -76,7 +76,7 @@ async def hass_get_state(conn: "ConnectionHandler", entity_id=""):
         ha_response = await handle_hass_get_state(conn, entity_id)
         return ActionResponse(Action.REQLLM, ha_response, None)
     except httpx.TimeoutException:
-        logger.bind(tag=TAG).error("获取Home Assistant状态超时")
+        logger.bind(tag=TAG).error("Timed out getting the Home Assistant state")
         return ActionResponse(Action.ERROR, "请求超时", None)
     except Exception as e:
         error_msg = f"执行Home Assistant操作失败"
@@ -92,7 +92,7 @@ async def hass_set_state(conn: "ConnectionHandler", entity_id="", state=None):
         ha_response = await handle_hass_set_state(conn, entity_id, state)
         return ActionResponse(Action.REQLLM, ha_response, None)
     except httpx.TimeoutException:
-        logger.bind(tag=TAG).error("设置Home Assistant状态超时")
+        logger.bind(tag=TAG).error("Timed out setting the Home Assistant state")
         return ActionResponse(Action.ERROR, "请求超时", None)
     except Exception as e:
         error_msg = f"执行Home Assistant操作失败"
@@ -112,7 +112,7 @@ async def handle_hass_get_state(conn: "ConnectionHandler", entity_id):
 
     if response.status_code == 200:
         responsetext = "设备状态:" + response.json()["state"] + " "
-        logger.bind(tag=TAG).info(f"api返回内容: {response.json()}")
+        logger.bind(tag=TAG).info(f"API response: {response.json()}")
 
         if "media_title" in response.json()["attributes"]:
             responsetext = (
@@ -123,7 +123,8 @@ async def handle_hass_get_state(conn: "ConnectionHandler", entity_id):
             )
         volume_level = response.json()["attributes"].get("volume_level")
         if isinstance(volume_level, (int, float)):
-            # volume_level 量程 0～1，换算成百分比（同 volume_set 的 1～100）
+            # volume_level ranges from 0 to 1. Convert it to a percentage (1 to 100,
+            # same as volume_set)
             responsetext = responsetext + "音量是:" + f"{round(volume_level * 100)}%" + " "
         if "color_temp_kelvin" in response.json()["attributes"]:
             responsetext = (
@@ -141,10 +142,11 @@ async def handle_hass_get_state(conn: "ConnectionHandler", entity_id):
             )
         brightness = response.json()["attributes"].get("brightness")
         if isinstance(brightness, (int, float)):
-            # brightness 量程 0～255，换算成百分比（同 brightness_pct 的 1～100），开灯最低报 1%
+            # brightness ranges from 0 to 255. Convert it to a percentage (1 to 100,
+            # same as brightness_pct). A light that is on reports at least 1%
             percent = max(1, round(brightness * 100 / 255)) if brightness > 0 else 0
             responsetext = responsetext + "亮度是:" + f"{percent}%" + " "
-        logger.bind(tag=TAG).info(f"查询返回内容: {responsetext}")
+        logger.bind(tag=TAG).info(f"Query response: {responsetext}")
         return responsetext
     else:
         return f"切换失败，错误码: {response.status_code}"
@@ -255,7 +257,7 @@ async def handle_hass_set_state(conn: "ConnectionHandler", entity_id, state):
         response = await client.post(url, headers=headers, json=data)
 
     logger.bind(tag=TAG).info(
-        f"设置状态:{description},url:{url},return_code:{response.status_code}"
+        f"Set state:{description},url:{url},return_code:{response.status_code}"
     )
     if response.status_code == 200:
         return description

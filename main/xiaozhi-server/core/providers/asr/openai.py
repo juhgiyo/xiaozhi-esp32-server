@@ -36,13 +36,13 @@ class ASRProvider(AsyncHttpClientMixin, ASRProviderBase):
                 "Authorization": f"Bearer {self.api_key}",
             }
             
-            # 使用data参数传递模型名称
+            # Pass the model name in the data parameter
             data = {
                 "model": self.model
             }
 
 
-            # 读取快照后上传，避免直接传递文件句柄
+            # Read a snapshot and upload it, instead of passing the file handle directly
             with open(file_path, "rb") as audio_file:
                 files = {"file": (os.path.basename(file_path), audio_file.read())}
 
@@ -52,17 +52,17 @@ class ASRProvider(AsyncHttpClientMixin, ASRProviderBase):
                 self.api_url, files=files, data=data, headers=headers
             )
             logger.bind(tag=TAG).debug(
-                f"语音识别耗时: {time.monotonic() - start_time:.3f}s"
+                f"Speech recognition took: {time.monotonic() - start_time:.3f}s"
             )
 
             if response.status_code == 200:
                 text = response.json().get("text", "")
                 return text, file_path
             else:
-                raise Exception(f"API请求失败: {response.status_code} - {response.text}")
+                raise Exception(f"API request failed: {response.status_code} - {response.text}")
                 
         except Exception as e:
-            logger.bind(tag=TAG).error(f"语音识别失败: {e}")
+            logger.bind(tag=TAG).error(f"Speech recognition failed: {e}")
             return "", None
 
     async def close(self):

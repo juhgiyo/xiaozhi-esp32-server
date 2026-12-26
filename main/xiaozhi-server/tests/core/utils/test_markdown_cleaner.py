@@ -56,7 +56,7 @@ def test_emphasis_hugging_a_word_is_removed():
 
 
 def test_bold_markers_are_always_removed():
-    # __ 与 ** 一律按强强调剥掉
+    # __ is always stripped as strong emphasis, like **
     assert MarkdownCleaner.clean_markdown("a__b__c") == "abc"
     assert MarkdownCleaner.clean_markdown("a**b**c") == "abc"
     assert MarkdownCleaner.clean_markdown("调用 __init__ 方法") == "调用 init 方法"
@@ -90,14 +90,14 @@ def test_thousands_separators_are_folded():
 
 
 def test_numbers_outside_thousands_groups_are_kept():
-    # 分组必须是完整的 3 位
+    # A group must have exactly 3 digits
     assert MarkdownCleaner.clean_markdown("Python 3_10") == "Python 3_10"
     assert MarkdownCleaner.clean_markdown("版本 v2_0 beta") == "版本 v2_0 beta"
     assert MarkdownCleaner.clean_markdown("1_2_3") == "1_2_3"
     assert MarkdownCleaner.clean_markdown("甲1_0000乙") == "甲1_0000乙"
     assert MarkdownCleaner.clean_markdown("甲1_000_0000乙") == "甲1_000_0000乙"
     assert MarkdownCleaner.clean_markdown("1_000_00") == "1_000_00"
-    # 千分位折叠要求整段数字独立于标识符
+    # Digit groups are joined only if the whole number is separate from identifiers
     assert MarkdownCleaner.clean_markdown("sensor_2_001") == "sensor_2_001"
     assert MarkdownCleaner.clean_markdown("v1_000") == "v1_000"
     assert MarkdownCleaner.clean_markdown("price_1_000") == "price_1_000"

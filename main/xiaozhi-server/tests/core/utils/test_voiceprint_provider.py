@@ -1,4 +1,4 @@
-"""声纹识别结果要同时保留 speaker_id 和展示名。"""
+"""The voiceprint result must keep both speaker_id and the display name."""
 import aiohttp
 import pytest
 

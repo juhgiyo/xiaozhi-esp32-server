@@ -52,17 +52,17 @@ CHANNEL_MAP = {
     "虫部落": "chongbuluo-latest",
 }
 
-# 默认新闻来源字典，当配置中没有指定时使用
+# Default news sources, used if none are configured
 DEFAULT_NEWS_SOURCES = "澎湃新闻;百度热搜;财联社"
 
 DEFAULT_NEWS_API_URL = "https://newsnow.busiyi.world/api/s?id="
 
 
 def _build_news_api_url(source, configured_url=None):
-    """拼出新闻接口的请求地址和查询参数。
+    """Build the request address and query parameters of the news API.
 
-    配置里带 {source} 占位符就替换占位符；否则把 id 设成新闻源 id，
-    这样配置里已经写了 id 时也不会拼出脏串。
+    If the configuration has a {source} placeholder, replace it. Otherwise set id to the
+    news source id, so a configured id does not lead to a broken string.
     """
     api_url = str(configured_url).strip() if configured_url else DEFAULT_NEWS_API_URL
     if "{source}" in api_url:
@@ -77,7 +77,7 @@ def _build_news_api_url(source, configured_url=None):
 
 
 def _get_newsnow_config(conn):
-    # 从连接配置获取
+    # Get it from the connection configuration
     plugins = conn.config.get("plugins", {})
     newsnow = plugins.get("get_news_from_newsnow", {})
     sources = newsnow.get("news_sources", "")
@@ -89,22 +89,23 @@ def _get_newsnow_config(conn):
     return ""
 
 def get_news_sources_from_config(conn):
-    """从配置中获取新闻源字符串"""
+    """Get the news source string from the configuration"""
     try:
         result = _get_newsnow_config(conn)
         if result:
-            logger.bind(tag=TAG).debug(f"使用配置的新闻源: {result}")
+            logger.bind(tag=TAG).debug(f"Using the configured news sources: {result}")
             return result
 
-        logger.bind(tag=TAG).debug("未找到新闻源配置，使用默认配置")
+        logger.bind(tag=TAG).debug("No news sources configured, using the defaults")
         return DEFAULT_NEWS_SOURCES
 
     except Exception as e:
-        logger.bind(tag=TAG).error(f"获取新闻源配置失败: {e}，使用默认配置")
+        logger.bind(tag=TAG).error(f"Failed to get the news source configuration: {e}, using the defaults")
         return DEFAULT_NEWS_SOURCES
 
 
-# 从默认配置获取可用的新闻源名称（运行时由get_news_sources_from_config动态获取）
+# Get the available news source names from the defaults (get_news_sources_from_config
+# gets them at runtime)
 example_sources_str = DEFAULT_NEWS_SOURCES.replace(";","、")
 
 GET_NEWS_FROM_NEWSNOW_FUNCTION_DESC = {
@@ -135,7 +136,7 @@ GET_NEWS_FROM_NEWSNOW_FUNCTION_DESC = {
 
 
 async def fetch_news_from_api(conn: "ConnectionHandler", source="thepaper"):
-    """从API获取新闻列表"""
+    """Get the news list from the API"""
     try:
         news_config = conn.config.get("plugins", {}).get("get_news_from_newsnow", {})
         configured_url = news_config.get("url") if isinstance(news_config, dict) else None
@@ -147,30 +148,30 @@ async def fetch_news_from_api(conn: "ConnectionHandler", source="thepaper"):
 
         if response.status_code != 200:
             logger.bind(tag=TAG).error(
-                f"获取新闻API失败：HTTP {response.status_code}，source={source}"
+                f"News API request failed: HTTP {response.status_code}, source={source}"
             )
             return []
         data = response.json()
 
         items = data.get("items") if isinstance(data, dict) else None
         if not isinstance(items, list):
-            logger.bind(tag=TAG).error(f"获取新闻API响应格式错误: {data}")
+            logger.bind(tag=TAG).error(f"The news API response has an invalid format: {data}")
             return []
         return [item for item in items if isinstance(item, dict) and item.get("title")]
 
     except Exception as e:
-        logger.bind(tag=TAG).error(f"获取新闻API失败: {e}")
+        logger.bind(tag=TAG).error(f"News API request failed: {e}")
         return []
 
 
 async def fetch_news_detail(url):
-    """获取新闻详情页内容并使用MarkItDown清理HTML"""
+    """Get the content of a news page and clean the HTML with MarkItDown"""
     try:
         headers = {"User-Agent": "Mozilla/5.0"}
         async with httpx.AsyncClient(timeout=httpx.Timeout(10.0, connect=3.0)) as client:
             response = await client.get(url, headers=headers)
 
-        # 使用MarkItDown清理HTML内容
+        # Clean the HTML with MarkItDown
         md = MarkItDown(enable_plugins=False)
         result = md.convert_stream(
             BytesIO(response.content),
@@ -181,17 +182,17 @@ async def fetch_news_detail(url):
             ),
         )
 
-        # 获取清理后的文本内容
+        # Get the cleaned text
         clean_text = result.text_content
 
-        # 如果清理后的内容为空，返回提示信息
+        # If the cleaned content is empty, return a message
         if not clean_text or len(clean_text.strip()) == 0:
-            logger.bind(tag=TAG).warning(f"清理后的新闻内容为空: {url}")
+            logger.bind(tag=TAG).warning(f"The cleaned news content is empty: {url}")
             return "无法解析新闻详情内容，可能是网站结构特殊或内容受限。"
 
         return clean_text
     except Exception as e:
-        logger.bind(tag=TAG).error(f"获取新闻详情失败: {e}")
+        logger.bind(tag=TAG).error(f"Failed to get the news details: {e}")
         return "无法获取详细内容"
 
 
@@ -206,12 +207,13 @@ async def get_news_from_newsnow(
     detail: bool = False,
     lang: str = "zh_CN",
 ):
-    """获取新闻并随机选择一条进行播报，或获取上一条新闻的详细内容"""
+    """Get the news and pick a random item to read out, or get the details of the
+    previous item"""
     try:
-        # 获取当前配置的新闻源
+        # Get the news sources currently configured
         news_sources = get_news_sources_from_config(conn)
 
-        # 如果detail为True，获取上一条新闻的详细内容
+        # If detail is True, get the details of the previous item
         detail = str(detail).lower() == "true"
         if detail:
             if (
@@ -236,10 +238,10 @@ async def get_news_from_newsnow(
                 )
 
             logger.bind(tag=TAG).debug(
-                f"获取新闻详情: {title}, 来源: {source_name}, URL={url}"
+                f"Getting news details: {title}, source: {source_name}, URL={url}"
             )
 
-            # 获取新闻详情
+            # Get the news details
             detail_content = await fetch_news_detail(url)
 
             if not detail_content or detail_content == "无法获取详细内容":
@@ -249,11 +251,11 @@ async def get_news_from_newsnow(
                     None,
                 )
 
-            # 构建详情报告
+            # Build the detailed report
             detail_report = (
                 f"根据下列数据，用{lang}回应用户的新闻详情查询请求：\n\n"
                 f"新闻标题: {title}\n"
-                # f"新闻来源: {source_name}\n"
+                # f"News source: {source_name}\n"
                 f"详细内容: {detail_content}\n\n"
                 f"(请对上述新闻内容进行总结，提取关键信息，以自然、流畅的方式向用户播报，"
                 f"不要提及这是总结，就像是在讲述一个完整的新闻)"
@@ -261,11 +263,11 @@ async def get_news_from_newsnow(
 
             return ActionResponse(Action.REQLLM, detail_report, None)
 
-        # 否则，获取新闻列表并随机选择一条
-        # 将中文名称转换为英文ID
+        # Otherwise, get the news list and pick a random item
+        # Convert the Chinese name to the English ID
         english_source_id = None
 
-        # 检查输入的中文名称是否在配置的新闻源中
+        # Check whether the Chinese name is one of the configured news sources
         news_sources_list = [name.strip() for name in news_sources.split(";") if name.strip()]
         if source in news_sources_list:
             english_source_id = CHANNEL_MAP.get(source)
@@ -273,21 +275,21 @@ async def get_news_from_newsnow(
             source = news_sources_list[0]
             english_source_id = CHANNEL_MAP.get(source)
 
-        # 如果找不到对应的英文ID，使用默认源
+        # If no matching English ID is found, use the default source
         if not english_source_id:
             fallback_source = next(
                 (name for name in news_sources_list if CHANNEL_MAP.get(name)),
                 "澎湃新闻",
             )
             logger.bind(tag=TAG).warning(
-                f"无效的新闻源: {source}，使用配置中的默认源{fallback_source}"
+                f"Invalid news source: {source}, using the configured default source {fallback_source}"
             )
             english_source_id = CHANNEL_MAP[fallback_source]
             source = fallback_source
 
-        logger.bind(tag=TAG).info(f"获取新闻: 新闻源={source}({english_source_id})")
+        logger.bind(tag=TAG).info(f"Getting news: source={source}({english_source_id})")
 
-        # 获取新闻列表
+        # Get the news list
         news_items = await fetch_news_from_api(conn, english_source_id)
 
         if not news_items:
@@ -297,11 +299,12 @@ async def get_news_from_newsnow(
                 None,
             )
 
-        # 随机选择一条新闻
+        # Pick a random news item
         selected_news = random.choice(news_items)
         title = selected_news.get("title", "未知标题")
 
-        # 保存当前新闻链接到连接对象，以便后续查询详情
+        # Save the current news link on the connection object, so its details can be
+        # requested later
         if not hasattr(conn, "last_newsnow_link"):
             conn.last_newsnow_link = {}
         conn.last_newsnow_link = {
@@ -310,11 +313,11 @@ async def get_news_from_newsnow(
             "source_id": english_source_id,
         }
 
-        # 构建新闻报告
+        # Build the news report
         news_report = (
             f"根据下列数据，用{lang}回应用户的新闻查询请求：\n\n"
             f"新闻标题: {title}\n"
-            # f"新闻来源: {source}\n"
+            # f"News source: {source}\n"
             f"(请以自然、流畅的方式向用户播报这条新闻标题，"
             f"提示用户可以要求获取详细内容，此时会获取新闻的详细内容。)"
         )
@@ -322,7 +325,7 @@ async def get_news_from_newsnow(
         return ActionResponse(Action.REQLLM, news_report, None)
 
     except Exception as e:
-        logger.bind(tag=TAG).error(f"获取新闻出错: {e}")
+        logger.bind(tag=TAG).error(f"Error while getting news: {e}")
         return ActionResponse(
             Action.REQLLM, "抱歉，获取新闻时发生错误，请稍后再试。", None
         )

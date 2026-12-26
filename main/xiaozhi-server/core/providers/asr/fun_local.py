@@ -2,7 +2,7 @@ import os
 import time
 import asyncio
 
-# 先于 funasr 导入：config.logger 会抢占 root handler
+# Before importing funasr: config.logger takes over the root handler
 from config.logger import setup_logging
 from funasr import AutoModel
 from typing import Optional, Tuple, List
@@ -15,7 +15,7 @@ TAG = __name__
 logger = setup_logging()
 
 MAX_RETRIES = 2
-RETRY_DELAY = 1  # 重试延迟（秒）
+RETRY_DELAY = 1  # Retry delay (seconds)
 
 
 class ASRProvider(ASRProviderBase):
@@ -28,7 +28,7 @@ class ASRProvider(ASRProviderBase):
         self.language = config.get("language") or "auto"
         self.delete_audio_file = delete_audio_file
 
-        # 确保输出目录存在
+        # Make sure the output directory exists
         os.makedirs(self.output_dir, exist_ok=True)
         with CaptureOutput(TAG):
             self.model = AutoModel(
@@ -36,13 +36,13 @@ class ASRProvider(ASRProviderBase):
                 vad_kwargs={"max_single_segment_time": 30000},
                 disable_update=True,
                 hub="hf",
-                # device="cuda:0",  # 启用GPU加速
+                # device="cuda:0",  # Enable GPU acceleration
             )
 
     async def speech_to_text(
         self, opus_data: List[bytes], session_id: str, artifacts=None
     ) -> Tuple[Optional[str], Optional[str]]:
-        """语音转文本主处理逻辑"""
+        """Main logic for speech to text"""
         retry_count = 0
 
         while retry_count < MAX_RETRIES:
@@ -62,7 +62,7 @@ class ASRProvider(ASRProviderBase):
                 )
                 text = lang_tag_filter(result[0]["text"])
                 logger.bind(tag=TAG).debug(
-                    f"语音识别耗时: {time.time() - start_time:.3f}s | 结果: {text['content']}"
+                    f"Speech recognition took: {time.time() - start_time:.3f}s | result: {text['content']}"
                 )
 
                 return text, artifacts.file_path
@@ -71,14 +71,14 @@ class ASRProvider(ASRProviderBase):
                 retry_count += 1
                 if retry_count >= MAX_RETRIES:
                     logger.bind(tag=TAG).error(
-                        f"语音识别失败（已重试{retry_count}次）: {e}", exc_info=True
+                        f"Speech recognition failed (after {retry_count} retries): {e}", exc_info=True
                     )
                     return "", None
                 logger.bind(tag=TAG).warning(
-                    f"语音识别失败，正在重试（{retry_count}/{MAX_RETRIES}）: {e}"
+                    f"Speech recognition failed, retrying ({retry_count}/{MAX_RETRIES}): {e}"
                 )
                 await asyncio.sleep(RETRY_DELAY)
 
             except Exception as e:
-                logger.bind(tag=TAG).error(f"语音识别失败: {e}", exc_info=True)
+                logger.bind(tag=TAG).error(f"Speech recognition failed: {e}", exc_info=True)
                 return "", None

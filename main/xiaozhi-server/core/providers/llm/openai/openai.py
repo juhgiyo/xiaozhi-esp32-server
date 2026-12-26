@@ -10,7 +10,8 @@ from urllib.parse import urlparse
 TAG = __name__
 logger = setup_logging()
 
-# 需要禁用思考模式的平台域名及其对应参数（默认关闭思考模式）
+# Platform domains where thinking mode must be disabled, with their parameters (thinking
+# is off by default)
 THINKING_DISABLED_DOMAINS = {
     "aliyuncs.com": {"enable_thinking": False},
     "deepseek.com": {"thinking": {"type": "disabled"}},
@@ -20,7 +21,8 @@ THINKING_DISABLED_DOMAINS = {
     "modelarts-maas.com": {"thinking": {"type": "disabled"}},
 }
 
-# 域名规则的模型名豁免表: 强制思考模型不接受该参数注入(如 MaaS glm-5.3 传 thinking 必 400)
+# Model names exempt from the domain rules: models that always think reject this
+# parameter (for example, MaaS glm-5.3 returns 400 if thinking is sent)
 THINKING_DISABLED_MODEL_EXCLUSIONS = {
     "modelarts-maas.com": ("glm-5.3",),
 }
@@ -31,14 +33,16 @@ class LLMProvider(LLMProviderBase):
 
     def __init__(self, config):
         self.model_name = config.get("model_name")
-        # 可选实例级思考强度: off/disabled/none/disable | low/medium/high | 空/其他=按域名默认
+        # Optional thinking level for this instance: off/disabled/none/disable |
+        # low/medium/high | empty/other = default for the domain
         self.thinking_mode = str(config.get("thinking") or "").strip().lower()
         self.api_key = config.get("api_key")
-        # 可选: 透传给后端的 chat_template_kwargs(供 vLLM/SGLang 等自托管 OpenAI 兼容后端使用)
+        # Optional: chat_template_kwargs passed to the backend (for self-hosted
+        # OpenAI-compatible backends such as vLLM/SGLang)
         chat_template_kwargs = config.get("chat_template_kwargs")
         if chat_template_kwargs and not isinstance(chat_template_kwargs, dict):
             logger.bind(tag=TAG).warning(
-                f"chat_template_kwargs 配置格式错误, 应为键值对象, 已忽略: {chat_template_kwargs!r}")
+                f"chat_template_kwargs has the wrong format, it must be a key-value object, ignored: {chat_template_kwargs!r}")
             chat_template_kwargs = None
         self.chat_template_kwargs = chat_template_kwargs or {}
         if "base_url" in config:
@@ -48,7 +52,7 @@ class LLMProvider(LLMProviderBase):
         
         timeout_config = config.get("timeout")
         if isinstance(timeout_config, dict):
-            # 细粒度超时配置
+            # Fine-grained timeout settings
             custom_timeout = httpx.Timeout(
                 pool=timeout_config.get("pool", 2.0),
                 connect=timeout_config.get("connect", 3.0),
@@ -56,10 +60,10 @@ class LLMProvider(LLMProviderBase):
                 read=timeout_config.get("read", 60.0)
             )
         elif isinstance(timeout_config, (int, float)) and timeout_config > 0:
-            # 兼容旧的单一超时配置（整数或浮点数）
+            # Support the old single timeout setting (integer or float)
             custom_timeout = httpx.Timeout(timeout_config)
         else:
-            # 未配置或配置无效，使用默认值
+            # Not configured or invalid, so use the default
             custom_timeout = httpx.Timeout(300)
 
         param_defaults = {
@@ -81,7 +85,7 @@ class LLMProvider(LLMProviderBase):
                 setattr(self, param, None)
 
         logger.debug(
-            f"意图识别参数初始化: {self.temperature}, {self.max_tokens}, {self.top_p}, {self.frequency_penalty}"
+            f"Intent recognition parameters initialized: {self.temperature}, {self.max_tokens}, {self.top_p}, {self.frequency_penalty}"
         )
 
         model_key_msg = check_model_key("LLM", self.api_key)
@@ -91,26 +95,29 @@ class LLMProvider(LLMProviderBase):
 
     @staticmethod
     def normalize_dialogue(dialogue):
-        """自动修复 dialogue 中缺失 content 的消息"""
+        """Repair messages without content in dialogue"""
         for msg in dialogue:
             if "role" in msg and "content" not in msg:
                 msg["content"] = ""
         return dialogue
 
     def _apply_thinking_disabled(self, request_params: dict):
-        """思考模式控制: 实例配置(thinking)优先, 否则按域名默认表"""
+        """Thinking mode control: the instance setting (thinking) takes priority,
+        otherwise the default table by domain applies"""
         mode = getattr(self, "thinking_mode", "")
         if mode in ("keep", "passthrough", "default"):
-            # 不干预: 既不发 thinking 参数也不查域名表(适用于强制思考/拒绝该参数的模型, 如 MaaS glm-5.3)
+            # Do nothing: neither send the thinking parameter nor check the domain table
+            # (for models that always think or reject the parameter, such as MaaS
+            # glm-5.3)
             return
         if mode in ("off", "disabled", "none", "disable"):
             request_params.setdefault("extra_body", {}).update({"thinking": {"type": "disabled"}})
-            logger.bind(tag=TAG).info("思考强度=off: 已禁用思考模式(实例配置)")
+            logger.bind(tag=TAG).info("Thinking level=off: thinking disabled (instance setting)")
             return
         if mode in ("low", "medium", "high"):
             request_params.setdefault("extra_body", {}).update(
                 {"reasoning_effort": mode, "thinking": {"type": "enabled"}})
-            logger.bind(tag=TAG).info(f"思考强度={mode}: reasoning_effort 已设置(实例配置)")
+            logger.bind(tag=TAG).info(f"Thinking level={mode}: reasoning_effort set (instance setting)")
             return
         parsed_url = urlparse(self.base_url)
         domain = parsed_url.netloc
@@ -121,14 +128,15 @@ class LLMProvider(LLMProviderBase):
             exclusions = THINKING_DISABLED_MODEL_EXCLUSIONS.get(disabled_domain, ())
             if any(ex in model_name for ex in exclusions):
                 logger.bind(tag=TAG).info(
-                    f"域名 {domain} 命中禁思考规则, 但模型 {self.model_name} 强制思考且拒绝该参数, 跳过注入")
+                    f"Domain {domain} matches the rule to disable thinking, but model {self.model_name} always thinks and rejects this parameter, so it is not sent")
                 break
             request_params.setdefault("extra_body", {}).update(params)
-            logger.bind(tag=TAG).info(f"为域名 {domain} 禁用思考模式，参数: {params}")
+            logger.bind(tag=TAG).info(f"Disabled thinking for domain {domain}, parameters: {params}")
             break
 
     def _apply_chat_template_kwargs(self, request_params: dict):
-        """透传 chat_template_kwargs 到 extra_body(仅 vLLM/SGLang 等自托管 OpenAI 兼容后端识别, 云服务会忽略)"""
+        """Pass chat_template_kwargs to extra_body (only self-hosted OpenAI-compatible
+        backends such as vLLM/SGLang recognize it, cloud services ignore it)"""
         if self.chat_template_kwargs:
             request_params.setdefault("extra_body", {})["chat_template_kwargs"] = self.chat_template_kwargs
 
@@ -144,7 +152,7 @@ class LLMProvider(LLMProviderBase):
             "stream": True,
         }
 
-        # 添加可选参数,只有当参数不为None时才添加
+        # Add optional parameters, only if they are not None
         optional_params = {
             "max_tokens": kwargs.get("max_tokens", self.max_tokens),
             "temperature": kwargs.get("temperature", self.temperature),
@@ -156,14 +164,14 @@ class LLMProvider(LLMProviderBase):
             if value is not None:
                 request_params[key] = value
 
-        # 禁用思考模式
+        # Disable thinking
         self._apply_thinking_disabled(request_params)
         self._apply_chat_template_kwargs(request_params)
 
         responses = self.client.chat.completions.create(**request_params)
 
         def _contents():
-            """把流式 chunk 里的 delta.content 依次吐出来。"""
+            """Yield delta.content from each streaming chunk in turn."""
             for chunk in responses:
                 if cancel_check():
                     break
@@ -205,7 +213,7 @@ class LLMProvider(LLMProviderBase):
             if value is not None:
                 request_params[key] = value
 
-        # 禁用思考模式
+        # Disable thinking
         self._apply_thinking_disabled(request_params)
         self._apply_chat_template_kwargs(request_params)
 
@@ -226,12 +234,13 @@ class LLMProvider(LLMProviderBase):
                 elif isinstance(getattr(chunk, "usage", None), CompletionUsage):
                     usage_info = getattr(chunk, "usage", None)
                     logger.bind(tag=TAG).info(
-                        f"Token 消耗：输入 {getattr(usage_info, 'prompt_tokens', '未知')}，"
-                        f"输出 {getattr(usage_info, 'completion_tokens', '未知')}，"
-                        f"共计 {getattr(usage_info, 'total_tokens', '未知')}"
+                        f"Token usage: input {getattr(usage_info, 'prompt_tokens', 'unknown')}, "
+                        f"output {getattr(usage_info, 'completion_tokens', 'unknown')}, "
+                        f"total {getattr(usage_info, 'total_tokens', 'unknown')}"
                     )
             else:
-                # 流正常读完：吐出过滤器暂存的正文尾部
+                # The stream was read to the end: output the text still held by the
+                # filter
                 pending = "".join(tag_filter.flush())
                 if pending:
                     yield pending, None

@@ -15,11 +15,12 @@ class LLMProvider(LLMProviderBase):
         self.base_url = (
             str(config.get("base_url") or "").strip() or "http://localhost:11434"
         ).rstrip("/")
-        # 兼容处理用户输入完整端点的情况
+        # Support users who enter a complete endpoint
         if self.base_url.endswith("/chat/completions"):
             self.base_url = self.base_url[:-len("/chat/completions")].rstrip("/")
         # Initialize OpenAI client with Ollama base URL
-        # 纯主机地址补/v1（Ollama默认约定）；带路径的地址尊重用户输入，不再改写
+        # Add /v1 to plain host addresses (Ollama's default). Addresses with a path are
+        # used as entered
         if not urlsplit(self.base_url).path.strip("/"):
             self.base_url = f"{self.base_url}/v1"
 
@@ -28,26 +29,26 @@ class LLMProvider(LLMProviderBase):
             api_key=config.get("api_key") or "ollama",
         )
 
-        # 检查是否是qwen3模型
+        # Check whether this is a qwen3 model
         self.is_qwen3 = self.model_name and self.model_name.lower().startswith("qwen3")
 
     def response(self, session_id, dialogue, **kwargs):
-        # 如果是qwen3模型，在用户最后一条消息中添加/no_think指令
+        # For qwen3 models, add the /no_think command to the user's last message
         if self.is_qwen3:
-            # 复制对话列表，避免修改原始对话
+            # Copy the dialogue list, so the original is not modified
             dialogue_copy = dialogue.copy()
 
-            # 找到最后一条用户消息
+            # Find the last user message
             for i in range(len(dialogue_copy) - 1, -1, -1):
                 if dialogue_copy[i]["role"] == "user":
-                    # 在用户消息前添加/no_think指令
+                    # Add the /no_think command before the user message
                     dialogue_copy[i]["content"] = (
                         "/no_think " + dialogue_copy[i]["content"]
                     )
-                    logger.bind(tag=TAG).debug(f"为qwen3模型添加/no_think指令")
+                    logger.bind(tag=TAG).debug(f"Added the /no_think command for the qwen3 model")
                     break
 
-            # 使用修改后的对话
+            # Use the modified dialogue
             dialogue = dialogue_copy
 
         responses = self.client.chat.completions.create(
@@ -76,22 +77,22 @@ class LLMProvider(LLMProviderBase):
             responses.close()
 
     def response_with_functions(self, session_id, dialogue, functions=None):
-        # 如果是qwen3模型，在用户最后一条消息中添加/no_think指令
+        # For qwen3 models, add the /no_think command to the user's last message
         if self.is_qwen3:
-            # 复制对话列表，避免修改原始对话
+            # Copy the dialogue list, so the original is not modified
             dialogue_copy = dialogue.copy()
 
-            # 找到最后一条用户消息
+            # Find the last user message
             for i in range(len(dialogue_copy) - 1, -1, -1):
                 if dialogue_copy[i]["role"] == "user":
-                    # 在用户消息前添加/no_think指令
+                    # Add the /no_think command before the user message
                     dialogue_copy[i]["content"] = (
                         "/no_think " + dialogue_copy[i]["content"]
                     )
-                    logger.bind(tag=TAG).debug(f"为qwen3模型添加/no_think指令")
+                    logger.bind(tag=TAG).debug(f"Added the /no_think command for the qwen3 model")
                     break
 
-            # 使用修改后的对话
+            # Use the modified dialogue
             dialogue = dialogue_copy
 
         stream = self.client.chat.completions.create(

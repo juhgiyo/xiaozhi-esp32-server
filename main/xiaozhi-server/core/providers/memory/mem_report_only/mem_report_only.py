@@ -1,5 +1,5 @@
 """
-仅上报聊天记录，不进行记忆总结
+Only reports chat history, without summarizing memories
 """
 
 from ..base import MemoryProviderBase, logger
