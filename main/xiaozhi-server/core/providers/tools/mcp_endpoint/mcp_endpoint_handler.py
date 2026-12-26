@@ -5,6 +5,7 @@ import asyncio
 import re
 import websockets
 from config.logger import setup_logging
+from config.placeholder import is_placeholder
 from .mcp_endpoint_client import MCPEndpointClient
 from .mcp_speaker import build_mcp_endpoint_tool_payload
 
@@ -14,7 +15,7 @@ logger = setup_logging()
 
 async def connect_mcp_endpoint(mcp_endpoint_url: str, conn=None) -> MCPEndpointClient:
     """连接到MCP接入点"""
-    if not mcp_endpoint_url or "你的" in mcp_endpoint_url or mcp_endpoint_url == "null":
+    if not mcp_endpoint_url or is_placeholder(mcp_endpoint_url) or mcp_endpoint_url == "null":
         return None
 
     try:

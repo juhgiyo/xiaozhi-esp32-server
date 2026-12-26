@@ -6,6 +6,7 @@ import concurrent.futures
 from typing import Dict, Optional
 import aiohttp
 from tabulate import tabulate
+from config.placeholder import is_placeholder
 from core.utils.asr import create_instance as create_stt_instance
 
 # 设置全局日志级别为WARNING，抑制INFO级别日志
@@ -94,7 +95,10 @@ class ASRPerformanceTester:
             token_fields = ["access_token", "api_key", "token"]
             if any(
                 field in config
-                and str(config[field]).lower() in ["你的", "placeholder", "none", "null", ""]
+                and (
+                    is_placeholder(config[field])
+                    or str(config[field]).lower() in ["placeholder", "none", "null", ""]
+                )
                 for field in token_fields
             ):
                 print(f"  STT {stt_name} 未配置有效access_token/api_key，已跳过")
@@ -327,7 +331,10 @@ class ASRPerformanceTester:
             token_fields = ["access_token", "api_key", "token"]
             if any(
                 field in config
-                and str(config[field]).lower() in ["你的", "placeholder", "none", "null", ""]
+                and (
+                    is_placeholder(config[field])
+                    or str(config[field]).lower() in ["placeholder", "none", "null", ""]
+                )
                 for field in token_fields
             ):
                 print(f"ASR {stt_name} 未配置有效access_token/api_key，已跳过")

@@ -9,24 +9,29 @@ One PR per task. Confirm that a task has landed before starting the next.
 - [x] **1. Docs and READMEs** (#1)
   - Root README, `main/README.md`, `docs/`, module READMEs, issue templates
   - Fix links to Chinese heading anchors; rename Chinese image file names
-- [ ] **2. Config files, setup scripts, and placeholder checks** (#2). Blocked by: 1
+- [x] **2. Config files, setup scripts, and placeholder checks** (#2). Blocked by: 1
   - `config.yaml`, `config_from_api.yaml`, compose files, Dockerfiles, workflows, `docker-setup.sh`
   - Change placeholders to `your-...` **and** update every check that looks for `你` or `你的`, in one PR. Keep accepting the Chinese placeholders, because existing user configs contain them
-  - Checks are in: `app.py`, `config/manage_api_client.py`, `core/http_server.py`, `core/api/ota_handler.py`, `core/api/shared_mcp_handler.py`, `core/utils/util.py`, `core/providers/tools/unified_tool_handler.py`, `core/providers/tools/mcp_endpoint/mcp_endpoint_handler.py`, `performance_tester/`, `tests/`, and `RAGFlowAdapter.java`
-  - Add English wake words and exit commands alongside the Chinese ones
+  - Python checks now share `config/placeholder.py`, and the Java check is in `RAGFlowAdapter.java`. Checks were in: `app.py`, `config/manage_api_client.py`, `core/http_server.py`, `core/api/ota_handler.py`, `core/api/shared_mcp_handler.py`, `core/utils/util.py`, `core/providers/tools/unified_tool_handler.py`, `core/providers/tools/mcp_endpoint/mcp_endpoint_handler.py`, `performance_tester/`, and `tests/`
+  - Add English wake words and exit commands alongside the Chinese ones, and match them without regard to case, spaces, or punctuation
 - [ ] **3. Python server (`main/xiaozhi-server`)** (#3). Blocked by: 2
   - 3a. Comments and logs
   - 3b. Prompts, tool descriptions, and spoken replies (changes behavior, so test conversations). Blocked by: 3a
+  - The default reply language is still Chinese: `prompt_manager.py` falls back to `中文` when the TTS `language` is not set. Change it in 3b
   - Log and endpoint messages must match the samples in the docs (see below)
 - [ ] **4. Java API (`main/manager-api`)** (#4). Blocked by: 2
-  - Comments, logs, and messages
+  - Comments, logs, and messages, including `application.yml` and `application-dev.yml`
   - Update the failure messages compared in `AgentChatSummaryServiceImpl.java` together with where they are produced
-  - New Liquibase migration for the Chinese model, provider, and plugin names in the database. **Never edit existing changelog files**: Liquibase checks their checksums
+  - New Liquibase migration for the Chinese model, provider, and plugin names in the database. It also adds the English wake words and exit commands from task 2, because deployments with the console read them from `sys_params`. **Never edit existing changelog files**: Liquibase checks their checksums
 - [ ] **5. Web, mobile, and test page** (#5). Blocked by: 4
-  - `manager-web`, `manager-mobile`, `test-voice`
+  - `manager-web`, `manager-mobile`, `test-voice`, including their `.env` files
   - Change the web fallback locale from `zh_CN` to `en`
   - Update the `请求错误[...]` checks in `manager-mobile` together with where the message is produced
   - Remove the Chinese names in parentheses from the docs once the UI shows English
+
+## Open decision: Docker images
+
+`docker-compose.yml`, `docker-compose_all.yml`, and `docker-setup.sh` still use the images and downloads published by upstream. Those images do not contain this fork's changes, and they do not recognize `your-...` placeholders. The fork needs to publish its own images and point these files to them.
 
 ## Stays in Chinese
 
@@ -34,7 +39,7 @@ One PR per task. Confirm that a task has landed before starting the next.
 - Font character sets and bundled generator files under `manager-web/public/generator`
 - Existing Liquibase changelog files
 - Language-specific logic (such as Chinese punctuation splitting for TTS) and its test inputs
-- News source names in `CHANNEL_MAP`, which are configuration keys
+- News source names in `CHANNEL_MAP`, which are configuration keys (also `news_sources` in `config.yaml`)
 - Transcripts that must match reference audio
 
 ## Text the docs already show in English

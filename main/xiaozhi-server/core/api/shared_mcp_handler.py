@@ -5,6 +5,7 @@ import hmac
 
 from aiohttp import web
 
+from config.placeholder import is_placeholder
 from core.providers.tools.server_mcp.mcp_client import ServerMCPClient
 from core.providers.tools.server_mcp.settings import read_servers, settings_path
 
@@ -16,7 +17,7 @@ class SharedMcpHandler:
 
     async def get(self, request):
         secret = self.config.get('manager-api', {}).get('secret')
-        if not isinstance(secret, str) or not secret.strip() or '你的' in secret:
+        if not isinstance(secret, str) or not secret.strip() or is_placeholder(secret):
             raise web.HTTPForbidden()
         token = hmac.new(secret.encode(), b'shared-mcp-catalog:v1', hashlib.sha256).hexdigest()
         if not hmac.compare_digest(request.headers.get('Authorization', '').encode(), f'Bearer {token}'.encode()):

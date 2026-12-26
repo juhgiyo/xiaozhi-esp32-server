@@ -41,6 +41,8 @@ _PROJECT_ROOT = Path(__file__).resolve().parent.parent
 if str(_PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(_PROJECT_ROOT))
 
+from config.placeholder import is_placeholder  # noqa: E402
+
 
 # ---------------------------------------------------------------------------
 # opuslib_next stub：让 import 链路通；真调音频会失败，测试自行 try/except
@@ -112,8 +114,8 @@ if _CUSTOM_CONFIG.exists():
     _raw_custom = yaml.safe_load(_CUSTOM_CONFIG.read_text(encoding="utf-8")) or {}
     _api_cfg = _raw_custom.get("manager-api", {})
     _has_url = bool(_api_cfg.get("url"))
-    _has_secret = bool(_api_cfg.get("secret")) and "你" not in str(
-        _api_cfg.get("secret", "")
+    _has_secret = bool(_api_cfg.get("secret")) and not is_placeholder(
+        _api_cfg.get("secret")
     )
     if _has_url and _has_secret:
         print(
@@ -203,7 +205,7 @@ def get_provider_type(module: str, provider_name: str | None = None) -> str | No
 def has_real_key(config: dict, *keys: str) -> bool:
     """任一候选 key 名下值不是占位符就算有真密钥。
 
-    占位符判定：空 / "你的..." / 包含 "placeholder" / 字面 "none" / "ollama"
+    占位符判定：空 / "your-..." / "你的..." / 包含 "placeholder" / 字面 "none" / "ollama"
     （Ollama本地服务无需鉴权，config.yaml默认占位值即为"ollama"）。
     """
     if not config:
@@ -215,7 +217,7 @@ def has_real_key(config: dict, *keys: str) -> bool:
         s = str(val).strip().lower()
         if not s or s == "none" or s == "ollama":
             continue
-        if s.startswith("你的") or "placeholder" in s:
+        if is_placeholder(s) or "placeholder" in s:
             continue
         return True
     return False

@@ -9,6 +9,7 @@ from tabulate import tabulate
 
 # 确保从 core.utils.tts 导入 create_tts_instance
 from core.utils.tts import create_instance as create_tts_instance
+from config.placeholder import is_placeholder
 from config.settings import load_config
 
 # 设置全局日志级别为 WARNING
@@ -36,7 +37,7 @@ class TTSPerformanceTester:
             token_fields = ["access_token", "api_key", "token"]
             if any(
                 field in config
-                and any(x in config[field] for x in ["你的", "placeholder"])
+                and (is_placeholder(config[field]) or "placeholder" in config[field])
                 for field in token_fields
             ):
                 print(f"TTS {tts_name} 未配置access_token/api_key，已跳过")
