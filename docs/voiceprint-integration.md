@@ -170,7 +170,7 @@ If it saves successfully, everything is working, and you can go to the agent to 
 
 ## Step 2: Set the agent's memory mode
 
-In your agent's role configuration, set memory to local short-term memory (`本地短期记忆`), and be sure to enable `Text & Voice` reporting.
+In your agent's role configuration, set memory to `Local short-term memory (summarized)`, and be sure to enable `Text & Voice` reporting.
 
 ## Step 3: Chat with your agent
 

@@ -1,10 +1,10 @@
-// UI控制模块
+// UI control module
 import { loadConfig, saveConfig } from '../config/manager.js';
 import { getAudioPlayer } from '../core/audio/player.js';
 import { getAudioRecorder } from '../core/audio/recorder.js';
 import { getWebSocketHandler } from '../core/network/websocket.js';
 
-// UI控制器类
+// UI controller class
 export class UIController {
     constructor() {
         this.isEditing = false;
@@ -13,7 +13,7 @@ export class UIController {
         this.audioStatsTimer = null;
     }
 
-    // 初始化
+    // Initialize
     init() {
         this.visualizerCanvas = document.getElementById('audioVisualizer');
         this.visualizerContext = this.visualizerCanvas.getContext('2d');
@@ -24,7 +24,7 @@ export class UIController {
         loadConfig();
     }
 
-    // 初始化可视化器
+    // Initialize the visualizer
     initVisualizer() {
         this.visualizerCanvas.width = this.visualizerCanvas.clientWidth;
         this.visualizerCanvas.height = this.visualizerCanvas.clientHeight;
@@ -32,18 +32,18 @@ export class UIController {
         this.visualizerContext.fillRect(0, 0, this.visualizerCanvas.width, this.visualizerCanvas.height);
     }
 
-    // 更新状态显示
-    updateStatusDisplay(element, text) {
+    // Update a status display
+    updateStatusDisplay(element, text, isConnected) {
         element.textContent = text;
         element.removeAttribute('style');
         element.classList.remove('connected');
-        if (text.includes('已连接')) {
+        if (isConnected) {
             element.classList.add('connected');
         }
-        console.log('更新状态:', text, '类列表:', element.className, '样式属性:', element.getAttribute('style'));
+        console.log('Status updated:', text, 'class list:', element.className, 'style attribute:', element.getAttribute('style'));
     }
 
-    // 更新连接状态UI
+    // Update the connection status in the UI
     updateConnectionUI(isConnected) {
         const connectionStatus = document.getElementById('connectionStatus');
         const otaStatus = document.getElementById('otaStatus');
@@ -53,78 +53,78 @@ export class UIController {
         const recordButton = document.getElementById('recordButton');
 
         if (isConnected) {
-            this.updateStatusDisplay(connectionStatus, '● WS已连接');
-            this.updateStatusDisplay(otaStatus, '● OTA已连接');
-            connectButton.textContent = '断开';
+            this.updateStatusDisplay(connectionStatus, '● WS connected', true);
+            this.updateStatusDisplay(otaStatus, '● OTA connected', true);
+            connectButton.textContent = 'Disconnect';
             messageInput.disabled = false;
             sendTextButton.disabled = false;
             recordButton.disabled = false;
         } else {
-            this.updateStatusDisplay(connectionStatus, '● WS未连接');
-            this.updateStatusDisplay(otaStatus, '● OTA未连接');
-            connectButton.textContent = '连接';
+            this.updateStatusDisplay(connectionStatus, '● WS not connected', false);
+            this.updateStatusDisplay(otaStatus, '● OTA not connected', false);
+            connectButton.textContent = 'Connect';
             messageInput.disabled = true;
             sendTextButton.disabled = true;
             recordButton.disabled = true;
-            // 断开连接时，会话状态变为离线
+            // After disconnecting, the session status is offline
             this.updateSessionStatus(null);
         }
     }
 
-    // 更新录音按钮状态
+    // Update the recording button
     updateRecordButtonState(isRecording, seconds = 0) {
         const recordButton = document.getElementById('recordButton');
         if (isRecording) {
-            recordButton.textContent = `停止录音 ${seconds.toFixed(1)}秒`;
+            recordButton.textContent = `Stop recording ${seconds.toFixed(1)} s`;
             recordButton.classList.add('recording');
         } else {
-            recordButton.textContent = '开始录音';
+            recordButton.textContent = 'Start recording';
             recordButton.classList.remove('recording');
         }
         recordButton.disabled = false;
     }
 
-    // 更新会话状态UI
+    // Update the session status in the UI
     updateSessionStatus(isSpeaking) {
         const sessionStatus = document.getElementById('sessionStatus');
         if (!sessionStatus) return;
 
-        // 保留背景元素
+        // Keep the background element
         const bgHtml = '<span id="sessionStatusBg" style="position: absolute; left: 0; top: 0; bottom: 0; width: 0%; background: linear-gradient(90deg, rgba(76, 175, 80, 0.2), rgba(33, 150, 243, 0.2)); transition: width 0.15s ease-out, background 0.3s ease; z-index: 0; border-radius: 20px;"></span>';
 
         if (isSpeaking === null) {
-            // 离线状态
-            sessionStatus.innerHTML = bgHtml + '<span style="position: relative; z-index: 1;"><span class="emoji-large">😶</span> 小智离线中</span>';
+            // Offline
+            sessionStatus.innerHTML = bgHtml + '<span style="position: relative; z-index: 1;"><span class="emoji-large">😶</span> Xiaozhi is offline</span>';
             sessionStatus.className = 'status offline';
         } else if (isSpeaking) {
-            // 说话中
-            sessionStatus.innerHTML = bgHtml + '<span style="position: relative; z-index: 1;"><span class="emoji-large">😶</span> 小智说话中</span>';
+            // Speaking
+            sessionStatus.innerHTML = bgHtml + '<span style="position: relative; z-index: 1;"><span class="emoji-large">😶</span> Xiaozhi is speaking</span>';
             sessionStatus.className = 'status speaking';
         } else {
-            // 聆听中
-            sessionStatus.innerHTML = bgHtml + '<span style="position: relative; z-index: 1;"><span class="emoji-large">😶</span> 小智聆听中</span>';
+            // Listening
+            sessionStatus.innerHTML = bgHtml + '<span style="position: relative; z-index: 1;"><span class="emoji-large">😶</span> Xiaozhi is listening</span>';
             sessionStatus.className = 'status listening';
         }
     }
 
-    // 更新会话表情
+    // Update the session emoji
     updateSessionEmotion(emoji) {
         const sessionStatus = document.getElementById('sessionStatus');
         if (!sessionStatus) return;
 
-        // 获取当前文本内容，提取非表情部分
+        // Get the current text without the emoji
         let currentText = sessionStatus.textContent;
-        // 移除现有的表情符号
+        // Remove the existing emoji
         currentText = currentText.replace(/[\u{1F300}-\u{1F9FF}]|[\u{2600}-\u{26FF}]|[\u{2700}-\u{27BF}]/gu, '').trim();
 
-        // 保留背景元素
+        // Keep the background element
         const bgHtml = '<span id="sessionStatusBg" style="position: absolute; left: 0; top: 0; bottom: 0; width: 0%; background: linear-gradient(90deg, rgba(76, 175, 80, 0.2), rgba(33, 150, 243, 0.2)); transition: width 0.15s ease-out, background 0.3s ease; z-index: 0; border-radius: 20px;"></span>';
 
-        // 使用 innerHTML 添加带样式的表情
+        // Add the styled emoji with innerHTML
         sessionStatus.innerHTML = bgHtml + `<span style="position: relative; z-index: 1;"><span class="emoji-large">${emoji}</span> ${currentText}</span>`;
     }
 
-    // 更新音频统计信息
+    // Update the audio statistics
     updateAudioStats() {
         const audioPlayer = getAudioPlayer();
         const stats = audioPlayer.getAudioStats();
@@ -132,10 +132,10 @@ export class UIController {
         const sessionStatus = document.getElementById('sessionStatus');
         const sessionStatusBg = document.getElementById('sessionStatusBg');
 
-        // 只在说话状态下显示背景进度
+        // Only show the background progress while speaking
         if (sessionStatus && sessionStatus.classList.contains('speaking') && sessionStatusBg) {
             if (stats.pendingPlay > 0) {
-                // 计算进度：5包=50%，10包及以上=100%
+                // Calculate the progress: 5 packets = 50%, 10 or more = 100%
                 let percentage;
                 if (stats.pendingPlay >= 10) {
                     percentage = 100;
@@ -145,38 +145,38 @@ export class UIController {
 
                 sessionStatusBg.style.width = `${percentage}%`;
 
-                // 根据缓冲量改变背景颜色
+                // Change the background color with the buffer level
                 if (stats.pendingPlay < 5) {
-                    // 缓冲不足：橙红色半透明
+                    // Low buffer: translucent orange-red
                     sessionStatusBg.style.background = 'linear-gradient(90deg, rgba(255, 152, 0, 0.25), rgba(255, 87, 34, 0.25))';
                 } else if (stats.pendingPlay < 10) {
-                    // 一般：黄绿色半透明
+                    // Medium: translucent yellow-green
                     sessionStatusBg.style.background = 'linear-gradient(90deg, rgba(205, 220, 57, 0.25), rgba(76, 175, 80, 0.25))';
                 } else {
-                    // 充足：绿蓝色半透明
+                    // Good: translucent green-blue
                     sessionStatusBg.style.background = 'linear-gradient(90deg, rgba(76, 175, 80, 0.25), rgba(33, 150, 243, 0.25))';
                 }
             } else {
-                // 没有缓冲，隐藏背景
+                // Nothing in the buffer, hide the background
                 sessionStatusBg.style.width = '0%';
             }
         } else {
-            // 非说话状态，隐藏背景
+            // Not speaking, hide the background
             if (sessionStatusBg) {
                 sessionStatusBg.style.width = '0%';
             }
         }
     }
 
-    // 启动音频统计监控
+    // Start watching the audio statistics
     startAudioStatsMonitor() {
-        // 每100ms更新一次音频统计
+        // Update the audio statistics every 100ms
         this.audioStatsTimer = setInterval(() => {
             this.updateAudioStats();
         }, 100);
     }
 
-    // 停止音频统计监控
+    // Stop watching the audio statistics
     stopAudioStatsMonitor() {
         if (this.audioStatsTimer) {
             clearInterval(this.audioStatsTimer);
@@ -184,7 +184,7 @@ export class UIController {
         }
     }
 
-    // 绘制音频可视化效果
+    // Draw the audio visualization
     drawVisualizer(dataArray) {
         this.visualizerContext.fillStyle = '#fafafa';
         this.visualizerContext.fillRect(0, 0, this.visualizerCanvas.width, this.visualizerCanvas.height);
@@ -196,10 +196,10 @@ export class UIController {
         for (let i = 0; i < dataArray.length; i++) {
             barHeight = dataArray[i] / 2;
 
-            // 创建渐变色：从紫色到蓝色到青色
-            const hue = 200 + (barHeight / this.visualizerCanvas.height) * 60; // 200-260度，从青色到紫色
-            const saturation = 80 + (barHeight / this.visualizerCanvas.height) * 20; // 饱和度 80-100%
-            const lightness = 45 + (barHeight / this.visualizerCanvas.height) * 15; // 亮度 45-60%
+            // Create a gradient from purple to blue to cyan
+            const hue = 200 + (barHeight / this.visualizerCanvas.height) * 60; // 200-260 degrees, from cyan to purple
+            const saturation = 80 + (barHeight / this.visualizerCanvas.height) * 20; // Saturation 80-100%
+            const lightness = 45 + (barHeight / this.visualizerCanvas.height) * 15; // Lightness 45-60%
 
             this.visualizerContext.fillStyle = `hsl(${hue}, ${saturation}%, ${lightness}%)`;
             this.visualizerContext.fillRect(x, this.visualizerCanvas.height - barHeight, barWidth, barHeight);
@@ -208,12 +208,12 @@ export class UIController {
         }
     }
 
-    // 初始化事件监听器
+    // Initialize the event listeners
     initEventListeners() {
         const wsHandler = getWebSocketHandler();
         const audioRecorder = getAudioRecorder();
 
-        // 设置WebSocket回调
+        // Set the WebSocket callbacks
         wsHandler.onConnectionStateChange = (isConnected) => {
             this.updateConnectionUI(isConnected);
         };
@@ -230,7 +230,7 @@ export class UIController {
             this.updateSessionEmotion(emoji);
         };
 
-        // 设置录音器回调
+        // Set the recorder callbacks
         audioRecorder.onRecordingStart = (seconds) => {
             this.updateRecordButtonState(true, seconds);
         };
@@ -243,7 +243,7 @@ export class UIController {
             this.drawVisualizer(dataArray);
         };
 
-        // 连接按钮
+        // Connect button
         const connectButton = document.getElementById('connectButton');
         let isConnecting = false;
 
@@ -261,7 +261,7 @@ export class UIController {
 
         connectButton.addEventListener('click', handleConnect);
 
-        // 设备配置面板编辑/确定切换
+        // Toggle between edit and confirm in the device configuration panel
         const toggleButton = document.getElementById('toggleConfig');
         const deviceMacInput = document.getElementById('deviceMac');
         const deviceNameInput = document.getElementById('deviceName');
@@ -274,14 +274,14 @@ export class UIController {
             deviceNameInput.disabled = !this.isEditing;
             clientIdInput.disabled = !this.isEditing;
 
-            toggleButton.textContent = this.isEditing ? '确定' : '编辑';
+            toggleButton.textContent = this.isEditing ? 'Done' : 'Edit';
 
             if (!this.isEditing) {
                 saveConfig();
             }
         });
 
-        // 标签页切换
+        // Change the tab
         const tabs = document.querySelectorAll('.tab');
         tabs.forEach(tab => {
             tab.addEventListener('click', () => {
@@ -300,7 +300,7 @@ export class UIController {
             });
         });
 
-        // 发送文本消息
+        // Send a text message
         const messageInput = document.getElementById('messageInput');
         const sendTextButton = document.getElementById('sendTextButton');
 
@@ -316,7 +316,7 @@ export class UIController {
             if (e.key === 'Enter') sendMessage();
         });
 
-        // 录音按钮
+        // Record button
         const recordButton = document.getElementById('recordButton');
         recordButton.addEventListener('click', () => {
             if (audioRecorder.isRecording) {
@@ -326,12 +326,12 @@ export class UIController {
             }
         });
 
-        // 窗口大小变化
+        // The window size changed
         window.addEventListener('resize', () => this.initVisualizer());
     }
 }
 
-// 创建单例
+// Create the singleton
 let uiControllerInstance = null;
 
 export function getUIController() {

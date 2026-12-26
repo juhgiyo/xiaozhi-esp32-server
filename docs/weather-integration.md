@@ -56,15 +56,15 @@ These steps give you two important pieces of configuration: the `API Key` and th
 2. Open the "Role Configuration" page
 3. Choose the agent to configure
 4. Click the "Edit Functions" button
-5. In the parameter configuration area on the right, find the "Weather query" (`天气查询`) plugin
-6. Select "Weather query"
-7. Enter the `API Key` you copied in the weather plugin API key field (`天气插件 API 密钥`)
-8. Enter the `API Host` you copied in the developer API Host field (`开发者 API Host`)
+5. In the parameter configuration area on the right, find the "Weather" plugin
+6. Select "Weather"
+7. Enter the `API Key` you copied in the `Weather plugin API key` field
+8. Enter the `API Host` you copied in the `Developer API Host` field
 9. Save the configuration, then save the agent configuration
 
 In the console, the API key and API Host plugin parameters are empty by default. Early versions of the repository had a built-in QWeather credential that has since expired, and a database migration script cleared it. Apply for your own by following the [API Key application guide](#api-key-application-guide) in this document, then enter it. The parentheses after each field name show where to apply.
 
-The script clears only the credential built into the repository (by comparing a fingerprint of the old value). Credentials you entered yourself are kept. To change them later, edit the parameter form in the console under **Role Configuration → Edit Functions → Weather query** and save. See the last section for what the cleanup covers.
+The script clears only the credential built into the repository (by comparing a fingerprint of the old value). Credentials you entered yourself are kept. To change them later, edit the parameter form in the console under **Role Configuration → Edit Functions → Weather** and save. See the last section for what the cleanup covers.
 
 ### Method 2: If you deploy only the single-module xiaozhi-server
 
@@ -84,7 +84,7 @@ plugins:
 
 ## How far the built-in credentials were cleaned up in the console
 
-Early versions stored a QWeather API key and an API Host in the default field values of the "Weather query" (`天气查询`) row of the model provider table. The role configuration form was prefilled with these defaults, so leaving them unchanged meant using the repository's credentials. That key has expired, and the repository should not ship credentials anyway. The database migration script (`202612241140.sql`) clears values that still match the old built-in ones, in three places:
+Early versions stored a QWeather API key and an API Host in the default field values of the "Weather" row of the model provider table. The role configuration form was prefilled with these defaults, so leaving them unchanged meant using the repository's credentials. That key has expired, and the repository should not ship credentials anyway. The database migration script (`202612241140.sql`) clears values that still match the old built-in ones, in three places:
 
 - The default field values in the model provider row: entries still set to the old built-in value are cleared, and the field names are changed to text that includes where to apply
 - Parameters of existing agents that are still set to the old built-in value: cleared

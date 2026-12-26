@@ -36,12 +36,14 @@ One PR per task. Confirm that a task has landed before starting the next.
     - The default message bundles (`messages.properties` and `validation.properties`), used when a client's language is not supported, are in English
     - The filters that leave device control, weather, and date questions out of the memory summary also match English
     - Devices without a name now show as `Device ending in ab`. Names that are already saved stay as they are
-- [ ] **5. Web, mobile, and test page** (#5). Blocked by: 4
+- [x] **5. Web, mobile, and test page** (#5). Blocked by: 4
   - `manager-web`, `manager-mobile`, `test-voice`, including their `.env` files
-  - Change the web fallback locale from `zh_CN` to `en`
-  - Change the Chinese defaults that the web console writes: the assistant name `小智` in `TemplateQuickConfig.vue` and the `你的...` placeholders in `ModelEditDialog.vue`
-  - Update the `请求错误[...]` checks in `manager-mobile` together with where the message is produced
-  - Remove the Chinese names in parentheses from the docs once the UI shows English
+  - The fallback locale of the web console and the default language of the mobile app are `en` instead of `zh_CN`
+  - The web console writes English defaults: the assistant name `Xiaozhi` in `TemplateQuickConfig.vue` and `AgentTemplateManagement.vue`, and `your-...` placeholders in `ModelEditDialog.vue`
+  - The `Request error[...]` checks in `manager-mobile` match the message that `alova.ts` produces
+  - The register and password pages of the web console recognize a wrong captcha by its error code (10067), because the message text depends on the language
+  - The test page sets the connection status from a flag instead of searching the status text
+  - The docs use the names that the English console shows
 
 ## Open decision: Docker images
 

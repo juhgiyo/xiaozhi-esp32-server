@@ -12,8 +12,8 @@ The `get_news_from_newsnow` plugin supports configuring news sources dynamically
 2. Open the "Role Configuration" page
 3. Choose the agent to configure
 4. Click the "Edit Functions" button
-5. In the parameter configuration area on the right, find the "newsnow news aggregation" (`newsnow新闻聚合`) plugin
-6. In the news source configuration field (`新闻源配置`), enter the Chinese names separated by semicolons
+5. In the parameter configuration area on the right, find the "NewsNow news aggregator" plugin
+6. In the `News sources` field, enter the Chinese names separated by semicolons
 
 ### 2. Through the configuration file
 

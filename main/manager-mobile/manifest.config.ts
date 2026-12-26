@@ -4,13 +4,13 @@ import process from 'node:process'
 import { defineManifestConfig } from '@uni-helper/vite-plugin-uni-manifest'
 import { loadEnv } from 'vite'
 
-// 手动解析命令行参数获取 mode
+// Parse the command line arguments by hand to get the mode
 function getMode() {
   const args = process.argv.slice(2)
   const modeFlagIndex = args.findIndex(arg => arg === '--mode')
-  return modeFlagIndex !== -1 ? args[modeFlagIndex + 1] : args[0] === 'build' ? 'production' : 'development' // 默认 development
+  return modeFlagIndex !== -1 ? args[modeFlagIndex + 1] : args[0] === 'build' ? 'production' : 'development' // Default: development
 }
-// 获取环境变量的范例
+// Example of reading environment variables
 const env = loadEnv(getMode(), path.resolve(process.cwd(), 'env'))
 const {
   VITE_APP_TITLE,
@@ -33,7 +33,7 @@ export default defineManifestConfig({
       // base: VITE_APP_PUBLIC_BASE,
     },
   },
-  /* 5+App特有相关 */
+  /* 5+App settings */
   'app-plus': {
     usingComponents: true,
     nvueStyleCompiler: 'uni-app',
@@ -47,11 +47,11 @@ export default defineManifestConfig({
       autoclose: true,
       delay: 0,
     },
-    /* 模块配置 */
+    /* Modules */
     modules: {},
-    /* 应用发布信息 */
+    /* App release information */
     distribute: {
-      /* android打包配置 */
+      /* Android packaging */
       android: {
         minSdkVersion: 30,
         targetSdkVersion: 30,
@@ -76,11 +76,11 @@ export default defineManifestConfig({
           '<uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/>',
         ],
       },
-      /* ios打包配置 */
+      /* iOS packaging */
       ios: {},
-      /* SDK配置 */
+      /* SDK settings */
       sdkConfigs: {},
-      /* 图标配置 */
+      /* Icons */
       icons: {
         android: {
           hdpi: 'unpackage/res/icons/72x72.png',
@@ -115,19 +115,19 @@ export default defineManifestConfig({
       },
     },
   },
-  /* 快应用特有相关 */
+  /* Quick app settings */
   'quickapp': {},
-  /* 小程序特有相关 */
+  /* Mini program settings */
   'mp-weixin': {
     appid: VITE_WX_APPID,
-    // 仅供开发者工具选择调试基础库版本；线上客户端的最低基础库门槛需在
-    // 微信公众平台「开发管理 → 基础库最低版本设置」中配置（代码里改不动）。
-    // 功能硬性要求：wx.getRandomValues 需基础库 >= 2.17.3，低于该版本的
-    // 线上客户端登录时将收到 fail-closed 报错
+    // Only sets the base library version used for debugging in the developer tools. The minimum base library version for live clients
+    // is set in the WeChat admin console, under development management (it cannot be changed in the code).
+    // Hard requirement: wx.getRandomValues needs base library >= 2.17.3. Live clients with an older version
+    // get a fail-closed error at login
     libVersion: '2.19.4',
     setting: {
       urlCheck: false,
-      // 是否启用 ES6 转 ES5
+      // Whether to convert ES6 to ES5
       es6: true,
       minified: true,
     },
@@ -138,7 +138,7 @@ export default defineManifestConfig({
     // __usePrivacyCheck__: true,
     permission: {
       'scope.userLocation': {
-        desc: 'WiFi配网功能需要获取位置权限',
+        desc: 'Location access is needed to set up Wi-Fi',
       },
     },
     requiredPrivateInfos: ['getLocation'],

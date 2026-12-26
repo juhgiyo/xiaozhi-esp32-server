@@ -1,4 +1,4 @@
-// DOM元素
+// DOM elements
 const connectButton = document.getElementById('connectButton');
 const serverUrlInput = document.getElementById('serverUrl');
 const connectionStatus = document.getElementById('connectionStatus');
@@ -6,28 +6,28 @@ const messageInput = document.getElementById('messageInput');
 const sendTextButton = document.getElementById('sendTextButton');
 const recordButton = document.getElementById('recordButton');
 const stopButton = document.getElementById('stopButton');
-// 会话记录
+// Conversation
 const conversationDiv = document.getElementById('conversation');
 const logContainer = document.getElementById('logContainer');
 let visualizerCanvas = document.getElementById('audioVisualizer');
 
-// ota 是否连接成功，修改成对应的样式
+// Set the style depending on whether OTA is connected
 export function otaStatusStyle(flan) {
     if (flan) {
-        document.getElementById('otaStatus').textContent = 'OTA已连接';
+        document.getElementById('otaStatus').textContent = 'OTA connected';
         document.getElementById('otaStatus').style.color = 'green';
     } else {
-        document.getElementById('otaStatus').textContent = 'OTA未连接';
+        document.getElementById('otaStatus').textContent = 'OTA not connected';
         document.getElementById('otaStatus').style.color = 'red';
     }
 }
 
-// ota 是否连接成功，修改成对应的样式
+// Set the style depending on whether OTA is connected
 export function getLogContainer(flan) {
     return logContainer;
 }
 
-// 添加消息到会话记录
+// Add a message to the conversation
 export function addMessage(text, isUser = false) {
     const messageDiv = document.createElement('div');
     messageDiv.className = `message ${isUser ? 'user' : 'server'}`;

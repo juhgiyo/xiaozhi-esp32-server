@@ -3,7 +3,7 @@
   "layout": "default",
   "style": {
     "navigationStyle": "custom",
-    "navigationBarTitleText": "注册"
+    "navigationBarTitleText": "Register"
   }
 }
 </route>
@@ -12,22 +12,22 @@
 import { computed, onMounted, ref } from 'vue'
 import { register, sendSmsCode } from '@/api/auth'
 // #ifdef APP-PLUS
-// App 端随机源桥接：为 SM2 加密提供安全随机数（无视觉展示）
+// Random source bridge for the app: secure random numbers for SM2 encryption (not visible)
 import SecureRandomBridge from '@/components/secure-random-bridge/index.vue'
 // #endif
-// 导入国际化相关功能
+// Import the internationalization functions
 import { initI18n, t } from '@/i18n'
 import { useConfigStore } from '@/store'
-// 导入SM2加密工具
+// Import the SM2 encryption helper
 import { getEnvBaseUrl, sm2Encrypt } from '@/utils'
 import { toast } from '@/utils/toast'
 
-// 获取屏幕边界到安全区域距离
+// Get the distance between the screen edge and the safe area
 let safeAreaInsets
 let systemInfo
 
 // #ifdef MP-WEIXIN
-// 微信小程序使用新的API
+// WeChat mini programs use the new API
 systemInfo = uni.getWindowInfo()
 safeAreaInsets = systemInfo.safeArea
   ? {
@@ -40,12 +40,12 @@ safeAreaInsets = systemInfo.safeArea
 // #endif
 
 // #ifndef MP-WEIXIN
-// 其他平台继续使用uni API
+// Other platforms keep using the uni API
 systemInfo = uni.getSystemInfoSync()
 safeAreaInsets = systemInfo.safeAreaInsets
 // #endif
 
-// 注册表单数据
+// Registration form data
 interface RegisterData {
   username: string
   password: string
@@ -68,53 +68,53 @@ const formData = ref<RegisterData>({
   mobileCaptcha: '',
 })
 
-// 验证码图片
+// Captcha image
 const captchaImage = ref('')
 const loading = ref(false)
 const smsLoading = ref(false)
 const smsCountdown = ref(0)
 
-// 注册方式：'username' | 'mobile'
+// Registration method: 'username' | 'mobile'
 const registerType = ref<'username' | 'mobile'>('username')
 
-// 获取配置store
+// Get the config store
 const configStore = useConfigStore()
 
-// 区号选择相关
+// Country code selection
 const showAreaCodeSheet = ref(false)
 const selectedAreaCode = ref('+86')
-const selectedAreaName = ref('中国大陆')
+const selectedAreaName = ref('Mainland China')
 
-// 计算属性：是否启用手机号注册
+// Computed: whether registration by phone is on
 const enableMobileRegister = computed(() => {
   return configStore.config.enableMobileRegister
 })
 
-// 计算属性：区号列表
+// Computed: list of country codes
 const areaCodeList = computed(() => {
-  return configStore.config.mobileAreaList || [{ name: '中国大陆', key: '+86' }]
+  return configStore.config.mobileAreaList || [{ name: 'Mainland China', key: '+86' }]
 })
 
-// SM2公钥
+// SM2 public key
 const sm2PublicKey = computed(() => {
   return configStore.config.sm2PublicKey
 })
 
-// 切换注册方式
+// Change the registration method
 function toggleRegisterType() {
   registerType.value = registerType.value === 'username' ? 'mobile' : 'username'
-  // 清空输入框
+  // Clear the inputs
   formData.value.username = ''
   formData.value.mobile = ''
   formData.value.mobileCaptcha = ''
 }
 
-// 打开区号选择弹窗
+// Open the country code picker
 function openAreaCodeSheet() {
   showAreaCodeSheet.value = true
 }
 
-// 选择区号
+// Select a country code
 function selectAreaCode(item: { name: string, key: string }) {
   selectedAreaCode.value = item.key
   selectedAreaName.value = item.name
@@ -122,12 +122,12 @@ function selectAreaCode(item: { name: string, key: string }) {
   showAreaCodeSheet.value = false
 }
 
-// 关闭区号选择弹窗
+// Close the country code picker
 function closeAreaCodeSheet() {
   showAreaCodeSheet.value = false
 }
 
-// 生成UUID
+// Generate a UUID
 function generateUUID() {
   return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {
     const r = (Math.random() * 16) | 0
@@ -136,14 +136,14 @@ function generateUUID() {
   })
 }
 
-// 获取验证码
+// Get a captcha
 async function refreshCaptcha() {
   const uuid = generateUUID()
   formData.value.captchaId = uuid
   captchaImage.value = `${getEnvBaseUrl()}/user/captcha?uuid=${uuid}&t=${Date.now()}`
 }
 
-// 发送短信验证码
+// Send an SMS verification code
 async function sendSmsVerification() {
   if (!formData.value.mobile) {
     toast.warning(t('register.enterPhone'))
@@ -154,7 +154,7 @@ async function sendSmsVerification() {
     return
   }
 
-  // 手机号格式验证
+  // Validate the phone number format
   const phoneRegex = /^1[3-9]\d{9}$/
   if (!phoneRegex.test(formData.value.mobile)) {
     toast.warning(t('register.enterPhone'))
@@ -171,7 +171,7 @@ async function sendSmsVerification() {
 
     toast.success(t('register.captchaSendSuccess'))
 
-    // 开始倒计时
+    // Start the countdown
     smsCountdown.value = 60
     const timer = setInterval(() => {
       smsCountdown.value--
@@ -181,11 +181,11 @@ async function sendSmsVerification() {
     }, 1000)
   }
   catch (error: any) {
-    // 处理验证码错误 - 从error.message中解析错误码
-    if (error.message.includes('请求错误[10067]')) {
+    // Handle a wrong captcha: read the error code from error.message
+    if (error.message.includes('Request error[10067]')) {
       toast.warning(t('login.captchaError'))
     }
-    // 发送失败重新获取图形验证码
+    // Get a new captcha if sending failed
     refreshCaptcha()
   }
   finally {
@@ -193,16 +193,16 @@ async function sendSmsVerification() {
   }
 }
 
-// 注册
+// Register
 async function handleRegister() {
-  // 表单验证
+  // Validate the form
   if (enableMobileRegister.value) {
-    // 手机号注册验证
+    // Validation for registration by phone
     if (!formData.value.mobile) {
       toast.warning(t('register.enterPhone'))
       return
     }
-    // 手机号格式验证
+    // Validate the phone number format
     const phoneRegex = /^1[3-9]\d{9}$/
     if (!phoneRegex.test(formData.value.mobile)) {
       toast.warning(t('register.enterPhone'))
@@ -214,7 +214,7 @@ async function handleRegister() {
     }
   }
   else {
-    // 用户名注册验证
+    // Validation for registration by username
     if (!formData.value.username) {
       toast.warning(t('register.enterUsername'))
       return
@@ -241,7 +241,7 @@ async function handleRegister() {
     return
   }
 
-  // 检查SM2公钥是否配置
+  // Check whether the SM2 public key is configured
   if (!sm2PublicKey.value) {
     toast.warning(t('sm2.publicKeyNotConfigured'))
     return
@@ -250,20 +250,20 @@ async function handleRegister() {
   try {
     loading.value = true
 
-    // 加密密码
+    // Encrypt the password
     let encryptedPassword
     try {
-      // 拼接验证码和密码
+      // Join the captcha and password
       const captchaAndPassword = formData.value.captcha + formData.value.password
       encryptedPassword = await sm2Encrypt(sm2PublicKey.value, captchaAndPassword)
     }
     catch (error) {
-      console.error('密码加密失败:', error)
+      console.error('Failed to encrypt the password:', error)
       toast.warning(t('sm2.encryptionFailed'))
       return
     }
 
-    // 构建注册数据
+    // Build the registration data
     const registerData = {
       username: enableMobileRegister.value ? `${selectedAreaCode.value}${formData.value.mobile}` : formData.value.username,
       password: encryptedPassword,
@@ -276,7 +276,7 @@ async function handleRegister() {
     await register(registerData)
     toast.success(t('message.registerSuccess'))
 
-    // 跳转到登录页
+    // Go to the login page
     setTimeout(() => {
       uni.redirectTo({
         url: '/pages/login/index',
@@ -284,15 +284,15 @@ async function handleRegister() {
     }, 1000)
   }
   catch (error: any) {
-    // 处理验证码错误 - 从error.message中解析错误码
-    if (error.message.includes('请求错误[10067]')) {
+    // Handle a wrong captcha: read the error code from error.message
+    if (error.message.includes('Request error[10067]')) {
       toast.warning(t('login.captchaError'))
     }
-    // 处理手机号码已注册错误
-    else if (error.message.includes('请求错误[10070]')) {
+    // Handle a phone number that is already registered
+    else if (error.message.includes('Request error[10070]')) {
       toast.warning(t('message.phoneRegistered'))
     }
-    // 注册失败重新获取验证码
+    // Get a new captcha if the registration failed
     refreshCaptcha()
   }
   finally {
@@ -300,29 +300,29 @@ async function handleRegister() {
   }
 }
 
-// 返回登录
+// Back to the login
 function goBack() {
   uni.redirectTo({
     url: '/pages/login/index',
   })
 }
 
-// 页面加载时获取验证码
+// Get a captcha when the page loads
 onLoad(() => {
   refreshCaptcha()
 })
 
-// 组件挂载时确保配置已加载
+// Make sure the configuration is loaded when the component is mounted
 onMounted(async () => {
   if (!configStore.config.name) {
     try {
       await configStore.fetchPublicConfig()
     }
     catch (error) {
-      console.error('获取配置失败:', error)
+      console.error('Failed to get the configuration:', error)
     }
   }
-  // 初始化国际化
+  // Initialize internationalization
   initI18n()
 })
 </script>
@@ -349,7 +349,7 @@ onMounted(async () => {
 
     <view class="form-container">
       <view class="form">
-        <!-- 手机号注册 -->
+        <!-- Registration by phone -->
         <template v-if="enableMobileRegister">
           <view class="input-group">
             <view class="input-wrapper mobile-wrapper">
@@ -373,7 +373,7 @@ onMounted(async () => {
           </view>
         </template>
 
-        <!-- 用户名注册 -->
+        <!-- Registration by username -->
         <template v-else>
           <view class="input-group">
             <view class="input-wrapper">
@@ -428,7 +428,7 @@ onMounted(async () => {
           </view>
         </view>
 
-        <!-- 手机验证码输入框 -->
+        <!-- Input for the phone verification code -->
         <view v-if="enableMobileRegister" class="input-group">
           <view class="input-wrapper sms-wrapper">
             <wd-input
@@ -470,7 +470,7 @@ onMounted(async () => {
       </view>
     </view>
 
-    <!-- 区号选择弹窗 -->
+    <!-- Country code picker -->
     <wd-action-sheet
       v-model="showAreaCodeSheet"
       :title="t('register.selectCountry')"
@@ -835,7 +835,7 @@ onMounted(async () => {
   }
 }
 
-// 区号选择弹窗样式
+// Style of the country code picker
 .area-code-sheet {
   background: #ffffff;
   border-radius: 24rpx 24rpx 0 0;

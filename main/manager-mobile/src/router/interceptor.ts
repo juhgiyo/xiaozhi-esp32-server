@@ -1,8 +1,8 @@
 /**
- * by 菲鸽 on 2024-03-06
- * 路由拦截，通常也是登录拦截
- * 可以设置路由白名单，或者黑名单，看业务需要选哪一个
- * 我这里应为大部分都可以随便进入，所以使用黑名单
+ * by Feige on 2024-03-06
+ * Route interceptor, which usually also checks the login
+ * Use a whitelist or a blacklist of routes, depending on the needs
+ * Most pages here are open to everyone, so this uses a blacklist
  */
 import { useUserStore } from '@/store'
 import { needLoginPages as _needLoginPages, getLastPage, getNeedLoginPages } from '@/utils'
@@ -17,16 +17,16 @@ function isLogined() {
 
 const isDev = import.meta.env.DEV
 
-// 黑名单登录拦截器 - （适用于大部分页面不需要登录，少部分页面需要登录）
+// Login interceptor with a blacklist (for apps where only a few pages need a login)
 const navigateToInterceptor = {
-  // 注意，这里的url是 '/' 开头的，如 '/pages/index/index'，跟 'pages.json' 里面的 path 不同
-  // 增加对相对路径的处理，BY 网友 @ideal
+  // Note: the url starts with '/', such as '/pages/index/index', unlike the path in 'pages.json'
+  // Support for relative paths, BY @ideal
   invoke({ url }: { url: string }) {
     // console.log(url) // /pages/route-interceptor/index?name=feige&age=30
     let path = url.split('?')[0]
-    console.log('页面变动')
+    console.log('Page changed')
 
-    // 处理相对路径
+    // Handle relative paths
     if (!path.startsWith('/')) {
       const currentPath = getLastPage().route
       const normalizedCurrentPath = currentPath.startsWith('/') ? currentPath : `/${currentPath}`
@@ -35,7 +35,7 @@ const navigateToInterceptor = {
     }
 
     let needLoginPages: string[] = []
-    // 为了防止开发时出现BUG，这里每次都获取一下。生产环境可以移到函数外，性能更好
+    // Read it each time, to avoid bugs during development. In production it can move out of the function, for better performance
     if (isDev) {
       needLoginPages = getNeedLoginPages()
     }

@@ -43,7 +43,7 @@ These are hard requirements for this feature. The details follow.
 1. Click **Agents** in the console's top menu
 2. Click **Config Role** on the agent whose device contacts you just configured
 3. In the details panel on the right, click **Edit Functions**
-4. Select the **Device-to-device call** (`设备呼叫设备`) tool
+4. Select the **Device-to-device calls** tool
 5. Click **Save Configuration** to confirm
 6. Click **Save Configuration** again on the outer page, then restart the device
 
@@ -142,6 +142,6 @@ Prepare two devices, configure the call permissions in the console, and add the 
 ### Q: I ask it to call "Zhang Shan" (`张山`), but it keeps hearing "Zhang San" (`张三`). What can I do?
 - Check the documentation of the ASR service you use to see whether it supports hot words.
 - If you use `FunASRServer`, add the name (`张山`) to the hot word file in the container, then restart the container.
-- If you use the `Volcano Engine` service, add a hot word file in the Volcano Engine console. Then go back to the `Models` page in this project's console, and under `Speech Recognition` find the model named `Doubao Speech Recognition (Streaming)` (`豆包语音识别(流式)`). Click `Edit`. The `Supplier` in the dialog is `Volcano Engine Speech Recognition (Streaming)` (`火山引擎语音识别(流式)`). In the `Call Information` section, enter the hot word file name in the `热词文件名称` (hot word file name) field, then save.
-- `Doubao Speech Recognition 2.0 (Streaming)` (`豆包语音识别2.0(流式)`, supplier `火山引擎语音识别(流式)`) and `Doubao Speech Recognition` (`豆包语音识别`, supplier `火山引擎语音识别`) also have this field and work the same way. Be careful not to pick the wrong row.
+- If you use the `Volcano Engine` service, add a hot word file in the Volcano Engine console. Then go back to the `Models` page in this project's console, and under `Speech Recognition` find the model named `Doubao ASR (streaming)`. Click `Edit`. The `Supplier` in the dialog is `Volcano Engine ASR (streaming)`. In the `Call Information` section, enter the hot word file name in the `Hotword file name` field, then save.
+- `Doubao ASR 2.0 (streaming)` (supplier `Volcano Engine ASR (streaming)`) and `Doubao ASR` (supplier `Volcano Engine ASR`) also have this field and work the same way. Be careful not to pick the wrong row.
 - The device must reconnect for the change to take effect. A device only pulls the latest private configuration when it connects, so a device that stays connected will not pick it up.

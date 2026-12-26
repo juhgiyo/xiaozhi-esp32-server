@@ -17,7 +17,7 @@ import ptBRLocale from 'element-ui/lib/locale/lang/pt-br'
 
 Vue.use(VueI18n);
 
-// 从本地存储获取语言设置，如果没有则使用浏览器语言或默认语言
+// Get the language from the local storage. If there is none, use the browser language or the default
 const getDefaultLanguage = () => {
   const savedLang = localStorage.getItem('userLanguage');
   if (savedLang) {
@@ -44,7 +44,7 @@ const getDefaultLanguage = () => {
 
 const i18n = new VueI18n({
   locale: getDefaultLanguage(),
-  fallbackLocale: 'zh_CN',
+  fallbackLocale: 'en',
   messages: {
     'zh_CN': { ...zhLocale, ...zhCN },
     'zh_TW': { ...twLocale, ...zhTW },
@@ -57,10 +57,10 @@ const i18n = new VueI18n({
 
 export default i18n;
 
-// 提供一个方法来切换语言
+// Change the language
 export const changeLanguage = (lang) => {
   i18n.locale = lang;
   localStorage.setItem('userLanguage', lang);
-  // 通知组件语言已更改
+  // Tell the components that the language changed
   Vue.prototype.$eventBus.$emit('languageChanged', lang);
 };

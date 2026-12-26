@@ -11,16 +11,16 @@ interface BridgeItem {
 }
 
 /**
- * App 端专用（页面中 #ifdef APP-PLUS 条件挂载）：
- * 逻辑层无 Web Crypto，经 renderjs 在视图层 WebView 取
- * crypto.getRandomValues 后 callMethod 回传，注册为 secure-random 的随机源。
+ * Only for the app (mounted in pages under #ifdef APP-PLUS):
+ * the logic layer has no Web Crypto, so renderjs calls
+ * crypto.getRandomValues in the WebView of the view layer and returns the result with callMethod. It is registered as the random source of secure-random.
  */
 export default defineComponent({
   data() {
     return {
-      /** 变化后触发 renderjs 取随机（每次新对象引用确保 prop 变更被感知） */
+      /** A change triggers renderjs to get random values (always a new object reference, so that the prop change is noticed) */
       bridgeRequest: null as { id: number, length: number } | null,
-      // 仅类型检查用：renderjs 模块绑定由 uni-app 编译期处理，运行时不读取
+      // Only for type checks: uni-app handles the renderjs module binding at compile time, and it is not read at runtime
       secureRandomRenderer: { onPropChange: () => {} } as { onPropChange: (...args: any[]) => void },
       seq: 0,
       queue: [] as BridgeItem[],
@@ -36,17 +36,17 @@ export default defineComponent({
       this.requestBytes(length).then(bytes => new Uint8Array(bytes))
     registerRandomBridge(this.provider)
     ensureSecureRandomReady().catch((e: Error) => {
-      console.warn('[secure-random] App 端随机源预热失败', e)
+      console.warn('[secure-random] Failed to preload random values in the app', e)
     })
     // #endif
   },
   beforeUnmount() {
     // #ifdef APP-PLUS
-    // 拒绝队列项并注销，否则销毁后 pending 的 Promise 永不 settle，readyPromise 死锁
+    // Reject the queued items and unregister. Otherwise pending promises never settle after the component is destroyed, and readyPromise deadlocks
     if (this.provider)
       unregisterRandomBridge(this.provider)
     for (const item of this.queue)
-      item.reject(new Error('secure-random-bridge 组件已卸载，随机数请求中止'))
+      item.reject(new Error('The secure-random-bridge component was unmounted, so the random number request was aborted'))
     this.queue = []
     this.sending = false
     // #endif
@@ -59,7 +59,7 @@ export default defineComponent({
         this.pump()
       })
     },
-    /** 串行发送：prop 变更过快时视图层可能丢失中间状态，故一次只发一个请求 */
+    /** Send one request at a time: if the prop changes too fast, the view layer can miss states in between */
     pump() {
       if (this.sending || this.queue.length === 0)
         return
@@ -67,13 +67,13 @@ export default defineComponent({
       const item = this.queue[0]
       this.currentId = ++this.seq
       this.bridgeRequest = { id: this.currentId, length: item.length }
-      // 超时保护：视图层无响应时按 fail-closed 报错，避免登录流程永久挂起
+      // Timeout: if the view layer does not respond, fail closed with an error, so that the login does not hang forever
       clearTimeout(this.timeoutTimer)
       this.timeoutTimer = setTimeout(() => {
-        this.onRandomResult({ id: this.currentId, error: 'renderjs 随机数请求超时' })
+        this.onRandomResult({ id: this.currentId, error: 'The renderjs random number request timed out' })
       }, 5000)
     },
-    /** renderjs 通过 callMethod 回传结果（或错误） */
+    /** renderjs returns the result (or error) with callMethod */
     onRandomResult(res: { id: number, bytes?: number[], error?: string }) {
       if (res.id !== this.currentId)
         return
@@ -93,7 +93,7 @@ export default defineComponent({
 </script>
 
 <script module="secureRandomRenderer" lang="renderjs">
-// 视图层（WebView）：可访问 crypto.getRandomValues
+// View layer (WebView): can access crypto.getRandomValues
 export default {
   methods: {
     onPropChange(newVal, oldVal, ownerInstance, instance) {
@@ -103,7 +103,7 @@ export default {
         const cryptoObj = (typeof crypto !== 'undefined' && crypto)
           || (typeof window !== 'undefined' && window.crypto)
         if (!cryptoObj || typeof cryptoObj.getRandomValues !== 'function')
-          throw new Error('视图层缺少 crypto.getRandomValues')
+          throw new Error('The view layer has no crypto.getRandomValues')
         const bytes = new Uint8Array(newVal.length)
         cryptoObj.getRandomValues(bytes)
         ownerInstance.callMethod('onRandomResult', { id: newVal.id, bytes: Array.from(bytes) })

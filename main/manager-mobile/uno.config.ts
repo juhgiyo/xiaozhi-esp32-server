@@ -12,7 +12,7 @@ export default defineConfig({
   presets: [
     presetUni({
       attributify: {
-        // prefix: 'fg-', // 如果加前缀，则需要在代码里面使用 `fg-` 前缀，如：<div fg-border="1px solid #000"></div>
+        // prefix: 'fg-', // with a prefix, the code must use the `fg-` prefix, for example: <div fg-border="1px solid #000"></div>
         prefixedOnly: true,
       },
     }),
@@ -24,14 +24,14 @@ export default defineConfig({
         'vertical-align': 'middle',
       },
     }),
-    // 支持css class属性化
+    // Support css classes as attributes
     presetAttributify(),
   ],
   transformers: [
-    // 启用指令功能：主要用于支持 @apply、@screen 和 theme() 等 CSS 指令
+    // Turn on directives: mainly for @apply, @screen, theme(), and other CSS directives
     transformerDirectives(),
-    // 启用 () 分组功能
-    // 支持css class组合，eg: `<div class="hover:(bg-gray-400 font-medium) font-(light mono)">测试 unocss</div>`
+    // Turn on () groups
+    // Support css class groups, eg: `<div class="hover:(bg-gray-400 font-medium) font-(light mono)">testing unocss</div>`
     transformerVariantGroup(),
   ],
   shortcuts: [
@@ -53,11 +53,11 @@ export default defineConfig({
   ],
   theme: {
     colors: {
-      /** 主题色，用法如: text-primary */
+      /** Theme color, used like: text-primary */
       primary: 'var(--wot-color-theme,#0957DE)',
     },
     fontSize: {
-      /** 提供更小号的字体，用法如：text-2xs */
+      /** Smaller font sizes, used like: text-2xs */
       '2xs': ['20rpx', '28rpx'],
       '3xs': ['18rpx', '26rpx'],
     },
