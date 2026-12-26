@@ -4,7 +4,7 @@ import com.fasterxml.jackson.annotation.JsonCreator;
 import com.fasterxml.jackson.annotation.JsonValue;
 
 /**
- * 服务端动作枚举
+ * Server actions
  */
 public enum ServerActionEnum {
     RESTART("restart"),

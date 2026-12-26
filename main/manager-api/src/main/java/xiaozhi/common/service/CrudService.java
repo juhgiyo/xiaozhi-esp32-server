@@ -7,8 +7,7 @@ import java.util.Map;
 import xiaozhi.common.page.PageData;
 
 /**
- * CRUD基础服务接口
- * Copyright (c) 人人开源 All rights reserved.
+ * Base CRUD service interface
  * Website: https://www.renren.io
  */
 public interface CrudService<T, D> extends BaseService<T> {

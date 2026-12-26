@@ -24,14 +24,14 @@ import xiaozhi.modules.model.entity.ModelConfigEntity;
 import xiaozhi.modules.model.service.ModelConfigService;
 
 /**
- * OpenAI风格API的LLM服务实现
- * 支持阿里云、DeepSeek、ChatGLM等兼容OpenAI API的模型
+ * LLM service for APIs in the OpenAI style
+ * Supports models with an API compatible with OpenAI, such as Alibaba Cloud, DeepSeek, and ChatGLM
  */
 @Slf4j
 @Service
 public class OpenAIStyleLLMServiceImpl implements LLMService {
 
-    // 需要禁用思考模式的平台域名及其对应参数
+    // Platform domains where thinking mode must be turned off, with the parameters for it
     private static final Map<String, Map<String, Object>> THINKING_DISABLED_DOMAINS = new LinkedHashMap<>();
     static {
         THINKING_DISABLED_DOMAINS.put("aliyuncs.com", Map.of("enable_thinking", false));
@@ -48,13 +48,13 @@ public class OpenAIStyleLLMServiceImpl implements LLMService {
     private final RestTemplate restTemplate = new RestTemplate();
 
     /**
-     * 根据域名自动禁用思考模式
+     * Turn off thinking mode depending on the domain
      */
     private void applyThinkingDisabled(String baseUrl, Map<String, Object> requestBody) {
         for (Map.Entry<String, Map<String, Object>> entry : THINKING_DISABLED_DOMAINS.entrySet()) {
             if (baseUrl.contains(entry.getKey())) {
                 requestBody.putAll(entry.getValue());
-                log.info("为域名 {} 禁用思考模式，参数: {}", baseUrl, entry.getValue());
+                log.info("Turned off thinking mode for the domain {}, parameters: {}", baseUrl, entry.getValue());
                 break;
             }
         }
@@ -84,9 +84,11 @@ public class OpenAIStyleLLMServiceImpl implements LLMService {
             {conversation}""";
 
     /**
-     * Ollama的OpenAI兼容端点位于{base_url}/v1下，与xiaozhi-server侧ollama provider逻辑保持一致：
-     * 先去尾斜杠、再剥离用户误填的完整端点后缀，仅对不含路径的纯主机地址补/v1。
-     * 空串返回null，交由上层"配置不完整"必填校验拦截
+     * The OpenAI-compatible endpoint of Ollama is under {base_url}/v1. This follows the ollama provider in
+     * xiaozhi-server:
+     * remove the trailing slash, then remove a full endpoint suffix entered by mistake, and add /v1 only if the
+     * address is a bare host without a path.
+     * An empty string returns null, which the caller rejects as an incomplete configuration
      */
     private static String normalizeOllamaBaseUrl(String baseUrl) {
         if (baseUrl == null) {
@@ -127,24 +129,24 @@ public class OpenAIStyleLLMServiceImpl implements LLMService {
     @Override
     public String generateSummary(String conversation, String promptTemplate, String modelId) {
         if (!isAvailable()) {
-            log.warn("LLM服务不可用，无法生成总结");
-            return "LLM服务不可用，无法生成总结";
+            log.warn("The LLM service is not available, so no summary can be generated");
+            return SUMMARY_SERVICE_UNAVAILABLE;
         }
 
         try {
-            // 从智控台获取LLM模型配置
+            // Get the LLM configuration from the console
             ModelConfigEntity llmConfig;
             if (modelId != null && !modelId.trim().isEmpty()) {
-                // 通过具体模型ID获取配置
+                // Get the configuration by model ID
                 llmConfig = modelConfigService.getModelByIdFromCache(modelId);
             } else {
-                // 保持向后兼容，使用默认配置
+                // Use the default configuration, for compatibility
                 llmConfig = getDefaultLLMConfig();
             }
 
             if (llmConfig == null || llmConfig.getConfigJson() == null) {
-                log.error("未找到可用的LLM模型配置，modelId: {}", modelId);
-                return "未找到可用的LLM模型配置";
+                log.error("No usable LLM configuration found, modelId: {}", modelId);
+                return SUMMARY_MODEL_NOT_FOUND;
             }
 
             JSONObject configJson = llmConfig.getConfigJson();
@@ -153,7 +155,8 @@ public class OpenAIStyleLLMServiceImpl implements LLMService {
             String apiKey = configJson.getStr("api_key");
             if ("ollama".equalsIgnoreCase(configJson.getStr("type"))) {
                 baseUrl = normalizeOllamaBaseUrl(baseUrl);
-                // Ollama免鉴权：未填api_key时兜底为"ollama"，与xiaozhi-server侧ollama.py一致
+                // Ollama needs no authentication: if api_key is empty, use "ollama", the same as ollama.py in
+                // xiaozhi-server
                 if (StringUtils.isBlank(apiKey)) {
                     apiKey = "ollama";
                 }
@@ -162,15 +165,15 @@ public class OpenAIStyleLLMServiceImpl implements LLMService {
             Integer maxTokens = configJson.getInt("max_tokens");
 
             if (StringUtils.isBlank(baseUrl) || StringUtils.isBlank(apiKey)) {
-                log.error("LLM配置不完整，baseUrl或apiKey为空");
-                return "LLM配置不完整，无法生成总结";
+                log.error("The LLM configuration is incomplete, baseUrl or apiKey is empty");
+                return SUMMARY_CONFIG_INCOMPLETE;
             }
 
-            // 构建提示词
+            // Build the prompt
             String prompt = (promptTemplate != null ? promptTemplate : DEFAULT_SUMMARY_PROMPT).replace("{conversation}",
                     conversation);
 
-            // 构建请求体
+            // Build the request body
             Map<String, Object> requestBody = new HashMap<>();
             requestBody.put("model", model != null ? model : "gpt-3.5-turbo");
 
@@ -182,17 +185,17 @@ public class OpenAIStyleLLMServiceImpl implements LLMService {
             requestBody.put("temperature", temperature != null ? temperature : 0.7);
             requestBody.put("max_tokens", maxTokens != null ? maxTokens : 2000);
 
-            // 禁用思考模式
+            // Turn off thinking mode
             applyThinkingDisabled(baseUrl, requestBody);
 
-            // 发送HTTP请求
+            // Send the HTTP request
             HttpHeaders headers = new HttpHeaders();
             headers.setContentType(MediaType.APPLICATION_JSON);
             headers.set("Authorization", "Bearer " + apiKey);
 
             HttpEntity<Map<String, Object>> entity = new HttpEntity<>(requestBody, headers);
 
-            // 构建完整的API URL
+            // Build the full API URL
             String apiUrl = baseUrl;
             if (!apiUrl.endsWith("/chat/completions")) {
                 if (!apiUrl.endsWith("/")) {
@@ -213,13 +216,13 @@ public class OpenAIStyleLLMServiceImpl implements LLMService {
                     return messageObj.getStr("content");
                 }
             } else {
-                log.error("LLM API调用失败，状态码：{}，响应：{}", response.getStatusCode(), response.getBody());
+                log.error("The LLM API call failed, status code: {}, response: {}", response.getStatusCode(), response.getBody());
             }
         } catch (Exception e) {
-            log.error("调用LLM服务生成总结时发生异常，modelId: {}", modelId, e);
+            log.error("Error while calling the LLM service to generate a summary, modelId: {}", modelId, e);
         }
 
-        return "生成总结失败，请稍后重试";
+        return SUMMARY_FAILED;
     }
 
     @Override
@@ -231,12 +234,12 @@ public class OpenAIStyleLLMServiceImpl implements LLMService {
     public String generateSummaryWithHistory(String conversation, String historyMemory, String promptTemplate,
             String modelId) {
         if (!isAvailable()) {
-            log.warn("LLM服务不可用，无法生成总结");
-            return "LLM服务不可用，无法生成总结";
+            log.warn("The LLM service is not available, so no summary can be generated");
+            return SUMMARY_SERVICE_UNAVAILABLE;
         }
 
         try {
-            // 从智控台获取LLM模型配置
+            // Get the LLM configuration from the console
             ModelConfigEntity llmConfig;
             if (modelId != null && !modelId.trim().isEmpty()) {
                 llmConfig = modelConfigService.getModelByIdFromCache(modelId);
@@ -245,8 +248,8 @@ public class OpenAIStyleLLMServiceImpl implements LLMService {
             }
 
             if (llmConfig == null || llmConfig.getConfigJson() == null) {
-                log.error("未找到可用的LLM模型配置，modelId: {}", modelId);
-                return "未找到可用的LLM模型配置";
+                log.error("No usable LLM configuration found, modelId: {}", modelId);
+                return SUMMARY_MODEL_NOT_FOUND;
             }
 
             JSONObject configJson = llmConfig.getConfigJson();
@@ -255,23 +258,24 @@ public class OpenAIStyleLLMServiceImpl implements LLMService {
             String apiKey = configJson.getStr("api_key");
             if ("ollama".equalsIgnoreCase(configJson.getStr("type"))) {
                 baseUrl = normalizeOllamaBaseUrl(baseUrl);
-                // Ollama免鉴权：未填api_key时兜底为"ollama"，与xiaozhi-server侧ollama.py一致
+                // Ollama needs no authentication: if api_key is empty, use "ollama", the same as ollama.py in
+                // xiaozhi-server
                 if (StringUtils.isBlank(apiKey)) {
                     apiKey = "ollama";
                 }
             }
 
             if (StringUtils.isBlank(baseUrl) || StringUtils.isBlank(apiKey)) {
-                log.error("LLM配置不完整，baseUrl或apiKey为空");
-                return "LLM配置不完整，无法生成总结";
+                log.error("The LLM configuration is incomplete, baseUrl or apiKey is empty");
+                return SUMMARY_CONFIG_INCOMPLETE;
             }
 
-            // 构建提示词，包含历史记忆
+            // Build the prompt, including the past memory
             String prompt = (promptTemplate != null ? promptTemplate : DEFAULT_SUMMARY_PROMPT)
-                    .replace("{history_memory}", historyMemory != null ? historyMemory : "无历史记忆")
+                    .replace("{history_memory}", historyMemory != null ? historyMemory : "No past memory")
                     .replace("{conversation}", conversation);
 
-            // 构建请求体
+            // Build the request body
             Map<String, Object> requestBody = new HashMap<>();
             requestBody.put("model", model != null ? model : "gpt-3.5-turbo");
 
@@ -283,17 +287,17 @@ public class OpenAIStyleLLMServiceImpl implements LLMService {
             requestBody.put("temperature", 0.2);
             requestBody.put("max_tokens", 2000);
 
-            // 禁用思考模式
+            // Turn off thinking mode
             applyThinkingDisabled(baseUrl, requestBody);
 
-            // 发送HTTP请求
+            // Send the HTTP request
             HttpHeaders headers = new HttpHeaders();
             headers.setContentType(MediaType.APPLICATION_JSON);
             headers.set("Authorization", "Bearer " + apiKey);
 
             HttpEntity<Map<String, Object>> entity = new HttpEntity<>(requestBody, headers);
 
-            // 构建完整的API URL
+            // Build the full API URL
             String apiUrl = baseUrl;
             if (!apiUrl.endsWith("/chat/completions")) {
                 if (!apiUrl.endsWith("/")) {
@@ -314,13 +318,13 @@ public class OpenAIStyleLLMServiceImpl implements LLMService {
                     return messageObj.getStr("content");
                 }
             } else {
-                log.error("LLM API调用失败，状态码：{}，响应：{}", response.getStatusCode(), response.getBody());
+                log.error("The LLM API call failed, status code: {}, response: {}", response.getStatusCode(), response.getBody());
             }
         } catch (Exception e) {
-            log.error("调用LLM服务生成总结时发生异常，modelId: {}", modelId, e);
+            log.error("Error while calling the LLM service to generate a summary, modelId: {}", modelId, e);
         }
 
-        return "生成总结失败，请稍后重试";
+        return SUMMARY_FAILED;
     }
 
     @Override
@@ -335,12 +339,12 @@ public class OpenAIStyleLLMServiceImpl implements LLMService {
             String baseUrl = configJson.getStr("base_url");
             String apiKey = configJson.getStr("api_key");
 
-            // Ollama免鉴权：不要求api_key
+            // Ollama needs no authentication, so api_key is not required
             boolean ollama = "ollama".equalsIgnoreCase(configJson.getStr("type"));
             return baseUrl != null && !baseUrl.trim().isEmpty() &&
                     (ollama || (apiKey != null && !apiKey.trim().isEmpty()));
         } catch (Exception e) {
-            log.error("检查LLM服务可用性时发生异常：", e);
+            log.error("Error while checking whether the LLM service is available:", e);
             return false;
         }
     }
@@ -352,10 +356,10 @@ public class OpenAIStyleLLMServiceImpl implements LLMService {
                 return isAvailable();
             }
 
-            // 通过具体模型ID获取配置
+            // Get the configuration by model ID
             ModelConfigEntity modelConfig = modelConfigService.getModelByIdFromCache(modelId);
             if (modelConfig == null || modelConfig.getConfigJson() == null) {
-                log.warn("未找到指定的LLM模型配置，modelId: {}", modelId);
+                log.warn("The given LLM configuration was not found, modelId: {}", modelId);
                 return false;
             }
 
@@ -363,28 +367,28 @@ public class OpenAIStyleLLMServiceImpl implements LLMService {
             String baseUrl = configJson.getStr("base_url");
             String apiKey = configJson.getStr("api_key");
 
-            // Ollama免鉴权：不要求api_key
+            // Ollama needs no authentication, so api_key is not required
             boolean ollama = "ollama".equalsIgnoreCase(configJson.getStr("type"));
             return baseUrl != null && !baseUrl.trim().isEmpty() &&
                     (ollama || (apiKey != null && !apiKey.trim().isEmpty()));
         } catch (Exception e) {
-            log.error("检查LLM服务可用性时发生异常，modelId: {}", modelId, e);
+            log.error("Error while checking whether the LLM service is available, modelId: {}", modelId, e);
             return false;
         }
     }
 
     /**
-     * 从智控台获取默认的LLM模型配置
+     * Get the default LLM configuration from the console
      */
     private ModelConfigEntity getDefaultLLMConfig() {
         try {
-            // 获取所有启用的LLM模型配置
+            // Get all enabled LLM configurations
             List<ModelConfigEntity> llmConfigs = modelConfigService.getEnabledModelsByType("LLM");
             if (llmConfigs == null || llmConfigs.isEmpty()) {
                 return null;
             }
 
-            // 优先返回默认配置，如果没有默认配置则返回第一个启用的配置
+            // Prefer the default configuration. If there is none, return the first enabled one
             for (ModelConfigEntity config : llmConfigs) {
                 if (config.getIsDefault() != null && config.getIsDefault() == 1) {
                     return config;
@@ -393,7 +397,7 @@ public class OpenAIStyleLLMServiceImpl implements LLMService {
 
             return llmConfigs.get(0);
         } catch (Exception e) {
-            log.error("获取LLM模型配置时发生异常：", e);
+            log.error("Error while getting the LLM configuration:", e);
             return null;
         }
     }
@@ -401,7 +405,7 @@ public class OpenAIStyleLLMServiceImpl implements LLMService {
     @Override
     public String generateTitle(String conversation, String modelId) {
         if (!isAvailable()) {
-            log.warn("LLM服务不可用，无法生成标题");
+            log.warn("The LLM service is not available, so no title can be generated");
             return null;
         }
 
@@ -414,7 +418,7 @@ public class OpenAIStyleLLMServiceImpl implements LLMService {
             }
 
             if (llmConfig == null || llmConfig.getConfigJson() == null) {
-                log.error("未找到可用的LLM模型配置，modelId: {}", modelId);
+                log.error("No usable LLM configuration found, modelId: {}", modelId);
                 return null;
             }
 
@@ -424,14 +428,15 @@ public class OpenAIStyleLLMServiceImpl implements LLMService {
             String apiKey = configJson.getStr("api_key");
             if ("ollama".equalsIgnoreCase(configJson.getStr("type"))) {
                 baseUrl = normalizeOllamaBaseUrl(baseUrl);
-                // Ollama免鉴权：未填api_key时兜底为"ollama"，与xiaozhi-server侧ollama.py一致
+                // Ollama needs no authentication: if api_key is empty, use "ollama", the same as ollama.py in
+                // xiaozhi-server
                 if (StringUtils.isBlank(apiKey)) {
                     apiKey = "ollama";
                 }
             }
 
             if (StringUtils.isBlank(baseUrl) || StringUtils.isBlank(apiKey)) {
-                log.error("LLM配置不完整，baseUrl或apiKey为空");
+                log.error("The LLM configuration is incomplete, baseUrl or apiKey is empty");
                 return null;
             }
 
@@ -448,7 +453,7 @@ public class OpenAIStyleLLMServiceImpl implements LLMService {
             requestBody.put("temperature", 0.3);
             requestBody.put("max_tokens", 50);
 
-            // 禁用思考模式
+            // Turn off thinking mode
             applyThinkingDisabled(baseUrl, requestBody);
 
             HttpHeaders headers = new HttpHeaders();
@@ -484,10 +489,10 @@ public class OpenAIStyleLLMServiceImpl implements LLMService {
                     }
                 }
             } else {
-                log.error("LLM API调用失败，状态码：{}，响应：{}", response.getStatusCode(), response.getBody());
+                log.error("The LLM API call failed, status code: {}, response: {}", response.getStatusCode(), response.getBody());
             }
         } catch (Exception e) {
-            log.error("调用LLM服务生成标题时发生异常，modelId: {}", modelId, e);
+            log.error("Error while calling the LLM service to generate a title, modelId: {}", modelId, e);
         }
 
         return null;

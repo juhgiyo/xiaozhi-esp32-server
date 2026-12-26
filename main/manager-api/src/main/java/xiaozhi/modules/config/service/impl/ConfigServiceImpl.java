@@ -67,24 +67,24 @@ public class ConfigServiceImpl implements ConfigService {
     @Override
     public Map<String, Object> getConfig(Boolean isCache) {
         if (isCache) {
-            // 先从Redis获取配置
+            // Try to get the configuration from Redis first
             Object cachedConfig = redisUtils.get(RedisKeys.getServerConfigKey());
             if (cachedConfig != null) {
                 return JsonUtils.toStringObjectMap(cachedConfig);
             }
         }
 
-        // 构建配置信息
+        // Build the configuration
         Map<String, Object> result = new HashMap<>();
         buildConfig(result);
 
-        // 查询默认智能体
+        // Get the default agent
         AgentTemplateEntity agent = agentTemplateService.getDefaultTemplate();
         if (agent == null) {
             throw new RenException(ErrorCode.AGENT_TEMPLATE_NOT_FOUND);
         }
 
-        // 构建模块配置
+        // Build the module configuration
         buildModuleConfig(
                 null,
                 null,
@@ -108,7 +108,7 @@ public class ConfigServiceImpl implements ConfigService {
                 result,
                 isCache);
 
-        // 将配置存入Redis
+        // Store the configuration in Redis
         redisUtils.set(RedisKeys.getServerConfigKey(), result);
 
         return result;
@@ -116,19 +116,19 @@ public class ConfigServiceImpl implements ConfigService {
 
     @Override
     public Map<String, Object> getAgentModels(String macAddress, Map<String, String> selectedModule) {
-        // 检查是否为管理控制台请求
+        // Check whether the request comes from the management console
         String redisKey = RedisKeys.getTmpRegisterMacKey(macAddress);
         Object isAdminRequest = redisUtils.get(redisKey);
 
         if (isAdminRequest != null && "true".equals(isAdminRequest)) {
-            // 管理控制台请求，返回getConfig的结果
-            redisUtils.delete(redisKey); // 使用后清理
+            // For a request from the management console, return the result of getConfig
+            redisUtils.delete(redisKey); // Clean up after use
             return getConfig(true);
         }
-        // 根据MAC地址查找设备
+        // Find the device by MAC address
         DeviceEntity device = deviceService.getDeviceByMacAddress(macAddress);
         if (device == null) {
-            // 如果设备，去redis里看看有没有需要连接的设备
+            // If there is no such device, check Redis for a device waiting to connect
             String cachedCode = deviceService.geCodeByDeviceId(macAddress);
             if (StringUtils.isNotBlank(cachedCode)) {
                 throw new RenException(ErrorCode.OTA_DEVICE_NEED_BIND, cachedCode);
@@ -136,12 +136,12 @@ public class ConfigServiceImpl implements ConfigService {
             throw new RenException(ErrorCode.OTA_DEVICE_NOT_FOUND);
         }
 
-        // 获取智能体信息
+        // Get the agent information
         AgentEntity agent = agentService.getAgentById(device.getAgentId());
         if (agent == null) {
             throw new RenException(ErrorCode.AGENT_NOT_FOUND);
         }
-        // 获取音色信息
+        // Get the voice information
         String voice = null;
         String referenceAudio = null;
         String referenceText = null;
@@ -151,7 +151,7 @@ public class ConfigServiceImpl implements ConfigService {
             voice = timbre.getTtsVoice();
             referenceAudio = timbre.getReferenceAudio();
             referenceText = timbre.getReferenceText();
-            // 优先使用用户选择的语言，如果没有则使用音色支持的第一个语言
+            // Prefer the language selected by the user. If there is none, use the first language of the voice
             if (StringUtils.isNotBlank(agent.getTtsLanguage())) {
                 language = agent.getTtsLanguage();
             } else if (StringUtils.isNotBlank(timbre.getLanguages())) {
@@ -161,17 +161,17 @@ public class ConfigServiceImpl implements ConfigService {
             VoiceCloneEntity voice_print = cloneVoiceService.selectById(agent.getTtsVoiceId());
             if (voice_print != null) {
                 voice = voice_print.getVoiceId();
-                // 优先使用用户选择的语言，如果没有则使用默认值
+                // Prefer the value selected by the user. If there is none, use the default
                 language = StringUtils.isNotBlank(agent.getTtsLanguage()) ? agent.getTtsLanguage() : "English";
             }
         }
-        // 构建返回数据
+        // Build the response data
         Map<String, Object> result = new HashMap<>();
-        // 获取单台设备每天最多输出字数
+        // Get the maximum number of characters one device can output per day
         String deviceMaxOutputSize = sysParamsService.getValue("device_max_output_size", true);
         result.put("device_max_output_size", deviceMaxOutputSize);
 
-        // 获取聊天记录配置
+        // Get the chat history setting
         Integer chatHistoryConf = agent.getChatHistoryConf();
         if (agent.getMemModelId() != null && agent.getMemModelId().equals(Constant.MEMORY_NO_MEM)) {
             chatHistoryConf = Constant.ChatHistoryConfEnum.IGNORE.getCode();
@@ -181,7 +181,7 @@ public class ConfigServiceImpl implements ConfigService {
             chatHistoryConf = Constant.ChatHistoryConfEnum.RECORD_TEXT_AUDIO.getCode();
         }
         result.put("chat_history_conf", chatHistoryConf);
-        // 如果客户端已实例化模型，则不返回
+        // Leave out models that the client has already loaded
         String alreadySelectedVadModelId = selectedModule.get("VAD");
         if (alreadySelectedVadModelId != null && alreadySelectedVadModelId.equals(agent.getVadModelId())) {
             agent.setVadModelId(null);
@@ -191,7 +191,7 @@ public class ConfigServiceImpl implements ConfigService {
             agent.setAsrModelId(null);
         }
 
-        // 添加函数调用参数信息
+        // Add the function call parameters
         if (!Objects.equals(agent.getIntentModelId(), "Intent_nointent")) {
             String agentId = agent.getId();
             List<AgentPluginMapping> pluginMappings = agentPluginMappingService.agentPluginParamsByAgentId(agentId);
@@ -203,31 +203,32 @@ public class ConfigServiceImpl implements ConfigService {
                 result.put("plugins", pluginParams);
             }
         }
-        // 获取mcp接入点地址
+        // Get the MCP access point address
         String mcpEndpoint = agentMcpAccessPointService.getAgentMcpAccessAddress(agent.getId());
         if (StringUtils.isNotBlank(mcpEndpoint) && mcpEndpoint.startsWith("ws")) {
             mcpEndpoint = mcpEndpoint.replace("/mcp/", "/call/");
             result.put("mcp_endpoint", mcpEndpoint);
         }
 
-        // 与mcp_endpoint一同下发该智能体的禁用工具集合（原始名；null视为空集合）
+        // Send the tools turned off for this agent together with mcp_endpoint (original names, null counts as an
+        // empty set)
         List<String> mcpEndpointDisabledTools = agent.getMcpEndpointDisabledTools();
         result.put("mcp_endpoint_disabled_tools",
                 mcpEndpointDisabledTools == null ? List.of() : mcpEndpointDisabledTools);
         result.put("mcp_server_disabled_tools", agent.getMcpServerDisabledTools() == null
                 ? Map.of() : agent.getMcpServerDisabledTools());
 
-        // 获取上下文源配置
+        // Get the context source settings
         AgentContextProviderEntity contextProviderEntity = agentContextProviderService.getByAgentId(agent.getId());
         if (contextProviderEntity != null && contextProviderEntity.getContextProviders() != null
                 && !contextProviderEntity.getContextProviders().isEmpty()) {
             result.put("context_providers", contextProviderEntity.getContextProviders());
         }
 
-        // 获取声纹信息
+        // Get the voiceprint information
         buildVoiceprintConfig(agent.getId(), result);
 
-        // 构建模块配置
+        // Build the module configuration
         buildModuleConfig(
                 agent.getAgentName(),
                 agent.getSystemPrompt(),
@@ -267,21 +268,21 @@ public class ConfigServiceImpl implements ConfigService {
     }
 
     /**
-     * 构建配置信息
+     * Build the configuration
      * 
-     * @param config 系统参数列表
-     * @return 配置信息
+     * @param config List of system parameters
+     * @return Configuration
      */
     private Object buildConfig(Map<String, Object> config) {
 
-        // 查询所有系统参数
+        // Get all system parameters
         List<SysParamsDTO> paramsList = sysParamsService.list(new HashMap<>());
 
         for (SysParamsDTO param : paramsList) {
             String[] keys = param.getParamCode().split("\\.");
             Map<String, Object> current = config;
 
-            // 遍历除最后一个key之外的所有key
+            // Go through all keys except the last one
             for (int i = 0; i < keys.length - 1; i++) {
                 String key = keys[i];
                 Object nestedConfig = current.computeIfAbsent(key, ignored -> new HashMap<String, Object>());
@@ -290,16 +291,16 @@ public class ConfigServiceImpl implements ConfigService {
                 current = nestedMap;
             }
 
-            // 处理最后一个key
+            // Handle the last key
             String lastKey = keys[keys.length - 1];
             String value = param.getParamValue();
 
-            // 根据valueType转换值
+            // Convert the value according to valueType
             switch (param.getValueType().toLowerCase()) {
                 case "number":
                     try {
                         double doubleValue = Double.parseDouble(value);
-                        // 如果数值是整数形式，则转换为Integer
+                        // If the number is a whole number, convert it to an Integer
                         if (doubleValue == (int) doubleValue) {
                             current.put(lastKey, (int) doubleValue);
                         } else {
@@ -313,7 +314,7 @@ public class ConfigServiceImpl implements ConfigService {
                     current.put(lastKey, Boolean.parseBoolean(value));
                     break;
                 case "array":
-                    // 将分号分隔的字符串转换为数字数组
+                    // Convert a string separated by semicolons to an array of numbers
                     List<String> list = new ArrayList<>();
                     for (String num : value.split(";")) {
                         if (StringUtils.isNotBlank(num)) {
@@ -338,26 +339,26 @@ public class ConfigServiceImpl implements ConfigService {
     }
 
     /**
-     * 构建声纹配置信息
+     * Build the voiceprint configuration
      * 
-     * @param agentId 智能体ID
-     * @param result  结果Map
+     * @param agentId Agent ID
+     * @param result  Result map
      */
     private void buildVoiceprintConfig(String agentId, Map<String, Object> result) {
         try {
-            // 获取声纹接口地址
+            // Get the voiceprint API address
             String voiceprintUrl = sysParamsService.getValue(Constant.SERVER_VOICE_PRINT, true);
             if (StringUtils.isBlank(voiceprintUrl) || "null".equals(voiceprintUrl)) {
                 return;
             }
 
-            // 获取智能体关联的声纹信息（不需要用户权限验证）
+            // Get the voiceprints of the agent (no user permission check needed)
             List<AgentVoicePrintVO> voiceprints = getVoiceprintsByAgentId(agentId);
             if (voiceprints == null || voiceprints.isEmpty()) {
                 return;
             }
 
-            // 构建speakers列表
+            // Build the speakers list
             List<String> speakers = new ArrayList<>();
             for (AgentVoicePrintVO voiceprint : voiceprints) {
                 String speakerStr = String.format("%s,%s,%s",
@@ -367,19 +368,19 @@ public class ConfigServiceImpl implements ConfigService {
                 speakers.add(speakerStr);
             }
 
-            // 构建声纹配置
+            // Build the voiceprint configuration
             Map<String, Object> voiceprintConfig = new HashMap<>();
             voiceprintConfig.put("url", voiceprintUrl);
             voiceprintConfig.put("speakers", speakers);
 
-            // 获取声纹识别相似度阈值，默认0.4
+            // Get the similarity threshold for voiceprint recognition. Default: 0.4
             String thresholdStr = sysParamsService.getValue("server.voiceprint_similarity_threshold", true);
             if (StringUtils.isNotBlank(thresholdStr) && !"null".equals(thresholdStr)) {
                 try {
                     double threshold = Double.parseDouble(thresholdStr);
                     voiceprintConfig.put("similarity_threshold", threshold);
                 } catch (NumberFormatException e) {
-                    // 如果解析失败，使用默认值0.4
+                    // If parsing fails, use the default value 0.4
                     voiceprintConfig.put("similarity_threshold", 0.4);
                 }
             } else {
@@ -388,16 +389,16 @@ public class ConfigServiceImpl implements ConfigService {
 
             result.put("voiceprint", voiceprintConfig);
         } catch (Exception e) {
-            // 声纹配置获取失败时不影响其他功能
-            System.err.println("获取声纹配置失败: " + e.getMessage());
+            // If the voiceprint configuration cannot be read, the other features keep working
+            System.err.println("Failed to get the voiceprint configuration: " + e.getMessage());
         }
     }
 
     /**
-     * 获取智能体关联的声纹信息
+     * Get the voiceprints of the agent
      * 
-     * @param agentId 智能体ID
-     * @return 声纹信息列表
+     * @param agentId Agent ID
+     * @return List of voiceprints
      */
     private List<AgentVoicePrintVO> getVoiceprintsByAgentId(String agentId) {
         LambdaQueryWrapper<AgentVoicePrintEntity> queryWrapper = new LambdaQueryWrapper<>();
@@ -408,19 +409,19 @@ public class ConfigServiceImpl implements ConfigService {
     }
 
     /**
-     * 构建模块配置
+     * Build the module configuration
      * 
-     * @param prompt         提示词
-     * @param voice          音色
-     * @param referenceAudio 参考音频路径
-     * @param referenceText  参考文本
-     * @param vadModelId     VAD模型ID
-     * @param asrModelId     ASR模型ID
-     * @param llmModelId     LLM模型ID
-     * @param ttsModelId     TTS模型ID
-     * @param memModelId     记忆模型ID
-     * @param intentModelId  意图模型ID
-     * @param result         结果Map
+     * @param prompt         Prompt
+     * @param voice          Voice
+     * @param referenceAudio Path of the reference audio
+     * @param referenceText  Reference text
+     * @param vadModelId     VAD model ID
+     * @param asrModelId     ASR model ID
+     * @param llmModelId     LLM ID
+     * @param ttsModelId     TTS model ID
+     * @param memModelId     Memory model ID
+     * @param intentModelId  Intent model ID
+     * @param result         Result map
      */
     private void buildModuleConfig(
             String assistantName,
@@ -456,7 +457,7 @@ public class ConfigServiceImpl implements ConfigService {
             if (modelIds[i] == null) {
                 continue;
             }
-            // 关键：第三个参数传false，确保获取原始密钥
+            // Important: pass false as the third parameter, to get the original keys
             ModelConfigEntity model = modelConfigService.getModelByIdFromCache(modelIds[i]);
             if (model == null) {
                 continue;
@@ -464,7 +465,7 @@ public class ConfigServiceImpl implements ConfigService {
             Map<String, Object> typeConfig = new HashMap<>();
             if (model.getConfigJson() != null) {
                 typeConfig.put(model.getId(), model.getConfigJson());
-                // 如果是TTS类型，添加private_voice属性
+                // For TTS, add the private_voice property
                 if ("TTS".equals(modelTypes[i])) {
                     if (voice != null)
                         ((Map<String, Object>) model.getConfigJson()).put("private_voice", voice);
@@ -481,16 +482,16 @@ public class ConfigServiceImpl implements ConfigService {
                     if (ttsPitch != null)
                         ((Map<String, Object>) model.getConfigJson()).put("ttsPitch", ttsPitch);
 
-                    // 火山引擎声音克隆需要替换resource_id
+                    // Volcano Engine voice cloning needs a different resource_id
                     Map<String, Object> map = (Map<String, Object>) model.getConfigJson();
                     if (Constant.VOICE_CLONE_HUOSHAN_DOUBLE_STREAM.equals(map.get("type"))) {
-                        // 如果voice是”S_”开头的，使用seed-icl-1.0
+                        // If the voice starts with "S_", use seed-icl-1.0
                         if (voice != null && voice.startsWith("S_")) {
                             map.put("resource_id", "seed-icl-1.0");
                         }
                     }
                 }
-                // 如果是Intent类型，且type=intent_llm，则给他添加附加模型
+                // For Intent with type=intent_llm, add the extra model
                 if ("Intent".equals(modelTypes[i])) {
                     Map<String, Object> map = (Map<String, Object>) model.getConfigJson();
                     if ("intent_llm".equals(map.get("type"))) {
@@ -518,24 +519,24 @@ public class ConfigServiceImpl implements ConfigService {
                         }
                     }
                 }
-                // 如果是LLM类型，且intentLLMModelId不为空，则添加附加模型
+                // For LLM, if intentLLMModelId is not empty, add the extra model
                 if ("LLM".equals(modelTypes[i])) {
                     if (StringUtils.isNotBlank(intentLLMModelId)) {
                         if (!typeConfig.containsKey(intentLLMModelId)) {
-                            // 修改这里：添加isMaskSensitive=false参数
+                            // Changed here: added the parameter isMaskSensitive=false
                             ModelConfigEntity intentLLM = modelConfigService.getModelByIdFromCache(intentLLMModelId);
                             typeConfig.put(intentLLM.getId(), intentLLM.getConfigJson());
                         }
                     }
                     if (StringUtils.isNotBlank(memLocalShortLLMModelId)) {
                         if (!typeConfig.containsKey(memLocalShortLLMModelId)) {
-                            // 修改这里：添加isMaskSensitive=false参数
+                            // Changed here: added the parameter isMaskSensitive=false
                             ModelConfigEntity memLocalShortLLM = modelConfigService
                                     .getModelByIdFromCache(memLocalShortLLMModelId);
                             typeConfig.put(memLocalShortLLM.getId(), memLocalShortLLM.getConfigJson());
                         }
                     }
-                    // LLM也返回所选的SLM，如果同名id则不重复显示
+                    // For LLM, also return the selected SLM. If both have the same ID, it is not repeated
                     if (StringUtils.isNotBlank(slmModelId) && !slmModelId.equals(llmModelId)) {
                         if (!typeConfig.containsKey(slmModelId)) {
                             ModelConfigEntity slmModel = modelConfigService.getModelByIdFromCache(slmModelId);

@@ -5,8 +5,7 @@ import java.io.Serializable;
 import lombok.Data;
 
 /**
- * 登录用户信息
- * Copyright (c) 人人开源 All rights reserved.
+ * Logged-in user
  * Website: https://www.renren.io
  */
 @Data

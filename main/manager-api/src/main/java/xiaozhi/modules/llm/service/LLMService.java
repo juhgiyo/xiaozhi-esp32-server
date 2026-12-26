@@ -1,79 +1,93 @@
 package xiaozhi.modules.llm.service;
 
+import java.util.Set;
+
 /**
- * LLM服务接口
- * 支持多种大模型调用
+ * LLM service interface
+ * Supports several LLMs
  */
 public interface LLMService {
 
+    /** Returned instead of a summary if the service is not available */
+    String SUMMARY_SERVICE_UNAVAILABLE = "The LLM service is not available, so no summary can be generated";
+    /** Returned instead of a summary if no usable LLM configuration is found */
+    String SUMMARY_MODEL_NOT_FOUND = "No usable LLM configuration found";
+    /** Returned instead of a summary if the LLM configuration is incomplete */
+    String SUMMARY_CONFIG_INCOMPLETE = "The LLM configuration is incomplete, so no summary can be generated";
+    /** Returned instead of a summary if the LLM call fails */
+    String SUMMARY_FAILED = "Failed to generate the summary. Try again later";
+    /** All messages above. Callers must not treat them as a summary */
+    Set<String> SUMMARY_FAILURES = Set.of(SUMMARY_SERVICE_UNAVAILABLE, SUMMARY_MODEL_NOT_FOUND,
+            SUMMARY_CONFIG_INCOMPLETE, SUMMARY_FAILED);
+
     /**
-     * 生成聊天记录总结
+     * Generate a chat summary
      * 
-     * @param conversation   对话内容
-     * @param promptTemplate 提示词模板
-     * @return 总结结果
+     * @param conversation   Conversation
+     * @param promptTemplate Prompt template
+     * @return Summary
      */
     String generateSummary(String conversation, String promptTemplate);
 
     /**
-     * 生成聊天记录总结（使用默认提示词）
+     * Generate a chat summary (with the default prompt)
      * 
-     * @param conversation 对话内容
-     * @return 总结结果
+     * @param conversation Conversation
+     * @return Summary
      */
     String generateSummary(String conversation);
 
     /**
-     * 生成聊天记录总结（指定模型ID）
+     * Generate a chat summary (with the given model ID)
      * 
-     * @param conversation 对话内容
-     * @param modelId      模型ID
-     * @return 总结结果
+     * @param conversation Conversation
+     * @param modelId      Model ID
+     * @return Summary
      */
     String generateSummaryWithModel(String conversation, String modelId);
 
     /**
-     * 生成聊天记录总结（指定模型ID和提示词模板）
+     * Generate a chat summary (with the given model ID and prompt template)
      * 
-     * @param conversation   对话内容
-     * @param promptTemplate 提示词模板
-     * @param modelId        模型ID
-     * @return 总结结果
+     * @param conversation   Conversation
+     * @param promptTemplate Prompt template
+     * @param modelId        Model ID
+     * @return Summary
      */
     String generateSummary(String conversation, String promptTemplate, String modelId);
 
     /**
-     * 生成聊天记录总结（包含历史记忆合并）
+     * Generate a chat summary (merged with the past memory)
      * 
-     * @param conversation   对话内容
-     * @param historyMemory  历史记忆
-     * @param promptTemplate 提示词模板
-     * @param modelId        模型ID
-     * @return 总结结果
+     * @param conversation   Conversation
+     * @param historyMemory  Past memory
+     * @param promptTemplate Prompt template
+     * @param modelId        Model ID
+     * @return Summary
      */
     String generateSummaryWithHistory(String conversation, String historyMemory, String promptTemplate, String modelId);
 
     /**
-     * 检查服务是否可用
+     * Check whether the service is available
      * 
-     * @return 是否可用
+     * @return Whether it is available
      */
     boolean isAvailable();
 
     /**
-     * 检查指定模型的服务是否可用
+     * Check whether the service of the given model is available
      * 
-     * @param modelId 模型ID
-     * @return 是否可用
+     * @param modelId Model ID
+     * @return Whether it is available
      */
     boolean isAvailable(String modelId);
 
     /**
-     * 生成会话标题
+     * Generate a chat title
      * 
-     * @param conversation 对话内容
-     * @param modelId      模型ID
-     * @return 标题（约15字）
+     * @param conversation Conversation
+     * @param modelId      Model ID
+     * @return Title (about 15 characters)
      */
     String generateTitle(String conversation, String modelId);
 }

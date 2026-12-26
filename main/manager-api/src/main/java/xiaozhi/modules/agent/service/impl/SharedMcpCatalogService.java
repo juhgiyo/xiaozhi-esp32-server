@@ -19,7 +19,10 @@ import xiaozhi.common.constant.Constant;
 import xiaozhi.common.exception.RenException;
 import xiaozhi.modules.sys.service.SysParamsService;
 
-/** 只读目录代理。目标由部署配置决定，角色页只能指定服务键。 */
+/**
+ * Read-only proxy of the catalog. The target comes from the deployment settings, and the role page can only name a
+ * service key.
+*/
 @Service
 public class SharedMcpCatalogService {
     private static final ObjectMapper JSON = new ObjectMapper();
@@ -36,27 +39,27 @@ public class SharedMcpCatalogService {
 
     public List<String> list(String server) {
         String secret = params.getValue(Constant.SERVER_SECRET, true);
-        if (secret == null || secret.isBlank()) throw new RenException("共享 MCP 目录未配置");
+        if (secret == null || secret.isBlank()) throw new RenException("The shared MCP catalog is not configured");
         String target = server == null ? catalogUrl : catalogUrl + "?server=" + URLEncoder.encode(server, StandardCharsets.UTF_8);
         try {
             String token = SecureUtil.hmacSha256(secret).digestHex("shared-mcp-catalog:v1");
             HttpRequest request = HttpRequest.newBuilder(URI.create(target)).timeout(Duration.ofSeconds(15))
                     .header("Authorization", "Bearer " + token).GET().build();
             var response = http.send(request, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
-            if (response.statusCode() != 200) throw new RenException("共享 MCP 目录查询失败");
+            if (response.statusCode() != 200) throw new RenException("Failed to query the shared MCP catalog");
             JsonNode data = JSON.readTree(response.body());
-            if (data == null || !data.isArray()) throw new RenException("共享 MCP 目录格式错误");
+            if (data == null || !data.isArray()) throw new RenException("The shared MCP catalog has the wrong format");
             List<String> names = new ArrayList<>();
             for (JsonNode item : data) {
-                if (!item.isTextual() || item.textValue().isBlank()) throw new RenException("共享 MCP 目录格式错误");
+                if (!item.isTextual() || item.textValue().isBlank()) throw new RenException("The shared MCP catalog has the wrong format");
                 names.add(item.textValue());
             }
             return names;
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
-            throw new RenException("共享 MCP 目录查询中断");
+            throw new RenException("The query of the shared MCP catalog was interrupted");
         } catch (IOException | IllegalArgumentException e) {
-            throw new RenException("共享 MCP 目录不可用");
+            throw new RenException("The shared MCP catalog is not available");
         }
     }
 }

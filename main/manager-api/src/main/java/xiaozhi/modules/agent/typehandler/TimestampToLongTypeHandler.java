@@ -10,9 +10,10 @@ import org.apache.ibatis.type.BaseTypeHandler;
 import org.apache.ibatis.type.JdbcType;
 
 /**
- * DATETIME 列与毫秒时间戳互转：读取走 {@link ResultSet#getTimestamp}，由驱动按连接时区
- * 还原绝对时刻，与写入时的 {@link PreparedStatement#setTimestamp} 互逆；
- * 换一个 {@code serverTimezone} 读同一份数据会整体平移。
+ * Converts between a DATETIME column and a timestamp in milliseconds. Reading uses {@link ResultSet#getTimestamp},
+ * where the driver restores the absolute time with the time zone of the connection. This is the inverse of {@link
+ * PreparedStatement#setTimestamp} used for writing.
+ * Reading the same data with a different {@code serverTimezone} shifts all times.
  */
 public class TimestampToLongTypeHandler extends BaseTypeHandler<Long> {
 

@@ -52,7 +52,8 @@ public enum AgentSnapshotField {
             (agent, data) -> agent.setLangCode(data.getLangCode())),
     LANGUAGE("language", AgentSnapshotDataDTO::getLanguage, AgentUpdateDTO::getLanguage,
             (agent, data) -> agent.setLanguage(data.getLanguage())),
-    // 旧格式快照缺少该字段（null）时保留现值，不因恢复解除禁用；空列表表示清除全部禁用
+    // If an old snapshot does not have this field (null), keep the current value, so that restoring it does not
+    // re-enable tools. An empty list re-enables all tools
     MCP_ENDPOINT_DISABLED_TOOLS("mcpEndpointDisabledTools", AgentSnapshotDataDTO::getMcpEndpointDisabledTools,
             AgentUpdateDTO::getMcpEndpointDisabledTools,
             (agent, data) -> {

@@ -12,7 +12,7 @@ import xiaozhi.modules.agent.entity.AgentChatHistoryEntity;
 import xiaozhi.modules.agent.vo.AgentChatHistoryUserVO;
 
 /**
- * 智能体聊天记录表处理service
+ * Service for the agent chat history table
  *
  * @author Goody
  * @version 1.0, 2025/4/30
@@ -21,70 +21,70 @@ import xiaozhi.modules.agent.vo.AgentChatHistoryUserVO;
 public interface AgentChatHistoryService extends IRepository<AgentChatHistoryEntity> {
 
     /**
-     * 根据智能体ID获取会话列表
+     * Get the sessions of an agent by agent ID
      *
-     * @param params 查询参数，包含agentId、page、limit
-     * @return 分页的会话列表
+     * @param params Query parameters, with agentId, page, and limit
+     * @return Page of sessions
      */
     PageData<AgentChatSessionDTO> getSessionListByAgentId(Map<String, Object> params);
 
     /**
-     * 根据会话ID获取聊天记录列表
+     * Get the chat history by session ID
      *
-     * @param agentId   智能体ID
-     * @param sessionId 会话ID
-     * @return 聊天记录列表
+     * @param agentId   Agent ID
+     * @param sessionId Session ID
+     * @return List of chat history records
      */
     List<AgentChatHistoryDTO> getChatHistoryBySessionId(String agentId, String sessionId);
 
     /**
-     * 根据会话ID获取智能体ID
+     * Get the agent ID by session ID
      *
-     * @param sessionId 会话ID
-     * @return 智能体ID
+     * @param sessionId Session ID
+     * @return Agent ID
      */
     String getAgentIdBySessionId(String sessionId);
 
     /**
-     * 根据智能体ID删除聊天记录
+     * Delete the chat history by agent ID
      *
-     * @param agentId     智能体ID
-     * @param deleteAudio 是否删除音频
-     * @param deleteText  是否删除文本
+     * @param agentId     Agent ID
+     * @param deleteAudio Whether to delete the audio
+     * @param deleteText  Whether to delete the text
      */
     void deleteByAgentId(String agentId, Boolean deleteAudio, Boolean deleteText);
 
     /**
-     * 根据智能体ID获取最近50条用户的聊天记录数据（带音频数据）
+     * Get the last 50 user messages of an agent (with audio data)
      *
-     * @param agentId 智能体id
-     * @return 聊天记录列表（只有用户）
+     * @param agentId Agent ID
+     * @return List of chat history records (user messages only)
      */
     List<AgentChatHistoryUserVO> getRecentlyFiftyByAgentId(String agentId);
 
     /**
-     * 根据音频数据ID获取聊天内容
+     * Get the chat content by audio data ID
      *
-     * @param audioId 音频id
-     * @return 聊天内容
+     * @param audioId Audio ID
+     * @return Chat content
      */
     String getContentByAudioId(String audioId);
 
     /**
-     * 根据音频ID获取智能体ID
+     * Get the agent ID by audio ID
      *
-     * @param audioId 音频ID
-     * @return 智能体ID
+     * @param audioId Audio ID
+     * @return Agent ID
      */
     String getAgentIdByAudioId(String audioId);
 
 
     /**
-     * 查询此音频id是否属于此智能体
+     * Check whether the audio ID belongs to the agent
      *
-     * @param audioId 音频id
-     * @param agentId 音频id
-     * @return T：属于 F：不属于
+     * @param audioId Audio ID
+     * @param agentId Audio ID
+     * @return true if it belongs to the agent, false if not
      */
     boolean isAudioOwnedByAgent(String audioId,String agentId);
 }

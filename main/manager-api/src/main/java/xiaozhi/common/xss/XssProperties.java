@@ -8,19 +8,18 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 import lombok.Data;
 
 /**
- * XSS 配置项
- * Copyright (c) 人人开源 All rights reserved.
+ * XSS settings
  * Website: https://www.renren.io
  */
 @Data
 @ConfigurationProperties(prefix = "renren.xss")
 public class XssProperties {
     /**
-     * 是否开启 XSS
+     * Whether the XSS filter is on
      */
     private boolean enabled;
     /**
-     * 排除的URL列表
+     * List of excluded URLs
      */
     private List<String> excludeUrls = Collections.emptyList();
 }

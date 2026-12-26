@@ -15,136 +15,137 @@ import xiaozhi.modules.device.vo.UserShowDeviceListVO;
 
 public interface DeviceService extends BaseService<DeviceEntity> {
     /**
-     * 获取设备在线数据
+     * Get the online data of a device
      */
     String getDeviceOnlineData(String agentId);
 
     /**
-     * 检查设备是否激活
+     * Check whether a device is activated
      */
     DeviceReportRespDTO checkDeviceActive(String macAddress, String clientId,
             DeviceReportReqDTO deviceReport);
 
     /**
-     * 获取用户指定智能体的设备列表，
+     * Get the devices of an agent of the user
      */
     List<DeviceEntity> getUserDevices(Long userId, String agentId);
 
     /**
-     * 获取用户指定智能体的设备列表（带时区处理），
+     * Get the devices of an agent of the user (with time zone handling)
      */
     List<UserShowDeviceListVO> getUserDeviceList(Long userId, String agentId);
 
     /**
-     * 解绑设备
+     * Unbind a device
      */
     void unbindDevice(Long userId, String deviceId);
 
     /**
-     * 设备激活
+     * Activate a device
      */
     Boolean deviceActivation(String agentId, String activationCode);
 
     /**
-     * 删除此用户的所有设备
+     * Delete all devices of this user
      * 
-     * @param userId 用户id
+     * @param userId User ID
      */
     void deleteByUserId(Long userId);
 
     /**
-     * 删除指定智能体关联的所有设备
+     * Delete all devices of the given agent
      * 
-     * @param agentId 智能体id
+     * @param agentId Agent ID
      */
     void deleteByAgentId(String agentId);
 
     /**
-     * 获取指定用户的设备数量
+     * Get the number of devices of the given user
      * 
-     * @param userId 用户id
-     * @return 设备数量
+     * @param userId User ID
+     * @return Number of devices
      */
     Long selectCountByUserId(Long userId);
 
     /**
-     * 分页获取全部设备信息
+     * Get a page of all devices
      *
-     * @param dto 分页查找参数
-     * @return 用户列表分页数据
+     * @param dto Parameters of the paged query
+     * @return Page of the list
      */
     PageData<UserShowDeviceListVO> page(DevicePageUserDTO dto);
 
     /**
-     * 根据MAC地址获取设备信息
+     * Get a device by MAC address
      * 
-     * @param macAddress MAC地址
-     * @return 设备信息
+     * @param macAddress MAC address
+     * @return Device information
      */
     DeviceEntity getDeviceByMacAddress(String macAddress);
 
     /**
-     * 根据MAC地址获取当前登录用户名下的设备信息
+     * Get a device of the logged-in user by MAC address
      * <p>
-     * 设备不存在或不属于当前用户时返回null，调用方无需再自行比对归属。
+     * Returns null if the device does not exist or does not belong to the current user, so callers do not have to
+     * compare the owner themselves.
      *
-     * @param macAddress MAC地址
-     * @return 当前用户名下的设备信息，不存在或无权限时返回null
+     * @param macAddress MAC address
+     * @return The device of the current user, or null if it does not exist or the user has no permission
      */
     DeviceEntity getOwnedDeviceByMacAddress(String macAddress);
 
     /**
-     * 根据设备ID获取激活码
+     * Get the activation code by device ID
      * 
-     * @param deviceId 设备ID
-     * @return 激活码
+     * @param deviceId Device ID
+     * @return Activation code
      */
     String geCodeByDeviceId(String deviceId);
 
     /**
-     * 获取这个智能体设备理的最近的最后连接时间
+     * Get the most recent last connection time among the devices of the agent
      * 
-     * @param agentId 智能体id
-     * @return 返回设备最近的最后连接时间
+     * @param agentId Agent ID
+     * @return The most recent last connection time of the devices
      */
     Date getLatestLastConnectionTime(String agentId);
 
     /**
-     * 手动添加设备
+     * Add a device by hand
      */
     void manualAddDevice(Long userId, DeviceManualAddDTO dto);
 
     /**
-     * 更新设备连接信息
+     * Update the connection information of a device
      */
     void updateDeviceConnectionInfo(String agentId, String deviceId, String appVersion);
 
     /**
-     * 生成WebSocket认证token
+     * Generate a WebSocket authentication token
      *
-     * @param clientId 客户端ID
-     * @param username 用户名(通常为deviceId)
-     * @return 认证token字符串
-     * @throws Exception 生成token时的异常
+     * @param clientId Client ID
+     * @param username Username (usually the deviceId)
+     * @return The authentication token
+     * @throws Exception If the token cannot be generated
      */
     String generateWebSocketToken(String clientId, String username) throws Exception;
 
     /**
-     * 根据MAC地址搜索设备
+     * Search for devices by MAC address
      *
-     * @param macAddress MAC地址关键词
-     * @param userId     用户ID
-     * @return 设备列表
+     * @param macAddress MAC address keyword
+     * @param userId     User ID
+     * @return List of devices
      */
     List<DeviceEntity> searchDevicesByMacAddress(String macAddress, Long userId);
 
     /**
-     * 获取设备工具列表
+     * Get the tools of a device
      */
     Object getDeviceTools(String deviceId);
 
     /**
-     * 调用设备工具
+     * Call a device tool
      */
     Object callDeviceTool(String deviceId, String toolName, Map<String, Object> arguments);
 

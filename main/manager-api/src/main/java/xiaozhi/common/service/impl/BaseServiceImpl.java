@@ -36,8 +36,7 @@ import xiaozhi.common.service.BaseService;
 import xiaozhi.common.utils.ConvertUtils;
 
 /**
- * 基础服务类，所有Service都要继承
- * Copyright (c) 人人开源 All rights reserved.
+ * Base service class that all services must extend
  * Website: https://www.renren.io
  */
 public abstract class BaseServiceImpl<M extends BaseMapper<T>, T> implements BaseService<T> {
@@ -48,20 +47,20 @@ public abstract class BaseServiceImpl<M extends BaseMapper<T>, T> implements Bas
     protected Log log = LogFactory.getLog(getClass());
 
     /**
-     * 获取分页对象
+     * Get the page object
      *
-     * @param params            分页查询参数
-     * @param defaultOrderField 默认排序字段
-     * @param isAsc             排序方式
+     * @param params            Pagination query parameters
+     * @param defaultOrderField Default sort field
+     * @param isAsc             Sort order
      * @see xiaozhi.common.constant.Constant
      *      params.put(Constant.PAGE, "1");
      *      params.put(Constant.LIMIT, "10");
-     *      params.put(Constant.ORDER_FIELD, "field"); // 单个字段
-     *      params.put(Constant.ORDER_FIELD, List.of("field1", "field2")); // 多个字段
+     *      params.put(Constant.ORDER_FIELD, "field"); // one field
+     *      params.put(Constant.ORDER_FIELD, List.of("field1", "field2")); // several fields
      *      params.put(Constant.ORDER, "asc");
      */
     protected IPage<T> getPage(Map<String, Object> params, String defaultOrderField, boolean isAsc) {
-        // 分页参数
+        // Pagination parameters
         long curPage = 1;
         long limit = 10;
 
@@ -72,20 +71,20 @@ public abstract class BaseServiceImpl<M extends BaseMapper<T>, T> implements Bas
             limit = Long.parseLong((String) params.get(Constant.LIMIT));
         }
 
-        // 分页对象
+        // Page object
         Page<T> page = new Page<>(curPage, limit);
 
-        // 分页参数
+        // Pagination parameters
         params.put(Constant.PAGE, page);
 
-        // 排序字段
+        // Sort field
         Object orderField = params.get(Constant.ORDER_FIELD);
         String order = (String) params.get(Constant.ORDER);
 
         List<String> orderFields = new ArrayList<>();
         boolean orderFieldRequested = false;
 
-        // 处理排序字段
+        // Handle the sort fields
         if (orderField instanceof String fieldName) {
             orderFieldRequested = true;
             addOrderField(orderFields, fieldName);
@@ -98,7 +97,7 @@ public abstract class BaseServiceImpl<M extends BaseMapper<T>, T> implements Bas
             }
         }
 
-        // 有排序字段则排序
+        // Sort by the sort field, if there is one
         if (CollectionUtils.isNotEmpty(orderFields)) {
             if (StringUtils.isNotBlank(order) && Constant.ASC.equalsIgnoreCase(order)) {
                 return page.addOrder(OrderItem.ascs(orderFields.toArray(new String[0])));
@@ -107,11 +106,11 @@ public abstract class BaseServiceImpl<M extends BaseMapper<T>, T> implements Bas
             }
         }
 
-        // 没有排序字段，使用默认排序
+        // If there is no sort field, use the default order
         if (StringUtils.isNotBlank(defaultOrderField)) {
             String defaultColumn = resolveOrderColumn(defaultOrderField);
             if (defaultColumn == null) {
-                log.warn("忽略不支持的默认排序字段: " + sanitizeOrderField(defaultOrderField));
+                log.warn("Ignoring an unsupported default sort field: " + sanitizeOrderField(defaultOrderField));
                 orderFieldRequested = true;
             } else if (isAsc) {
                 return page.addOrder(OrderItem.asc(defaultColumn));
@@ -120,7 +119,7 @@ public abstract class BaseServiceImpl<M extends BaseMapper<T>, T> implements Bas
             }
         }
 
-        // 排序字段未能解析时回落到主键排序，避免产出无序分页
+        // If the sort field cannot be resolved, sort by the primary key, so that pages always have an order
         if (orderFieldRequested) {
             String keyColumn = resolveKeyColumn();
             if (keyColumn != null) {
@@ -140,12 +139,13 @@ public abstract class BaseServiceImpl<M extends BaseMapper<T>, T> implements Bas
         if (column != null) {
             orderFields.add(column);
         } else {
-            log.warn("忽略不支持的排序字段: " + sanitizeOrderField(field));
+            log.warn("Ignoring an unsupported sort field: " + sanitizeOrderField(field));
         }
     }
 
     /**
-     * 解析排序字段对应的实体列名，同时支持数据库列名与实体属性名，仅支持已映射的列
+     * Resolve the entity column of a sort field. Accepts both database column names and entity property names, but
+     * only mapped columns
      */
     private String resolveOrderColumn(String field) {
         if (field == null || !ORDER_COLUMN_PATTERN.matcher(field).matches()) {
@@ -170,7 +170,7 @@ public abstract class BaseServiceImpl<M extends BaseMapper<T>, T> implements Bas
                 }
             }
         } catch (Exception e) {
-            log.warn("解析排序字段失败: " + sanitizeOrderField(field));
+            log.warn("Failed to resolve the sort field: " + sanitizeOrderField(field));
         }
         return null;
     }
@@ -183,7 +183,7 @@ public abstract class BaseServiceImpl<M extends BaseMapper<T>, T> implements Bas
             }
             return normalizeOrderColumn(tableInfo.getKeyColumn());
         } catch (Exception e) {
-            log.warn("解析主键排序字段失败");
+            log.warn("Failed to resolve the primary key sort field");
             return null;
         }
     }
@@ -226,13 +226,13 @@ public abstract class BaseServiceImpl<M extends BaseMapper<T>, T> implements Bas
 
     /**
      * <p>
-     * 判断数据库操作是否成功
+     * Check whether the database operation succeeded
      * </p>
      * <p>
-     * 注意！！ 该方法为 Integer 判断，不可传入 int 基本类型
+     * Note: this method checks an Integer. Do not pass the primitive type int
      * </p>
      *
-     * @param result 数据库操作返回影响条数
+     * @param result Number of rows affected by the database operation
      * @return boolean
      */
     protected static boolean retBool(Integer result) {
@@ -266,7 +266,7 @@ public abstract class BaseServiceImpl<M extends BaseMapper<T>, T> implements Bas
     }
 
     /**
-     * 批量插入
+     * Insert in batches
      */
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -276,7 +276,7 @@ public abstract class BaseServiceImpl<M extends BaseMapper<T>, T> implements Bas
     }
 
     /**
-     * 执行批量操作
+     * Run the batch operation
      */
     @SuppressWarnings("deprecation")
     protected <E> boolean executeBatch(Collection<E> list, int batchSize, BiFunction<SqlSession, E, Integer> operation) {

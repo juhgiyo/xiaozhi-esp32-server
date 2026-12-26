@@ -22,7 +22,7 @@ One PR per task. Confirm that a task has landed before starting the next.
   - Text to speech now also splits sentences at the English period
   - Chinese role names and news categories still work as input
   - Log and endpoint messages must match the samples in the docs (see below)
-- [ ] **4. Java API (`main/manager-api`)** (#4). Blocked by: 2
+- [x] **4. Java API (`main/manager-api`)** (#4). Blocked by: 2
   - Two PRs: 4a, then 4b
   - [x] 4a. Database text, English defaults, and removal of political instructions and the Taiwan persona (changes behavior)
     - New Liquibase migration for the Chinese model, provider, plugin, voice, and dictionary names, setup instructions, agent templates, and parameters. It also adds the English wake words and exit commands. **Never edit existing changelog files**: Liquibase checks their checksums
@@ -31,8 +31,11 @@ One PR per task. Confirm that a task has landed before starting the next.
     - New agents use an English voice and reply in English. Existing agents keep their voice, language, and prompt, except that the shipped Taiwan phrases are removed
     - The `<safety_compliance>` section of `agent-base-prompt.txt` is gone, and the default personas no longer mention Taiwan
     - When a later migration changes cached data, raise the suffix of `Constant.CACHE_VERSION`, or Redis keeps the old values
-  - [ ] 4b. Comments, logs, and messages, including `application.yml` and `application-dev.yml`. Blocked by: 4a
-    - Update the failure messages compared in `AgentChatSummaryServiceImpl.java` together with where they are produced
+  - [x] 4b. Comments, logs, and messages, including `application.yml` and `application-dev.yml`. Blocked by: 4a
+    - Update the failure messages compared in `AgentChatSummaryServiceImpl.java` together with where they are produced. They are now shared constants in `LLMService.java`. Before, the texts did not match, so an error message could be saved as the agent's memory
+    - The default message bundles (`messages.properties` and `validation.properties`), used when a client's language is not supported, are in English
+    - The filters that leave device control, weather, and date questions out of the memory summary also match English
+    - Devices without a name now show as `Device ending in ab`. Names that are already saved stay as they are
 - [ ] **5. Web, mobile, and test page** (#5). Blocked by: 4
   - `manager-web`, `manager-mobile`, `test-voice`, including their `.env` files
   - Change the web fallback locale from `zh_CN` to `en`
@@ -56,9 +59,7 @@ One PR per task. Confirm that a task has landed before starting the next.
 
 ## Text the docs already show in English
 
-The docs from task 1 quote these messages in English, but the code still prints Chinese until the task shown.
-
-Task 3 is done, so only the task 4 row is still open.
+The docs from task 1 quote these messages in English. The code now prints all of them in English too. Keep both in step when a message changes.
 
 | Message in the docs | Printed by | Task |
 | --- | --- | --- |
