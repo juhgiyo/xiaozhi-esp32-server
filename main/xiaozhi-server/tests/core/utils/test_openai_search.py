@@ -64,6 +64,13 @@ def test_prompt_mentions_web_search_only_when_available(config, expected):
     assert ("check news → web search" in prompt) is expected
 
 
+@pytest.mark.parametrize("city, expected", [("", True), ("Seoul", False)])
+def test_prompt_asks_for_the_city_only_if_unknown(city, expected):
+    config = {**make_config(), "location": {"city": city}}
+    prompt = PromptManager(config).build_enhanced_prompt("You are a helper", "device")
+    assert ("You do not know where the user is" in prompt) is expected
+
+
 def test_get_valid_timezone():
     assert get_valid_timezone("Asia/Seoul") == "Asia/Seoul"
     assert get_valid_timezone("Mars/Base") == ""
