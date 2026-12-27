@@ -76,6 +76,13 @@ One PR per task. Confirm that a task has landed before starting the next.
   - With Gemini, no IP lookup and no weather, news, or web search plugins, as with OpenAI. Gemini has no replacement for them: the terms of Google Search require a screen that shows its suggestions
   - OpenAI stays the default. Google's terms do not allow the Gemini API in services for users under 18
 
+- [ ] **12. Build the firmware for our own device** (#27). Blocked by: 11
+  - Waveshare ESP32-S3-CAM (OV3660) with the 1.83-inch touch screen. The firmware only displays on it and does not use touch
+  - A script downloads a fixed version of `78/xiaozhi-esp32` and builds it with the address of our own server, so the device never contacts `api.tenclass.net`. The address is a setting and is not stored in the repository
+  - Wake word "Hey, Buddy" with the speech library `esp-sr` 3.0.0, because version 2.4.7 of the firmware does not have it, English device language, and the camera on. Photos go to the vision model of the agent
+  - Check the libraries of the firmware for other built-in addresses
+  - Rewrite `docs/firmware-build.md`, which describes an old ESP-IDF version and links to Chinese pages
+
 ## Stays in Chinese
 
 - `zh_CN` / `zh_TW` locale files, and the `-zh` user agreement and privacy policy pages

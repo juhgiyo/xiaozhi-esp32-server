@@ -1,132 +1,91 @@
 # Building the ESP32 Firmware
 
-## Step 1: Prepare your OTA address
+This guide builds the [xiaozhi-esp32](https://github.com/78/xiaozhi-esp32) firmware with the address of your own server. The ready-made firmware contacts `api.tenclass.net`, a server of the Chinese company behind the original Xiaozhi, until you change its address. Firmware that you build with this guide never does.
 
-If you are using version 0.3.12 or later of this project, you will have an OTA address whether you use the simple server deployment or the full-module deployment.
+It works on macOS and Linux. The default board is the Waveshare ESP32-S3-CAM with the 1.83-inch touch screen. For others, see [Other boards and wake words](#other-boards-and-wake-words).
 
-The OTA address is set differently in the two deployment types, so choose the one that applies to you:
+## Step 1: Find your OTA address
 
-### If you use the simple server deployment
-Open your OTA address in a browser. For example, mine is:
-```
-http://192.168.1.25:8003/xiaozhi/ota/
-```
-It should show "OTA endpoint is running normally. The WebSocket address sent to devices is: ws://xxx:8000/xiaozhi/v1/".
+The device asks this address where your server is.
 
-You can start the `main/test-voice` page (run `python -m http.server 8006` in `main/test-voice`) and open `http://127.0.0.1:8006/test_page.html` to test whether you can connect to the WebSocket address shown on the OTA page.
+- **All modules** (`docker-setup.sh`): open `Params Management` in the console and copy `server.ota`, for example `http://192.168.1.20:8002/xiaozhi/ota/`.
+- **Server only**: `http://192.168.1.20:8003/xiaozhi/ota/`, with the address of your computer.
 
-If you cannot connect, change the `server.websocket` address in the `.config.yaml` configuration file, restart, and test again until `test_page.html` works.
+Open it in a browser. It should show `OTA endpoint is running normally`.
 
-Once it works, continue to step 2.
+The address is built into the firmware, so reserve the IP address of your computer in the settings of your router. If the address changes later, either build and install the firmware again, or change it in the Wi-Fi setup of the device ([guide](./firmware-setting.md)).
 
-### If you use the full-module deployment
-Open your OTA address in a browser. For example, mine is:
-```
-http://192.168.1.25:8002/xiaozhi/ota/
-```
+## Step 2: Install ESP-IDF
 
-If it shows "OTA endpoint is running normally. Number of WebSocket clusters: X", continue to step 2.
-
-If it shows that the OTA endpoint is not running normally, you probably have not configured the WebSocket address in the console yet. In that case:
-
-- 1. Log in to the console as the super administrator
-
-- 2. Click `Params Management` in the top menu
-
-- 3. Find `server.websocket` in the list and enter your WebSocket address. For example, mine is:
+ESP-IDF is Espressif's set of build tools. You need version 6.0.1 or later. This installs the recommended version, which takes several GB:
 
 ```
-ws://192.168.1.25:8000/xiaozhi/v1/
+mkdir -p ~/esp && cd ~/esp
+git clone --depth 1 --shallow-submodules --recursive -b release/v6.1 https://github.com/espressif/esp-idf.git
+cd esp-idf
+./install.sh esp32s3
+python3 tools/idf_tools.py install cmake ninja
 ```
 
-After configuring it, refresh your OTA address in the browser and see whether it is working. If it is still not working, check again that the WebSocket service started normally and that the WebSocket address is configured.
+On Linux, first install the [packages that ESP-IDF needs](https://docs.espressif.com/projects/esp-idf/en/stable/esp32s3/get-started/linux-macos-setup.html).
 
-## Step 2: Set up the environment
-First set up the build environment by following this tutorial: [Setting up the ESP IDF 5.3.2 development environment on Windows and compiling Xiaozhi](https://icnynnzcwou8.feishu.cn/wiki/JEYDwTTALi5s2zkGlFGcDiRknXf)
+## Step 3: Build the firmware
 
-## Step 3: Open the configuration file
-Once the build environment is ready, download the source code of Xiage's [xiaozhi-esp32 project](https://github.com/78/xiaozhi-esp32).
-
-Then open the file `xiaozhi-esp32/main/Kconfig.projbuild`.
-
-## Step 4: Change the OTA address
-
-Find the `default` value of `OTA_URL` and change `https://api.tenclass.net/xiaozhi/ota/` to your own address. For example, my address is `http://192.168.1.25:8002/xiaozhi/ota/`, so I change it to that.
-
-Before:
-```
-config OTA_URL
-    string "Default OTA URL"
-    default "https://api.tenclass.net/xiaozhi/ota/"
-    help
-        The application will access this URL to check for new firmwares and server address.
-```
-After:
-```
-config OTA_URL
-    string "Default OTA URL"
-    default "http://192.168.1.25:8002/xiaozhi/ota/"
-    help
-        The application will access this URL to check for new firmwares and server address.
-```
-
-## Step 5: Set the build parameters
+In the folder of this repository, with your own address:
 
 ```
-# In the terminal, go to the root directory of xiaozhi-esp32
-cd xiaozhi-esp32
-# For example, my board is an esp32s3, so I set the build target to esp32s3. If your board is a different model, use that model instead
-idf.py set-target esp32s3
-# Open the configuration menu
-idf.py menuconfig
+./firmware/firmware.sh build http://192.168.1.20:8002/xiaozhi/ota/
 ```
 
-In the configuration menu, open `Xiaozhi Assistant` and set `BOARD_TYPE` to your specific board model.
-Save, exit, and return to the terminal.
+The first build downloads the source code and libraries. At the end, the script checks that the firmware contains your address and not `api.tenclass.net`.
 
-## Step 6: Compile the firmware
+The wake word is "Hey, Buddy". It needs a newer version of the speech library than the one that the firmware comes with, so the script replaces it. You can choose [another one](#other-boards-and-wake-words).
+
+## Step 4: Install it on the board
+
+1. Connect the board to your computer with a USB cable that carries data. Some cables only charge.
+2. Run:
+
+   ```
+   ./firmware/firmware.sh install
+   ```
+
+This replaces everything on the board, including its Wi-Fi settings. If the board is not found, hold `BOOT`, briefly press `RESET`, release `BOOT`, and try again. With several serial devices, add the port, such as `/dev/cu.usbmodem101`.
+
+## Step 5: Connect the device
+
+1. Restart the board. It opens a Wi-Fi network whose name starts with `Xiaozhi`.
+2. Join that network with your phone, choose your home Wi-Fi (2.4 GHz), and enter its password.
+3. The device shows and says a 6-digit code. Add it to your agent in the console.
+4. Say "Hey, Buddy", or press `BOOT`, and start talking.
+
+So that the server answers the wake word with a quick greeting, add `;Hey Buddy` to `wakeup_words` in `Params Management`, and restart the server.
+
+## Camera
+
+When someone asks the device to look at something, it takes a photo and sends it to your server. The server sends it to the vision model of the agent, so that model needs an API key.
+
+## Other boards and wake words
+
+List the boards and wake words that the firmware supports, after the first build:
 
 ```
-idf.py build
+. ~/esp/esp-idf/export.sh
+cd firmware/.build/xiaozhi-esp32
+python scripts/build.py --list-boards
+python scripts/build.py --list-wake-words
 ```
 
-## Step 7: Package the bin firmware
+Then build with your choice, for example the same board with a 2-inch screen and another wake word:
 
 ```
-cd scripts
-python release.py
+VARIANT=esp32-s3-cam-2 WAKE_WORD=wn9_heywillow_tts WAKE_WORD_NAME="Hey, Willow" ./firmware/firmware.sh build http://192.168.1.20:8002/xiaozhi/ota/
 ```
 
-When the packaging command finishes, the firmware file `merged-binary.bin` is generated in the `build` directory under the project root.
-This `merged-binary.bin` is the firmware file to flash to the hardware.
-
-Note: If the second command reports an error related to "zip", ignore it. As long as `merged-binary.bin` is generated in the `build` directory, it does not affect you, and you can continue.
-
-## Step 8: Flash the firmware
-   Connect the ESP32 device to your computer, and open this URL in Chrome:
+If the device does not hear well, try the speech library that the firmware comes with, and one of its wake words:
 
 ```
-https://espressif.github.io/esp-launchpad/
+SPEECH_VERSION=2.4.7 WAKE_WORD=wn9_jarvis_tts WAKE_WORD_NAME=Jarvis ./firmware/firmware.sh build http://192.168.1.20:8002/xiaozhi/ota/
 ```
 
-Open this tutorial: [Flash tool / flashing firmware from the web (without the IDF development environment)](https://ccnphfhqs21z.feishu.cn/wiki/Zpz4wXBtdimBrLk25WdcXzxcnNS).
-Go to the section "Method 2: ESP-Launchpad browser web flashing" (`方式二：ESP-Launchpad 浏览器WEB端烧录`) and follow the tutorial starting from "3. Flash the firmware / download to the development board" (`3. 烧录固件/下载到开发板`).
-
-After flashing succeeds and the device is online, wake Xiaozhi with the wake word and watch the console output on the server.
-
-## FAQ
-Here are some common questions for reference:
-
-[1. Why does Xiaozhi recognize a lot of Korean, Japanese, and English in what I say?](./FAQ.md)
-
-[2. Why does "TTS task error: file does not exist" appear?](./FAQ.md)
-
-[3. TTS often fails or times out](./FAQ.md)
-
-[4. I can connect to my self-hosted server over Wi-Fi, but not in 4G mode](./FAQ.md)
-
-[5. How can I make Xiaozhi respond faster?](./FAQ.md)
-
-[6. I speak slowly, and Xiaozhi keeps interrupting when I pause](./FAQ.md)
-
-[7. I want to control lights, air conditioners, remote power on/off, and so on through Xiaozhi](./FAQ.md)
+`BOARD` selects another board. The `install` command supports only boards with an ESP32-S3.
