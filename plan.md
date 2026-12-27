@@ -84,7 +84,7 @@ One PR per task. Confirm that a task has landed before starting the next.
   - Rewrite `docs/firmware-build.md`, which describes an old ESP-IDF version and links to Chinese pages
   - For the bear case: turn the camera picture by 180 degrees, because the camera hangs upside down, and limit the maximum volume, so that neither the voice command nor the server can set it too loud for a child
 - [ ] **13. Animated bear faces on the screen** (#29). Blocked by: 12
-  - One looping animation for each of the 21 emotions that the server sends, in the style of the bear case: cream background, dark brown eyes and nose, pink cheeks
+  - One looping animation for each of the 21 emotions that the server sends, in the style of the bear case: a background that matches the sunflower yellow filament, dark brown eyes and nose, coral cheeks. Adjust the yellow on the real screen, next to the printed case
   - The build script adds the faces and the matching colors of the status line and caption
 - [ ] **14. Future: tap-to-talk on the touch screen** (#30). Blocked by: 12
   - A tap starts listening, or stops the bear while it talks. Reuse the CST816 touch driver of the sister board `esp32-s3-touch-lcd-1.83`
