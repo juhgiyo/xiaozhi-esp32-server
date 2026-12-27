@@ -329,7 +329,7 @@ public interface Constant {
      * Version of the cached data. The cache is cleared at startup when it changes.
      * Raise the suffix when a migration changes cached data without a new VERSION.
      */
-    public static final String CACHE_VERSION = VERSION + "-2";
+    public static final String CACHE_VERSION = VERSION + "-3";
 
     /**
      * Invalid firmware URL

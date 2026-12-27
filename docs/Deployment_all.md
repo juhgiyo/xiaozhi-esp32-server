@@ -174,8 +174,10 @@ Save the file, then continue to the second important thing.
 
 ### Important thing 2
 
-Log in to the console with the super administrator account. In the top menu, find `Models`, then click `Large Language Model` in the left sidebar. Find the first entry, `Zhipu AI`, and click `Edit`.
-In the dialog, enter the `Zhipu AI` key you registered into the `API key` field, then save.
+Log in to the console with the super administrator account. In the top menu, find `Models`, then click `Large Language Model` in the left sidebar. Find the first entry, `OpenAI`, and click `Edit`.
+In the dialog, enter your [OpenAI API key](https://platform.openai.com/api-keys) into the `API key` field, then save. The account needs credits, which are separate from a ChatGPT subscription.
+
+Then click `Visual Language Model` in the left sidebar and enter the same key for `OpenAI vision`. This is the only key you need: speech recognition runs on your own server, and the voice (Microsoft Edge TTS) needs no key.
 
 ## 5. Restart xiaozhi-esp32-server
 
@@ -311,8 +313,10 @@ Once it is running, open the console in your browser at http://127.0.0.1:8001 an
 
 **Important:** do the following after registering.
 
-Log in to the console with the super administrator account. In the top menu, find `Models`, then click `Large Language Model` in the left sidebar. Find the first entry, `Zhipu AI`, and click `Edit`.
-In the dialog, enter the `Zhipu AI` key you registered into the `API key` field, then save.
+Log in to the console with the super administrator account. In the top menu, find `Models`, then click `Large Language Model` in the left sidebar. Find the first entry, `OpenAI`, and click `Edit`.
+In the dialog, enter your [OpenAI API key](https://platform.openai.com/api-keys) into the `API key` field, then save. The account needs credits, which are separate from a ChatGPT subscription.
+
+Then click `Visual Language Model` in the left sidebar and enter the same key for `OpenAI vision`. This is the only key you need: speech recognition runs on your own server, and the voice (Microsoft Edge TTS) needs no key.
 
 ## 5. Install the Python environment
 

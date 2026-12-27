@@ -185,17 +185,17 @@ Websocket Interface Address: wss://2662r3426b.vicp.fun/xiaozhi/v1/
 > [!Note]
 > This project provides two configuration schemes:
 > 
-> 1. `Entry Level Free Settings`: Suitable for personal and home use, all components use free solutions, no additional payment required.
+> 1. `Default Settings`: Suitable for personal and home use. They need only an OpenAI API key, which is paid by use. All other components are free.
 > 
 > 2. `Streaming Configuration`: Suitable for demonstrations, training, scenarios with more than 2 concurrent users, etc. Uses streaming processing technology for faster response speed and better experience.
 > 
 > Starting from version `0.5.2`, the project supports streaming configuration. Compared to earlier versions, response speed is improved by approximately `2.5 seconds`, significantly improving user experience.
 
-| Module Name | Entry Level Free Settings | Streaming Configuration |
+| Module Name | Default Settings | Streaming Configuration |
 |:---:|:---:|:---:|
 | ASR(Speech Recognition) | FunASR(Local) | 👍XunfeiStreamASR(Xunfei Streaming) |
-| LLM(Large Model) | glm-4-flash(Zhipu) | 👍qwen-flash(Alibaba Bailian) |
-| VLLM(Vision Large Model) | glm-4v-flash(Zhipu) | 👍qwen3.5-flash(Alibaba Bailian) |
+| LLM(Large Model) | gpt-5.4-mini (OpenAI) | 👍qwen-flash(Alibaba Bailian) |
+| VLLM(Vision Large Model) | gpt-5.4-mini (OpenAI) | 👍qwen3.5-flash(Alibaba Bailian) |
 | TTS(Speech Synthesis) | EdgeTTS(Microsoft) | 👍HuoshanDoubleStreamTTS(Volcano Streaming) |
 | Intent(Intent Recognition) | function_call(Function calling) | function_call(Function calling) |
 | Memory(Memory function) | mem_local_short(Local short-term memory) | mem_local_short(Local short-term memory) |
@@ -278,8 +278,8 @@ Xiaozhi is an ecosystem. When using this product, you can also check out other [
 
 | Component / Function | Function Description | Supported Platforms | Free Platforms |
 |:---|:---|:---|:---|
-| LLM Language Models | Intelligent dialogue | OpenAI interface: Alibaba Bailian, Volcano Engine, DeepSeek, Zhipu, iFLYTEK, LM Studio<br>Other interfaces: Alibaba Bailian application, Gemini, Ollama, Dify, FastGPT, Coze, Xinference, HomeAssistant | Zhipu, Gemini, iFLYTEK |
-| VLLM Vision Models | Multimodal interaction | OpenAI interface: Alibaba Bailian, Zhipu ChatGLMVLLM, iFLYTEK | Zhipu ChatGLMVLLM |
+| LLM Language Models | Intelligent dialogue | OpenAI interface: OpenAI, Alibaba Bailian, Volcano Engine, DeepSeek, Zhipu, iFLYTEK, LM Studio<br>Other interfaces: Alibaba Bailian application, Gemini, Ollama, Dify, FastGPT, Coze, Xinference, HomeAssistant | Zhipu, Gemini, iFLYTEK |
+| VLLM Vision Models | Multimodal interaction | OpenAI interface: OpenAI, Alibaba Bailian, Zhipu ChatGLMVLLM, iFLYTEK | Zhipu ChatGLMVLLM |
 | TTS Speech Synthesis | Streaming speech synthesis | Interface calls: EdgeTTS, iFLYTEK, Volcano Engine, Tencent Cloud, Alibaba Cloud and Bailian, CosyVoiceSiliconflow, TTS302AI, CozeCnTTS, CustomTTS, OpenAITTS, MinimaxTTS<br>Local services: FishSpeech, GPT_SOVITS_V2, GPT_SOVITS_V3, IndexStreamTTS, PaddleSpeechTTS | EdgeTTS, CosyVoiceSiliconflow(partial), IndexStreamTTS, PaddleSpeechTTS, FishSpeech, GPT_SOVITS_V2, GPT_SOVITS_V3 |
 | VAD Voice Activity Detection | Detects the start and end of human voice, distinguishes speech from silence | SileroVAD | SileroVAD |
 | ASR Speech Recognition | Streaming speech recognition, supports multi-language recognition and voice processing | Local use: FunASR, SherpaASR, SherpaParaformerASR, VoskASR<br>Interface calls: FunASRServer, Volcano Engine, iFLYTEK, Tencent Cloud, Alibaba Cloud and Bailian, Baidu Cloud, OpenAI ASR, GroqASR, Qwen3ASRFlash | FunASR, SherpaASR, SherpaParaformerASR, VoskASR, FunASRServer |

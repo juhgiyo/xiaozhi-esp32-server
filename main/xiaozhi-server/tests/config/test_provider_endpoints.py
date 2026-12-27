@@ -22,10 +22,12 @@ from urllib.parse import urlparse
 import pytest
 
 from config.config_loader import get_project_dir, read_config
+from core.utils.util import is_openai_api, uses_openai_search
 
 
 # (module section, provider name, text the endpoint host name must contain)
 PROVIDER_ENDPOINT_HOSTS = [
+    ("LLM", "OpenAILLM", "api.openai.com"),
     ("LLM", "AliLLM", "dashscope.aliyuncs.com"),
     ("LLM", "AliAppLLM", "dashscope.aliyuncs.com"),
     ("LLM", "ChatGLMLLM", "bigmodel.cn"),
@@ -33,6 +35,7 @@ PROVIDER_ENDPOINT_HOSTS = [
     ("LLM", "DifyLLM", "dify.ai"),
     ("LLM", "DoubaoLLM", "volces.com"),
     ("LLM", "VolcesAiGatewayLLM", "volces.com"),
+    ("VLLM", "OpenAIVLLM", "api.openai.com"),
     ("VLLM", "ChatGLMVLLM", "bigmodel.cn"),
     ("VLLM", "QwenVLVLLM", "dashscope.aliyuncs.com"),
     ("VLLM", "XunfeiSparkLLM", "xf-yun.com"),
@@ -83,3 +86,21 @@ def test_provider_endpoint_matches_platform(
         f"The endpoint {endpoint!r} of {module}.{provider} resolves to host {host!r}, "
         f"which does not match the platform (expected it to contain {expected_host!r}). It was probably copied from another provider"
     )
+
+
+def test_default_setup_needs_only_an_openai_key(default_config):
+    """A new setup sends data only to OpenAI and, for the voice, Microsoft."""
+    modules = {
+        module: default_config[module][name]
+        for module, name in default_config["selected_module"].items()
+    }
+    for module in ("LLM", "VLLM"):
+        assert urlparse(_endpoint_of(modules[module])).hostname == "api.openai.com"
+    assert modules["ASR"]["type"] == "fun_local"
+    assert modules["TTS"]["type"] == "edge"
+    assert modules["Memory"]["type"] == "nomem"
+    assert is_openai_api(default_config)
+    assert uses_openai_search(default_config)
+    # Empty means the main LLM
+    assert not default_config["Intent"]["intent_llm"]["llm"]
+    assert not default_config["Memory"]["mem_local_short"]["llm"]

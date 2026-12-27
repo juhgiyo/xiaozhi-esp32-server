@@ -259,9 +259,9 @@ selected_module:
   # Speech recognition. Default: the local FunASR model
   ASR: FunASR
   # The LLM adapter is chosen by the type set under this configuration name
-  LLM: ChatGLMLLM
+  LLM: OpenAILLM
   # Vision language model
-  VLLM: ChatGLMVLLM
+  VLLM: OpenAIVLLM
   # The TTS adapter is chosen by the type set under this configuration name
   TTS: EdgeTTS
   # Memory. Off by default. For very long memory, mem0ai is recommended. If privacy matters, use the local mem_local_short
@@ -270,7 +270,7 @@ selected_module:
   # To turn intent recognition off, set this to nointent
   # intent_llm works with any LLM and supports IoT actions such as volume control, but adds a recognition step before each reply, which takes longer
   # function_call is fast, calls tools on demand, and can in theory run every IoT command, but the selected LLM must support function_call
-  # The default free ChatGLMLLM already supports function_call. For better stability, set LLM to DoubaoLLM with model_name doubao-seed-2-0-lite-260215
+  # The default OpenAILLM supports function_call
   Intent: function_call
 
 # Intent recognition works out what the user wants, for example playing music
@@ -284,8 +284,8 @@ Intent:
     type: intent_llm
     # A separate LLM for intent recognition
     # If empty, the model in selected_module.LLM is used
-    # If you do not want to use selected_module.LLM for intent recognition, set a separate LLM here, such as the free ChatGLMLLM
-    llm: ChatGLMLLM
+    # If you do not want to use selected_module.LLM for intent recognition, set a separate LLM here
+    llm:
     # Choose which modules in plugins_func/functions to load. Once loaded, conversations can call those functions
     # The "handle_exit_intent" (exit recognition) and "play_music" plugins are loaded by default. Do not load them again
     # The example below loads the weather, role switching, and news plugins
@@ -375,8 +375,8 @@ Memory:
     type: mem_local_short
     # A separate LLM for memory storage
     # If empty, the model in selected_module.LLM is used
-    # If you do not want to use selected_module.LLM for memory storage, set a separate LLM here, such as the free ChatGLMLLM
-    llm: ChatGLMLLM
+    # If you do not want to use selected_module.LLM for memory storage, set a separate LLM here
+    llm:
 
 ASR:
   FunASR:
@@ -531,7 +531,7 @@ ASR:
     # Steps:
     # 1. Log in to the OpenAI Platform: https://auth.openai.com/log-in
     # 2. Create an API key: https://platform.openai.com/settings/organization/api-keys
-    # 3. Choose gpt-4o-transcribe or GPT-4o mini Transcribe as the model
+    # 3. Choose gpt-4o-transcribe or GPT-4o mini Transcribe as the model. OpenAI shuts down both on February 26, 2027
     type: openai
     api_key: your-openai-api-key
     base_url: https://api.openai.com/v1/audio/transcriptions
@@ -640,6 +640,14 @@ LLM:
   # get_news_from_newsnow, get_news_from_chinanews, and web_search plugins are not used. OpenAI charges for each search.
   # To use the plugins instead, add this to the LLM settings:
   # web_search: false
+  OpenAILLM:
+    # LLM API type
+    type: openai
+    # The default LLM. Get your API key here: https://platform.openai.com/api-keys
+    # It needs credits, which are separate from a ChatGPT subscription: https://platform.openai.com/settings/organization/billing
+    base_url: https://api.openai.com/v1
+    model_name: gpt-5.4-mini
+    api_key: your-openai-api-key
   AliLLM:
     # LLM API type
     type: openai
@@ -776,6 +784,12 @@ LLM:
     base_url: http://localhost:9997  # Xinference service address
 # VLLM (vision language model) settings
 VLLM:
+  OpenAIVLLM:
+    type: openai
+    # The default vision model. Use the same API key as for OpenAILLM
+    model_name: gpt-5.4-mini
+    base_url: https://api.openai.com/v1
+    api_key: your-openai-api-key
   ChatGLMVLLM:
     type: openai
     # glm-4v-flash is Zhipu's free vision model. Create an API key on the Zhipu AI platform first
@@ -1112,6 +1126,7 @@ TTS:
     # language: "English"  # Output language, such as English, Japanese, or Korean, or Auto for the language the user speaks. The selected voice must support it. Default: English
   OpenAITTS:
     # OpenAI text-to-speech. Supports most of the world's languages
+    # OpenAI shuts down tts-1, tts-1-hd, and gpt-4o-mini-tts on January 6, 2027. After that, this service does not work
     type: openai
     # Get your API key here
     # https://platform.openai.com/api-keys

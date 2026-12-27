@@ -195,7 +195,7 @@ Method 1: Copy the `config.yaml` file from the `xiaozhi-server` directory to `da
 
 Method 2: Create an empty `.config.yaml` file in the `data` directory and add only the settings you need. The system reads `.config.yaml` first, and falls back to `config.yaml` in the `xiaozhi-server` directory for anything not set there. We recommend this method because it is the simplest.
 
-- The default LLM is `ChatGLMLLM`, and you need to configure an API key for it. Although some of its models are free, you still have to register for a key on the [official website](https://bigmodel.cn/usercenter/proj-mgmt/apikeys) before the server can start.
+- The only key you need is an [OpenAI API key](https://platform.openai.com/api-keys). The LLM (`OpenAILLM`) and the vision model (`OpenAIVLLM`) both use it. The account needs credits, which are separate from a ChatGPT subscription. Speech recognition runs on your own server, and the voice (Microsoft Edge TTS) needs no key.
 
 Here is the simplest working `.config.yaml` example:
 
@@ -209,11 +209,16 @@ prompt: |
   Please talk like a real person. Do not return configuration XML or other special characters.
 
 selected_module:
-  LLM: ChatGLMLLM
+  LLM: OpenAILLM
+  VLLM: OpenAIVLLM
 
 LLM:
-  ChatGLMLLM:
-    api_key: xxxxxxxxxxxxxxx.xxxxxx
+  OpenAILLM:
+    api_key: your-openai-api-key
+
+VLLM:
+  OpenAIVLLM:
+    api_key: your-openai-api-key
 ```
 
 Get the simplest configuration running first, then read the configuration notes in [`../main/xiaozhi-server/config.yaml`](../main/xiaozhi-server/config.yaml).

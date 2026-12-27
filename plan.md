@@ -63,8 +63,9 @@ One PR per task. Confirm that a task has landed before starting the next.
   - With OpenAI search on, the weather, news, and web search plugins are not offered to the model. Their code stays, and agents on other LLMs still use them
   - Only the main conversation can search, not memory summaries or intent recognition. `web_search: false` in the LLM settings turns it off
   - Tested with a real OpenAI key and `gpt-5.4-mini`, together with our own functions
-- [ ] **9. Make OpenAI the default provider** (#18). Blocked by: 8
-  - LLM, small model, vision, voice, and any memory or intent model. Speech recognition stays local. Existing agents keep their models
+- [x] **9. Make OpenAI the default provider** (#18). Blocked by: 8
+  - LLM, small model, vision, and any memory or intent model. Speech recognition stays local. Existing agents keep their models
+  - The voice stays Microsoft Edge TTS. OpenAI shuts down its text-to-speech models on January 6, 2027, and the replacement needs a new provider and costs about $0.025 per spoken minute
 
 ## Open decision: Docker images
 
