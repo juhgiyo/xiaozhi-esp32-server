@@ -69,7 +69,7 @@ public class WebMvcConfig implements WebMvcConfigurer {
         mapper.configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false);
 
         // Set the time zone
-        mapper.setTimeZone(TimeZone.getTimeZone("GMT+8"));
+        mapper.setTimeZone(TimeZone.getDefault());
 
         // Configure the serialization of the Java 8 date and time types
         JavaTimeModule javaTimeModule = new JavaTimeModule();

@@ -66,10 +66,9 @@ One PR per task. Confirm that a task has landed before starting the next.
 - [x] **9. Make OpenAI the default provider** (#18). Blocked by: 8
   - LLM, small model, vision, and any memory or intent model. Speech recognition stays local. Existing agents keep their models
   - The voice stays Microsoft Edge TTS. OpenAI shuts down its text-to-speech models on January 6, 2027, and the replacement needs a new provider and costs about $0.025 per spoken minute
-
-## Open decision: Docker images
-
-`docker-compose.yml`, `docker-compose_all.yml`, and `docker-setup.sh` still use the images and downloads published by upstream. Those images do not contain this fork's changes, and they do not recognize `your-...` placeholders. The fork needs to publish its own images and point these files to them.
+- [x] **10. Run this fork with Docker** (#23). Blocked by: 9
+  - The Docker setup builds the images from this repository instead of downloading those of upstream, which do not contain this fork's changes
+  - `docker-setup.sh` sets up and starts everything with one command, on macOS and Linux. No Chinese mirrors, and the time zone of the computer instead of Shanghai
 
 ## Stays in Chinese
 

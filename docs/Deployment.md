@@ -2,71 +2,28 @@
 ![See the data flow diagram](../docs/images/deploy1.png)
 # Option 1: Docker, server only
 
-The Docker images published by this project support both `amd64` and `arm64`, so you can pull and use them directly. If you need a custom image, you can build one locally by following [this tutorial](docker-build.md).
+The image is built on your computer from the code in this repository. This works on `amd64` and `arm64`.
 
 > Throughout these docs, "Xiage" is the creator of the [xiaozhi-esp32](https://github.com/78/xiaozhi-esp32) firmware, and "the console" is this project's web management interface (`manager-web`).
 
 ## 1. Install Docker
 
-If Docker is not installed on your computer yet, follow this tutorial: [Installing Docker](https://www.runoob.com/docker/ubuntu-docker-install.html)
+If Docker is not installed on your computer yet, follow this tutorial: [Get Docker](https://docs.docker.com/get-started/get-docker/)
 
 Once Docker is installed, continue below.
 
-### 1.1 Manual deployment
+### 1.1 Get the code and the model
 
-#### 1.1.1 Create the directories
-
-After installing Docker, choose a directory for this project's configuration files. For example, create a new folder named `xiaozhi-server`.
-
-Inside `xiaozhi-server`, create a `data` folder and a `models` folder. Inside `models`, create a `SenseVoiceSmall` folder.
-
-The final directory structure looks like this:
-
-```
-xiaozhi-server
-  ├─ data
-  ├─ models
-     ├─ SenseVoiceSmall
+```bash
+git clone https://github.com/juhgiyo/xiaozhi-esp32-server.git
+cd xiaozhi-esp32-server/main/xiaozhi-server
 ```
 
-#### 1.1.2 Download the speech recognition model file
+Download the speech recognition model file into this directory. See [Model file](#model-file).
 
-You need to download the speech recognition model file, because this project uses local offline speech recognition by default. See
-[Download the speech recognition model file](#model-file)
+### 1.2 Create the configuration file
 
-Come back to this tutorial once it is downloaded.
-
-#### 1.1.3 Download the configuration files
-
-You need to download two configuration files from the project repository: `docker-compose.yml` and `config.yaml`.
-
-##### 1.1.3.1 Download docker-compose.yml
-
-Open [this link](../main/xiaozhi-server/docker-compose.yml) in your browser.
-
-On the right side of the page, find the `RAW` button. Next to it is a download icon. Click it to download the `docker-compose.yml` file, and save the file in your `xiaozhi-server` folder.
-
-Then come back to this tutorial and continue.
-
-##### 1.1.3.2 Create config.yaml
-
-Open [this link](../main/xiaozhi-server/config.yaml) in your browser.
-
-On the right side of the page, find the `RAW` button. Next to it is a download icon. Click it to download the `config.yaml` file. Save it in the `data` folder under `xiaozhi-server`, then rename `config.yaml` to `.config.yaml`.
-
-After downloading the configuration files, confirm that the contents of `xiaozhi-server` look like this:
-
-```
-xiaozhi-server
-  ├─ docker-compose.yml
-  ├─ data
-    ├─ .config.yaml
-  ├─ models
-     ├─ SenseVoiceSmall
-       ├─ model.pt
-```
-
-If your directory structure matches, continue. If not, go back and check whether you missed a step.
+Create the file `data/.config.yaml`. It needs only the settings that differ from [`config.yaml`](../main/xiaozhi-server/config.yaml).
 
 ## 2. Configure the project files
 
@@ -77,10 +34,10 @@ After configuring the project files, come back to this tutorial and continue.
 
 ## 3. Run the Docker commands
 
-Open a terminal or command line tool, go to your `xiaozhi-server` directory, and run:
+Go to the `main/xiaozhi-server` directory and run this command. The first time, it builds the image, which takes several minutes. Put your time zone in `TZ`:
 
 ```
-docker compose up -d
+TZ=America/Los_Angeles docker compose up -d --build
 ```
 
 Then run this command to view the logs:
@@ -93,20 +50,12 @@ Watch the log output and use this section to judge whether startup succeeded: [C
 
 ## 4. Upgrading
 
-To upgrade to a newer version later:
-
-4.1. Back up the `.config.yaml` file in the `data` folder, and later copy the important settings into the new `.config.yaml` file.
-Copy the important keys over one by one. Do not overwrite the whole file, because the new `.config.yaml` may contain new settings that the old one does not have.
-
-4.2. Run these commands:
+Get the new code and start the server again. Your files in `data` stay:
 
 ```
-docker stop xiaozhi-esp32-server
-docker rm xiaozhi-esp32-server
-docker rmi ghcr.nju.edu.cn/xinnan-tech/xiaozhi-esp32-server:server_latest
+git pull
+TZ=America/Los_Angeles docker compose up -d --build
 ```
-
-4.3. Deploy again using the Docker steps above.
 
 # Option 2: Local source code, server only
 
@@ -128,10 +77,8 @@ conda remove -n xiaozhi-esp32-server --all -y
 conda create -n xiaozhi-esp32-server python=3.10 -y
 conda activate xiaozhi-esp32-server
 
-# Add the Tsinghua mirror channels (optional outside mainland China)
-conda config --add channels https://mirrors.tuna.tsinghua.edu.cn/anaconda/pkgs/main
-conda config --add channels https://mirrors.tuna.tsinghua.edu.cn/anaconda/pkgs/free
-conda config --add channels https://mirrors.tuna.tsinghua.edu.cn/anaconda/cloud/conda-forge
+# libopus and ffmpeg are in this channel
+conda config --add channels conda-forge
 
 conda install libopus -y
 conda install ffmpeg -y
@@ -146,7 +93,7 @@ Do not paste all of these commands in at once. Run them one step at a time, and 
 
 First download the project's source code. You can use the `git clone` command. If you are not familiar with `git clone`, do the following instead.
 
-Open `https://github.com/xinnan-tech/xiaozhi-esp32-server.git` in your browser.
+Open `https://github.com/juhgiyo/xiaozhi-esp32-server.git` in your browser.
 
 On the page, find the green button labeled `Code`, click it, and you will see a `Download ZIP` button.
 
@@ -157,8 +104,6 @@ Click it to download the source archive. After extracting it on your computer, t
 conda activate xiaozhi-esp32-server
 # Go to your project root, then into main/xiaozhi-server
 cd main/xiaozhi-server
-# Use the Aliyun PyPI mirror (optional outside mainland China)
-pip config set global.index-url https://mirrors.aliyun.com/pypi/simple/
 pip install -r requirements.txt
 ```
 
@@ -226,10 +171,11 @@ For example, to switch models, change the settings under `selected_module`.
 
 ## Model file
 
-This project uses the `SenseVoiceSmall` model for speech-to-text by default. Because the model is large, it must be downloaded separately. After downloading, put the `model.pt` file in the `models/SenseVoiceSmall` directory. Choose either of the two download sources below.
+This project uses the `SenseVoiceSmall` model for speech-to-text by default. Because the model is large, it must be downloaded separately. After downloading, put the `model.pt` file in the `models/SenseVoiceSmall` directory. For example, run this in the `main/xiaozhi-server` directory:
 
-- Source 1: Download [SenseVoiceSmall](https://modelscope.cn/models/iic/SenseVoiceSmall/resolve/master/model.pt) from Alibaba ModelScope
-- Source 2: Download [SenseVoiceSmall](https://pan.baidu.com/share/init?surl=QlgM58FHhYv1tFnUT_A8Sg&pwd=qvna) from Baidu Netdisk, extraction code: `qvna`
+```
+curl -L -o models/SenseVoiceSmall/model.pt https://huggingface.co/FunAudioLLM/SenseVoiceSmall/resolve/main/model.pt
+```
 
 ## Confirm the running status
 

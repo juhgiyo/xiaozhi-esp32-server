@@ -1,5 +1,19 @@
-# Production image with application code only
-FROM ghcr.io/xinnan-tech/xiaozhi-esp32-server:server-base
+# Server image: system packages, Python packages, and the application code
+FROM python:3.10-slim
+
+# Install system dependencies
+RUN apt-get update && \
+    apt-get install -y --no-install-recommends libopus0 ffmpeg && \
+    rm -rf /var/lib/apt/lists/*
+
+ENV LANG=C.UTF-8 \
+    PYTHONIOENCODING=utf-8
+
+WORKDIR /opt/xiaozhi-esp32-server
+
+# Install the Python dependencies first, so that a code change does not install them again
+COPY main/xiaozhi-server/requirements.txt .
+RUN pip install --no-cache-dir --default-timeout=120 --retries 5 -r requirements.txt
 
 COPY main/xiaozhi-server .
 

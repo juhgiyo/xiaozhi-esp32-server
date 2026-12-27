@@ -2,7 +2,7 @@
 FROM node:18 AS web-builder
 WORKDIR /app
 COPY main/manager-web/package*.json ./
-RUN npm install
+RUN npm ci --no-audit --no-fund
 COPY main/manager-web .
 RUN npm run build
 

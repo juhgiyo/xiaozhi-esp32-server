@@ -26,9 +26,9 @@ ws://your-host-LAN-ip:8000/xiaozhi/v1/?from=mqtt_gateway
 
 ## Part 1: Deploy the MQTT gateway
 
-1. Clone the [modified xiaozhi-mqtt-gateway project](https://github.com/xinnan-tech/xiaozhi-mqtt-gateway.git) (outside mainland China you can drop the `https://ghfast.top/` prefix):
+1. Clone the [modified xiaozhi-mqtt-gateway project](https://github.com/xinnan-tech/xiaozhi-mqtt-gateway.git):
 ```bash
-git clone https://ghfast.top/https://github.com/xinnan-tech/xiaozhi-mqtt-gateway.git
+git clone https://github.com/xinnan-tech/xiaozhi-mqtt-gateway.git
 cd xiaozhi-mqtt-gateway
 ```
 

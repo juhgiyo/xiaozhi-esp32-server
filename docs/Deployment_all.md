@@ -1,217 +1,80 @@
 # Data flow diagram
 ![Data flow diagram](../docs/images/deploy2.png)
 # Option 1: Docker, all modules
-Since version `0.8.2`, the Docker images published by this project support only the `x86` architecture. To deploy on an `arm64` CPU, build an `arm64` image locally by following [this tutorial](docker-build.md).
+The images are built on your computer from the code in this repository. This works on `amd64` and `arm64` (such as a Mac with an Apple chip).
 
 > Throughout these docs, "Xiage" is the creator of the [xiaozhi-esp32](https://github.com/78/xiaozhi-esp32) firmware, and "the console" is this project's web management interface (`manager-web`). Some model and plugin names in the console come from the database and are still shown in Chinese, so the Chinese name is given in parentheses where you need to find it on screen.
 
 ## 1. Install Docker
 
-If Docker is not installed on your computer yet, follow this tutorial: [Installing Docker](https://www.runoob.com/docker/ubuntu-docker-install.html)
+If Docker is not installed on your computer yet, follow the [Docker instructions](https://docs.docker.com/get-started/get-docker/). On a Mac, start Docker Desktop. You need about 25 GB of free disk space.
 
-There are two ways to install all modules with Docker. You can [use the one-click script](./Deployment_all.md#11-one-click-script) (by [@VanillaNahida](https://github.com/VanillaNahida)), which downloads the required files and configuration for you, or use [manual deployment](./Deployment_all.md#12-manual-deployment) to set everything up from scratch.
+## 2. Run the setup script
 
+The script works on macOS and Linux:
 
-
-### 1.1 One-click script
-This is the easy way to deploy. You can follow the [video tutorial](https://www.bilibili.com/video/BV17bbvzHExd/) or the written steps below:
-> [!NOTE]  
-> One-click deployment currently supports only Ubuntu servers. It has not been tried on other systems and may behave unexpectedly.
-
-Connect to the server with an SSH tool and run this script with root privileges:
 ```bash
-sudo bash -c "$(wget -qO- https://ghfast.top/https://raw.githubusercontent.com/xinnan-tech/xiaozhi-esp32-server/main/docker-setup.sh)"
+git clone https://github.com/juhgiyo/xiaozhi-esp32-server.git
+cd xiaozhi-esp32-server
+./docker-setup.sh
 ```
 
-The script automatically does the following:
-> 1. Installs Docker
-> 2. Configures the image registry mirror
-> 3. Downloads/pulls the images
-> 4. Downloads the speech recognition model file
-> 5. Guides you through configuring the server
->
+The first run takes a while, because it does the following:
 
-When it finishes and you have completed the basic configuration, do the three important things described in [4. Run the program](#4-run-the-program) and [5. Restart xiaozhi-esp32-server](#5-restart-xiaozhi-esp32-server). Once all three are configured, the system is ready to use.
+1. Downloads the speech recognition model (about 940 MB) from Hugging Face
+2. Builds the images
+3. Starts the database, Redis, and the console
+4. Copies `server.secret` from the console to `data/.config.yaml`, and enters the addresses of your computer in the console
+5. Starts the server
 
-### 1.2 Manual deployment
+At the end, it shows the address of the console and the OTA address for your device. Then do these things:
 
-#### 1.2.1 Create the directories
+1. Open the console at http://localhost:8002 and register the first user. The first user is the super administrator, and all later users are regular users. Regular users can only bind devices and configure agents. The super administrator can manage models, users, parameters, and more.
+2. In the top menu, find `Models`, then click `Large Language Model` in the left sidebar. Find the first entry, `OpenAI`, and click `Edit`. Enter your [OpenAI API key](https://platform.openai.com/api-keys) into the `API key` field, then save. The account needs credits, which are separate from a ChatGPT subscription.
+3. Click `Visual Language Model` in the left sidebar and enter the same key for `OpenAI vision`. This is the only key you need: speech recognition runs on your own server, and the voice (Microsoft Edge TTS) needs no key.
+4. Enter the OTA address in your device. See [Connect your ESP32 device](#3-connect-your-esp32-device).
 
-After installing Docker, choose a directory for this project's configuration files. For example, create a new folder named `xiaozhi-server`.
+### Settings
 
-Inside `xiaozhi-server`, create a `data` folder and a `models` folder. Inside `models`, create a `SenseVoiceSmall` folder.
+| Setting | Meaning | Default |
+|---|---|---|
+| `HOST_IP` | LAN address that the devices use to reach this computer | Detected |
+| `XIAOZHI_PORT` | Port for the devices | `8000` |
+| `XIAOZHI_WEB_PORT` | Port for the console and the OTA address | `8002` |
+| `XIAOZHI_HTTP_PORT` | Port for the image analysis | `8003` |
+| `TZ` | Time zone, such as `America/Los_Angeles` | That of the computer |
 
-The final directory structure looks like this:
+For example, if another program already uses port 8000:
 
-```
-xiaozhi-server
-  ├─ data
-  ├─ models
-     ├─ SenseVoiceSmall
-```
-
-#### 1.2.2 Download the speech recognition model file
-
-This project uses the `SenseVoiceSmall` model for speech-to-text by default. Because the model is large, it must be downloaded separately. After downloading, put the `model.pt` file in the `models/SenseVoiceSmall` directory. Choose either of the two download sources below.
-
-- Source 1: Download [SenseVoiceSmall](https://modelscope.cn/models/iic/SenseVoiceSmall/resolve/master/model.pt) from Alibaba ModelScope
-- Source 2: Download [SenseVoiceSmall](https://pan.baidu.com/share/init?surl=QlgM58FHhYv1tFnUT_A8Sg&pwd=qvna) from Baidu Netdisk, extraction code: `qvna`
-
-#### 1.2.3 Download the configuration files
-
-You need to download two configuration files from the project repository: `docker-compose_all.yml` and `config_from_api.yaml`.
-
-##### 1.2.3.1 Download docker-compose_all.yml
-
-Open [this link](../main/xiaozhi-server/docker-compose_all.yml) in your browser.
-
-On the right side of the page, find the `RAW` button. Next to it is a download icon. Click it to download the `docker-compose_all.yml` file, and save the file in your `xiaozhi-server` folder.
-
-Or download it directly by running `wget https://raw.githubusercontent.com/xinnan-tech/xiaozhi-esp32-server/refs/heads/main/main/xiaozhi-server/docker-compose_all.yml`.
-
-Then come back to this tutorial and continue.
-
-##### 1.2.3.2 Download config_from_api.yaml
-
-Open [this link](../main/xiaozhi-server/config_from_api.yaml) in your browser.
-
-On the right side of the page, find the `RAW` button. Next to it is a download icon. Click it to download the `config_from_api.yaml` file. Save it in the `data` folder under `xiaozhi-server`, then rename `config_from_api.yaml` to `.config.yaml`.
-
-Or download it directly by running `wget https://raw.githubusercontent.com/xinnan-tech/xiaozhi-esp32-server/refs/heads/main/main/xiaozhi-server/config_from_api.yaml`.
-
-After downloading the configuration files, confirm that the contents of `xiaozhi-server` look like this:
-
-```
-xiaozhi-server
-  ├─ docker-compose_all.yml
-  ├─ data
-    ├─ .config.yaml
-  ├─ models
-     ├─ SenseVoiceSmall
-       ├─ model.pt
+```bash
+XIAOZHI_PORT=8010 ./docker-setup.sh
 ```
 
-If your directory structure matches, continue. If not, go back and check whether you missed a step.
+The script saves the ports and the time zone in `main/xiaozhi-server/.env`. If the address of your computer changes, run the script again with the new address in `HOST_IP`. It is best to give the computer a fixed address in your router.
 
-## 2. Back up your data
+### Update, stop, and back up
 
-If you have already run the console successfully and it holds your keys, copy the important data out of the console first. The upgrade may overwrite existing data.
+All data is in `main/xiaozhi-server`: `mysql` (database), `data` (server configuration), and `uploadfile` (uploaded files). Stop the services before you copy these folders for a backup.
 
-## 3. Remove old images and containers
-Open a terminal or command line tool, go to your `xiaozhi-server` directory, and run:
+```bash
+# Update. Your data and settings stay
+git pull
+./docker-setup.sh
 
-```
-docker compose -f docker-compose_all.yml down
+# Stop
+docker compose -f main/xiaozhi-server/docker-compose_all.yml down
 
-docker stop xiaozhi-esp32-server
-docker rm xiaozhi-esp32-server
-
-docker stop xiaozhi-esp32-server-web
-docker rm xiaozhi-esp32-server-web
-
-docker stop xiaozhi-esp32-server-db
-docker rm xiaozhi-esp32-server-db
-
-docker stop xiaozhi-esp32-server-redis
-docker rm xiaozhi-esp32-server-redis
-
-docker rmi ghcr.nju.edu.cn/xinnan-tech/xiaozhi-esp32-server:server_latest
-docker rmi ghcr.nju.edu.cn/xinnan-tech/xiaozhi-esp32-server:web_latest
-```
-
-## 4. Run the program
-Run this command to start the new containers:
-
-```
-docker compose -f docker-compose_all.yml up -d
-```
-
-Then run this command to view the logs:
-
-```
+# View the logs
+docker logs -f xiaozhi-esp32-server
 docker logs -f xiaozhi-esp32-server-web
 ```
 
-When you see the following output, the console has started successfully.
+## 3. Connect your ESP32 device
 
-```
-2025-xx-xx 22:11:12.445 [main] INFO  c.a.d.s.b.a.DruidDataSourceAutoConfigure - Init DruidDataSource
-2025-xx-xx 21:28:53.873 [main] INFO  xiaozhi.AdminApplication - Started AdminApplication in 16.057 seconds (process running for 17.941)
-http://localhost:8002/xiaozhi/doc.html
-```
+These are the two addresses that the script enters in the console, under `Params Management`. Your device needs only the OTA address:
 
-Note that only the console is running at this point. If `xiaozhi-esp32-server` on port 8000 reports errors, ignore them for now.
-
-Open the console in your browser at http://127.0.0.1:8002 and register the first user. The first user is the super administrator, and all later users are regular users. Regular users can only bind devices and configure agents. The super administrator can manage models, users, parameters, and more.
-
-Next, there are three important things to do:
-
-### Important thing 1
-
-Log in to the console with the super administrator account. In the top menu, find `Params Management`, then find the first entry in the list, whose parameter code is `server.secret`. Copy its `Parameter Value`.
-
-A note on `server.secret`: this value is important because it lets our server connect to `manager-api`. `server.secret` is a key that is randomly generated each time the manager module is deployed from scratch.
-
-After copying the parameter value, open the `.config.yaml` file in the `data` directory under `xiaozhi-server`. At this point its contents should look like this:
-
-```
-manager-api:
-  url:  http://127.0.0.1:8002/xiaozhi
-  secret: your-server.secret-value
-```
-1. Copy the `server.secret` value you just copied from the console into `secret` in the `.config.yaml` file.
-
-2. **Because you deployed with Docker, change `url` to `http://xiaozhi-esp32-server-web:8002/xiaozhi`.** Do not skip this step.
-
-The result should look like this:
-```
-manager-api:
-  url: http://xiaozhi-esp32-server-web:8002/xiaozhi
-  secret: 12345678-xxxx-xxxx-xxxx-123456789000
-```
-
-Save the file, then continue to the second important thing.
-
-### Important thing 2
-
-Log in to the console with the super administrator account. In the top menu, find `Models`, then click `Large Language Model` in the left sidebar. Find the first entry, `OpenAI`, and click `Edit`.
-In the dialog, enter your [OpenAI API key](https://platform.openai.com/api-keys) into the `API key` field, then save. The account needs credits, which are separate from a ChatGPT subscription.
-
-Then click `Visual Language Model` in the left sidebar and enter the same key for `OpenAI vision`. This is the only key you need: speech recognition runs on your own server, and the voice (Microsoft Edge TTS) needs no key.
-
-## 5. Restart xiaozhi-esp32-server
-
-Open a terminal or command line tool and enter:
-```
-docker restart xiaozhi-esp32-server
-docker logs -f xiaozhi-esp32-server
-```
-If you see logs similar to the following, the server has started successfully.
-
-```
-25-02-23 12:01:09[core.websocket_server] - INFO - WebSocket address:      ws://xxx.xx.xx.xx:8000/xiaozhi/v1/
-25-02-23 12:01:09[core.websocket_server] - INFO - =======The address above is a WebSocket address. Do not open it in a browser=======
-25-02-23 12:01:09[core.websocket_server] - INFO - To test the WebSocket, open main/test-voice/test_page.html
-25-02-23 12:01:09[core.websocket_server] - INFO - =======================================================
-```
-
-Because you deployed all modules, there are two important endpoints that need to be written to the ESP32.
-
-OTA endpoint:
-```
-http://your-host-LAN-ip:8002/xiaozhi/ota/
-```
-
-WebSocket endpoint:
-```
-ws://your-host-ip:8000/xiaozhi/v1/
-```
-
-### Important thing 3
-
-Log in to the console with the super administrator account. In the top menu, find `Params Management`, find the parameter code `server.websocket`, and enter your WebSocket endpoint.
-
-In the same place, find the parameter code `server.ota` and enter your OTA endpoint.
+- OTA address (`server.ota`): `http://your-host-LAN-ip:8002/xiaozhi/ota/`
+- WebSocket address (`server.websocket`): `ws://your-host-LAN-ip:8000/xiaozhi/v1/`
 
 Now you can start working with your ESP32 device. You can either compile the ESP32 firmware yourself or use the firmware Xiage has already compiled (version 1.6.1 or later). Choose one of the two:
 
@@ -233,7 +96,7 @@ CREATE DATABASE xiaozhi_esp32_server CHARACTER SET utf8mb4 COLLATE utf8mb4_unico
 If you do not have MySQL yet, you can install it with Docker:
 
 ```
-docker run --name xiaozhi-esp32-server-db -e MYSQL_ROOT_PASSWORD=123456 -p 3306:3306 -e MYSQL_DATABASE=xiaozhi_esp32_server -e MYSQL_INITDB_ARGS="--character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_ci" -e TZ=Asia/Shanghai -d mysql:latest
+docker run --name xiaozhi-esp32-server-db -e MYSQL_ROOT_PASSWORD=123456 -p 3306:3306 -e MYSQL_DATABASE=xiaozhi_esp32_server -e MYSQL_INITDB_ARGS="--character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_ci" -d mysql:8.4
 ```
 
 ## 2. Install Redis
@@ -336,10 +199,8 @@ conda remove -n xiaozhi-esp32-server --all -y
 conda create -n xiaozhi-esp32-server python=3.10 -y
 conda activate xiaozhi-esp32-server
 
-# Add the Tsinghua mirror channels (optional outside mainland China)
-conda config --add channels https://mirrors.tuna.tsinghua.edu.cn/anaconda/pkgs/main
-conda config --add channels https://mirrors.tuna.tsinghua.edu.cn/anaconda/pkgs/free
-conda config --add channels https://mirrors.tuna.tsinghua.edu.cn/anaconda/cloud/conda-forge
+# libopus and ffmpeg are in this channel
+conda config --add channels conda-forge
 
 conda install libopus -y
 conda install ffmpeg -y
@@ -354,7 +215,7 @@ Do not paste all of these commands in at once. Run them one step at a time, and 
 
 First download the project's source code. You can use the `git clone` command. If you are not familiar with `git clone`, do the following instead.
 
-Open `https://github.com/xinnan-tech/xiaozhi-esp32-server.git` in your browser.
+Open `https://github.com/juhgiyo/xiaozhi-esp32-server.git` in your browser.
 
 On the page, find the green button labeled `Code`, click it, and you will see a `Download ZIP` button.
 
@@ -365,17 +226,16 @@ Click it to download the source archive. After extracting it on your computer, t
 conda activate xiaozhi-esp32-server
 # Go to your project root, then into main/xiaozhi-server
 cd main/xiaozhi-server
-# Use the Aliyun PyPI mirror (optional outside mainland China)
-pip config set global.index-url https://mirrors.aliyun.com/pypi/simple/
 pip install -r requirements.txt
 ```
 
 ### 7. Download the speech recognition model file
 
-This project uses the `SenseVoiceSmall` model for speech-to-text by default. Because the model is large, it must be downloaded separately. After downloading, put the `model.pt` file in the `models/SenseVoiceSmall` directory. Choose either of the two download sources below.
+This project uses the `SenseVoiceSmall` model for speech-to-text by default. Because the model is large, it must be downloaded separately. After downloading, put the `model.pt` file in the `models/SenseVoiceSmall` directory. For example, run this in the `main/xiaozhi-server` directory:
 
-- Source 1: Download [SenseVoiceSmall](https://modelscope.cn/models/iic/SenseVoiceSmall/resolve/master/model.pt) from Alibaba ModelScope
-- Source 2: Download [SenseVoiceSmall](https://pan.baidu.com/share/init?surl=QlgM58FHhYv1tFnUT_A8Sg&pwd=qvna) from Baidu Netdisk, extraction code: `qvna`
+```
+curl -L -o models/SenseVoiceSmall/model.pt https://huggingface.co/FunAudioLLM/SenseVoiceSmall/resolve/main/model.pt
+```
 
 ## 8. Configure the project files
 

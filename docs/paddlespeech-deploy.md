@@ -36,11 +36,11 @@ cd PaddleSpeech
 ```
 ### 5. Install paddlespeech
 ```bash
-pip install pytest-runner -i https://pypi.tuna.tsinghua.edu.cn/simple
+pip install pytest-runner
 
 # Run the commands below. The -i mirrors are optional outside mainland China
 pip install paddlepaddle -i https://mirror.baidu.com/pypi/simple
-pip install paddlespeech -i https://pypi.tuna.tsinghua.edu.cn/simple
+pip install paddlespeech
 ```
 ### 6. Use a command to download the speech model automatically
 ```bash

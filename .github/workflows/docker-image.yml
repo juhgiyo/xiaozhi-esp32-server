@@ -5,16 +5,10 @@ on:
     tags:
       - 'v*.*.*'  # Runs only when a tag starting with v is pushed, for example v1.0.0
   workflow_dispatch:
-  workflow_run:
-    workflows: ["Build Base Image"]
-    types:
-      - completed
 
 jobs:
   release:
     name: Release Docker images
-    # Do not release if the base image build failed
-    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
     permissions:
       packages: write

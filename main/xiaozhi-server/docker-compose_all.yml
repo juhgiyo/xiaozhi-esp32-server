@@ -1,26 +1,30 @@
 # Install all modules with Docker
+# docker-setup.sh in the root of the repository uses this file and writes the settings to .env
 
-version: '3'
 services:
   # Server
   xiaozhi-esp32-server:
-    image: ghcr.nju.edu.cn/xinnan-tech/xiaozhi-esp32-server:server_latest
+    build:
+      context: ../..
+      dockerfile: Dockerfile-server
+    image: xiaozhi-esp32-server:local
     container_name: xiaozhi-esp32-server
     depends_on:
-      - xiaozhi-esp32-server-db
-      - xiaozhi-esp32-server-redis
+      # The server loads its settings from the console at startup
+      xiaozhi-esp32-server-web:
+        condition: service_healthy
     restart: always
     networks:
       - default
     ports:
       # WebSocket server
-      - "8000:8000"
+      - "${XIAOZHI_PORT:-8000}:8000"
       # HTTP port, used by the vision analysis endpoint
-      - "8003:8003"
+      - "${XIAOZHI_HTTP_PORT:-8003}:8003"
     security_opt:
       - seccomp:unconfined
     environment:
-      - TZ=Asia/Shanghai
+      - TZ=${TZ:-UTC}
     volumes:
       # Configuration directory
       - ./data:/opt/xiaozhi-esp32-server/data
@@ -29,7 +33,10 @@ services:
 
   # manager-api and manager-web
   xiaozhi-esp32-server-web:
-    image: ghcr.nju.edu.cn/xinnan-tech/xiaozhi-esp32-server:web_latest
+    build:
+      context: ../..
+      dockerfile: Dockerfile-web
+    image: xiaozhi-esp32-server-web:local
     container_name: xiaozhi-esp32-server-web
     restart: always
     networks:
@@ -41,11 +48,19 @@ services:
         condition: service_healthy
     ports:
       # Console (manager-web)
-      - "8002:8002"
+      - "${XIAOZHI_WEB_PORT:-8002}:8002"
+    healthcheck:
+      # Works only when nginx, the Java API, and the database are all ready
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8002/xiaozhi/user/pub-config"]
+      interval: 10s
+      timeout: 10s
+      retries: 6
+      # The first start creates the database
+      start_period: 300s
     environment:
-      - TZ=Asia/Shanghai
+      - TZ=${TZ:-UTC}
       - XIAOZHI_SHARED_MCP_BASE_URL=${XIAOZHI_SHARED_MCP_BASE_URL:-http://xiaozhi-esp32-server:8003}
-      - SPRING_DATASOURCE_DRUID_URL=jdbc:mysql://xiaozhi-esp32-server-db:3306/xiaozhi_esp32_server?useUnicode=true&characterEncoding=UTF-8&serverTimezone=Asia/Shanghai&nullCatalogMeansCurrent=true&connectTimeout=30000&socketTimeout=30000&autoReconnect=true&failOverReadOnly=false&maxReconnects=10
+      - SPRING_DATASOURCE_DRUID_URL=jdbc:mysql://xiaozhi-esp32-server-db:3306/xiaozhi_esp32_server?useUnicode=true&characterEncoding=UTF-8&serverTimezone=${TZ:-UTC}&nullCatalogMeansCurrent=true&connectTimeout=30000&socketTimeout=30000&autoReconnect=true&failOverReadOnly=false&maxReconnects=10
       - SPRING_DATASOURCE_DRUID_USERNAME=root
       - SPRING_DATASOURCE_DRUID_PASSWORD=123456
       - SPRING_DATA_REDIS_HOST=xiaozhi-esp32-server-redis
@@ -56,10 +71,11 @@ services:
       - ./uploadfile:/uploadfile
   # Database
   xiaozhi-esp32-server-db:
-    image: mysql:latest
+    image: mysql:8.4
     container_name: xiaozhi-esp32-server-db
     healthcheck:
-      test: [ "CMD", "mysqladmin" ,"ping", "-h", "localhost" ]
+      # 127.0.0.1 and not localhost: while MySQL sets up a new database, it answers only on localhost
+      test: [ "CMD", "mysqladmin" ,"ping", "-h", "127.0.0.1" ]
       timeout: 45s
       interval: 10s
       retries: 10
@@ -71,7 +87,7 @@ services:
     volumes:
       - ./mysql/data:/var/lib/mysql
     environment:
-      - TZ=Asia/Shanghai
+      - TZ=${TZ:-UTC}
       - MYSQL_ROOT_PASSWORD=123456
       - MYSQL_DATABASE=xiaozhi_esp32_server
       - MYSQL_INITDB_ARGS="--character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_ci"
