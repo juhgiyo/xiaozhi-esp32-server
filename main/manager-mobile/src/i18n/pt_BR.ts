@@ -117,6 +117,7 @@ export default {
   'agent.asr': 'Reconhecimento de Fala',
   'agent.llm': 'Modelo de Linguagem Principal',
   'agent.slm': 'Modelo de pequenos parâmetros',
+  'agent.slmDefault': 'Igual ao modelo principal',
   'agent.vllm': 'Modelo de Linguagem Visual',
   'agent.intent': 'Reconhecimento de Intenção',
   'agent.memory': 'Memória',

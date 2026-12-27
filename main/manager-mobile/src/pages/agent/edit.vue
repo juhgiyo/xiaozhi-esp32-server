@@ -466,7 +466,9 @@ function updateDisplayNames() {
   displayNames.value.vad = getModelDisplayName('VAD', formData.value.vadModelId)
   displayNames.value.asr = getModelDisplayName('ASR', formData.value.asrModelId)
   displayNames.value.llm = getModelDisplayName('LLM', formData.value.llmModelId)
-  displayNames.value.slm = getModelDisplayName('LLM', formData.value.slmModelId)
+  displayNames.value.slm = formData.value.slmModelId
+    ? getModelDisplayName('LLM', formData.value.slmModelId)
+    : t('agent.slmDefault')
   displayNames.value.vllm = getModelDisplayName('VLLM', formData.value.vllmModelId)
   displayNames.value.intent = getModelDisplayName('Intent', formData.value.intentModelId)
   displayNames.value.memory = getModelDisplayName('Memory', formData.value.memModelId)

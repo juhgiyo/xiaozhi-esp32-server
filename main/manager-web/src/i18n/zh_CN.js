@@ -844,6 +844,7 @@ export default {
   'roleConfig.asr': '语音识别(ASR)',
   'roleConfig.llm': '主语言模型(LLM)',
   'roleConfig.slm': '小参数模型(SLM)',
+  'roleConfig.slmDefault': '与主模型相同',
   'roleConfig.vllm': '视觉大模型(VLLM)',
   'roleConfig.intent': '意图识别(Intent)',
   'roleConfig.memoryHis': '记忆',

@@ -13,7 +13,12 @@ from typing import Dict, Any, TYPE_CHECKING
 if TYPE_CHECKING:
     from core.connection import ConnectionHandler
 from config.logger import setup_logging
-from core.utils.util import get_output_language, is_auto_language
+from core.utils.util import (
+    get_location_setting,
+    get_output_language,
+    is_auto_language,
+    is_openai_api,
+)
 from jinja2 import Template
 
 TAG = __name__
@@ -130,14 +135,24 @@ class PromptManager:
             get_current_lunar_date,
         )
 
-        today_date = get_current_date()
-        today_weekday = get_current_weekday()
-        lunar_date = get_current_lunar_date() + "\n"
+        timezone = get_location_setting(self.config, "timezone")
+        today_date = get_current_date(timezone)
+        today_weekday = get_current_weekday(timezone)
+        lunar_date = get_current_lunar_date(timezone) + "\n"
 
         return today_date, today_weekday, lunar_date
 
     def _get_location_info(self, client_ip: str) -> str:
         """Get the location information"""
+        # The configured city always wins. OpenAI agents without one have no location:
+        # the lookup would send the IP address of the device to a third party
+        city = get_location_setting(self.config, "city")
+        if city or is_openai_api(self.config):
+            return city
+
+        if not client_ip:
+            return ""
+
         try:
             # Try the cache first
             cached_location = self.cache_manager.get(self.CacheType.LOCATION, client_ip)
@@ -211,8 +226,7 @@ class PromptManager:
         try:
             local_address = ""
             if (
-                client_ip
-                and self.base_prompt_template
+                self.base_prompt_template
                 and (
                     "local_address" in self.base_prompt_template
                     or "weather_info" in self.base_prompt_template
@@ -225,6 +239,7 @@ class PromptManager:
                 self.base_prompt_template
                 and "weather_info" in self.base_prompt_template
                 and local_address
+                and not is_openai_api(self.config)
             ):
                 # Get the weather information (from the global cache)
                 self._get_weather_info(conn, local_address)
@@ -255,9 +270,12 @@ class PromptManager:
         # to the device prompt, or an outdated prompt would be used
         emoji_enabled = kwargs.get("emoji_enabled", True)
         language = get_output_language(self.config)
+        city = get_location_setting(self.config, "city")
+        use_openai = is_openai_api(self.config)
         prompt_hash = hashlib.md5(user_prompt.encode("utf-8")).hexdigest()[:8]
         enhanced_cache_key = (
             f"enhanced_prompt:{device_id}:{emoji_enabled}:{language}:{prompt_hash}"
+            f":{city}:{use_openai}"
         )
         cached_prompt = self.cache_manager.get(
             self.CacheType.DEVICE_PROMPT, enhanced_cache_key
@@ -270,14 +288,15 @@ class PromptManager:
             today_date, today_weekday, lunar_date = self._get_current_time_info()
 
             # Get the cached context information
-            local_address = ""
+            local_address = city
             weather_info = ""
 
-            if client_ip:
-                # Get the location information (from the global cache)
-                local_address = (
-                    self.cache_manager.get(self.CacheType.LOCATION, client_ip) or ""
-                )
+            if not use_openai:
+                if client_ip and not local_address:
+                    # Get the location information (from the global cache)
+                    local_address = (
+                        self.cache_manager.get(self.CacheType.LOCATION, client_ip) or ""
+                    )
 
                 # Get the weather information (from the global cache)
                 if local_address:

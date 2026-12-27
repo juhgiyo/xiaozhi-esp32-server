@@ -9,7 +9,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Consumer;
-import java.util.regex.Pattern;
 
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.core.io.AbstractResource;
@@ -24,6 +23,7 @@ import lombok.extern.slf4j.Slf4j;
 import xiaozhi.common.exception.ErrorCode;
 import xiaozhi.common.exception.RenException;
 import xiaozhi.common.page.PageData;
+import xiaozhi.common.utils.PlaceholderUtils;
 import xiaozhi.modules.knowledge.dto.KnowledgeFilesDTO;
 import xiaozhi.modules.knowledge.dto.dataset.DatasetDTO;
 import xiaozhi.modules.knowledge.dto.document.ChunkDTO;
@@ -44,7 +44,6 @@ import xiaozhi.modules.knowledge.rag.RAGFlowClient;
 public class RAGFlowAdapter extends KnowledgeBaseAdapter {
 
     private static final String ADAPTER_TYPE = "ragflow";
-    private static final Pattern ENGLISH_PLACEHOLDER = Pattern.compile("(?<![A-Za-z0-9])your-");
 
     private Map<String, Object> config;
     private ObjectMapper objectMapper;
@@ -99,7 +98,7 @@ public class RAGFlowAdapter extends KnowledgeBaseAdapter {
             throw new RenException(ErrorCode.RAG_API_ERROR_API_KEY_NULL);
         }
 
-        if (isPlaceholder(apiKey)) {
+        if (PlaceholderUtils.isPlaceholder(apiKey)) {
             throw new RenException(ErrorCode.RAG_API_ERROR_API_KEY_INVALID);
         }
 
@@ -108,14 +107,6 @@ public class RAGFlowAdapter extends KnowledgeBaseAdapter {
         }
 
         return true;
-    }
-
-    /**
-     * Returns true if the value is still example text, such as "your-api-key".
-     * Existing configurations may contain the older Chinese placeholders ("你的api_key").
-     */
-    static boolean isPlaceholder(String value) {
-        return value.contains("你") || ENGLISH_PLACEHOLDER.matcher(value).find();
     }
 
     /**

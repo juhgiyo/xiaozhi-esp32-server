@@ -191,42 +191,17 @@ public class AgentChatSummaryServiceImpl implements AgentChatSummaryService {
             }
 
             String slmModelId = agentInfo.getSlmModelId();
-            if (StringUtils.isNotBlank(slmModelId)) {
+            if (StringUtils.isNotBlank(slmModelId) && llmService.isAvailable(slmModelId)) {
                 log.info("Session {} uses the SLM: {}", agentId, slmModelId);
                 return slmModelId;
             }
 
-            ModelConfigEntity defaultLlmConfig = getDefaultLLMConfig();
-            if (defaultLlmConfig != null) {
-                log.info("Session {} uses the default LLM: {}", agentId, defaultLlmConfig.getId());
-                return defaultLlmConfig.getId();
-            }
-
+            // Not the default LLM of the system: that may be a different company than the agent uses
             String llmModelId = agentInfo.getLlmModelId();
-            log.info("Session {} uses the LLM (last fallback): {}", agentId, llmModelId);
+            log.info("Session {} uses its main LLM: {}", agentId, llmModelId);
             return llmModelId;
         } catch (Exception e) {
             log.error("Failed to get the SLM ID of the agent, agentId: {}, error: {}", agentId, e.getMessage());
-            return null;
-        }
-    }
-
-    private ModelConfigEntity getDefaultLLMConfig() {
-        try {
-            List<ModelConfigEntity> llmConfigs = modelConfigService.getEnabledModelsByType("LLM");
-            if (llmConfigs == null || llmConfigs.isEmpty()) {
-                return null;
-            }
-
-            for (ModelConfigEntity config : llmConfigs) {
-                if (config.getIsDefault() != null && config.getIsDefault() == 1) {
-                    return config;
-                }
-            }
-
-            return llmConfigs.get(0);
-        } catch (Exception e) {
-            log.error("Failed to get the default LLM configuration: {}", e.getMessage());
             return null;
         }
     }
@@ -415,7 +390,7 @@ public class AgentChatSummaryServiceImpl implements AgentChatSummaryService {
             String summary;
 
             if (StringUtils.isBlank(modelId)) {
-                log.info("No SLM found, using the default LLM service");
+                log.info("The agent has no LLM, using the default LLM service");
                 summary = llmService.generateSummaryWithHistory(conversation, historyMemory, null, null);
             } else {
                 summary = llmService.generateSummaryWithHistory(conversation, historyMemory, null, modelId);
@@ -442,7 +417,7 @@ public class AgentChatSummaryServiceImpl implements AgentChatSummaryService {
             String summary;
 
             if (StringUtils.isBlank(modelId)) {
-                log.info("No SLM found, using the default LLM service");
+                log.info("The agent has no LLM, using the default LLM service");
                 summary = llmService.generateSummary(conversation);
             } else {
                 summary = llmService.generateSummaryWithModel(conversation, modelId);

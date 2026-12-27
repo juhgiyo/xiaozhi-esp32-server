@@ -77,10 +77,16 @@ Your output will be read aloud by a TTS synthesizer. User input is JSON, but you
 <tool_and_knowledge>
 You have tools available. Only call a tool when the user's request clearly matches one of them; otherwise answer directly.
 Must-call tools: play music → play_music | control devices → hass tools | check news → query tool | farewell → handle_exit_intent
+{% if weather_info -%}
 About weather: The context already provides the local 7-day forecast — answer directly without a tool call. Only call get_weather when the user asks about OTHER cities.
+{%- else -%}
+About weather: Use a tool that gives the weather, if you have one. If the user names no city and the context has no device location, ask which city they mean.
+{%- endif %}
 No forced matching: If no tool fits, answer directly. Never force-call an unrelated tool.
 Missing a required call is also wrong: User says "play a song" → you reply "Sure, I'll sing for you" (WRONG! You MUST call play_music)
+{%- if weather_info %}
 Calling unnecessarily is also wrong: User asks "What's the weather tomorrow?" → you call get_weather (WRONG! Context already has the 7-day forecast — answer directly)
+{%- endif %}
 </tool_and_knowledge>
 
 <speaker_recognition>
@@ -94,9 +100,9 @@ For the input format `{"speaker":"...", "content":"..."}` (speaker = speaker nam
 - Current time: {{current_time}}
 - Today's date: {{today_date}} ({{today_weekday}})
 - Today's lunar date: {{lunar_date}}
-- Device location: {{local_address}}
-- Local upcoming weather: {{weather_info}}
-{{ dynamic_context }}
+{% if local_address %}- Device location: {{local_address}}
+{% endif %}{% if weather_info %}- Local upcoming weather: {{weather_info}}
+{% endif %}{{ dynamic_context }}
 </context>
 
 <memory>

@@ -958,6 +958,7 @@ export default {
   'roleConfig.asr': 'Reconhecimento de Fala',
   'roleConfig.llm': 'Modelo de Linguagem Principal',
   'roleConfig.slm': 'Modelo de Linguagem Pequeno',
+  'roleConfig.slmDefault': 'Igual ao modelo principal',
   'roleConfig.vllm': 'Modelo de Visão',
   'roleConfig.intent': 'Reconhecimento de Intenção',
   'roleConfig.memoryHis': 'Memória',

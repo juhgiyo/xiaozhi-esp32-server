@@ -5,7 +5,7 @@ import httpx
 from bs4 import BeautifulSoup
 from config.logger import setup_logging
 from plugins_func.register import register_function, ToolType, ActionResponse, Action
-from core.utils.util import get_ip_info
+from core.utils.util import get_ip_info, get_location_setting, is_openai_api
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
@@ -529,8 +529,11 @@ async def get_weather(conn: "ConnectionHandler", location: str = None, lang: str
 
     # Prefer the location given by the user
     if not location:
-        # Look up the city from the client's IP
-        if client_ip:
+        location = get_location_setting(conn.config, "city")
+    if not location:
+        # Look up the city from the client's IP, except for OpenAI agents: the lookup sends
+        # the IP address to a third party
+        if client_ip and not is_openai_api(conn.config):
             # Try the cached city of this IP first
             cached_ip_info = cache_manager.get(CacheType.IP_INFO, client_ip)
             if cached_ip_info:

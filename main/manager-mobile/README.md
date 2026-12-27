@@ -38,7 +38,7 @@ Key variables (partial list):
 - VITE_UNI_APPID: uni-app appid (App)
 - VITE_WX_APPID: WeChat Mini Program appid (mp-weixin)
 - VITE_FALLBACK_LOCALE: Default language, such as `zh-Hans`
-- VITE_SERVER_BASEURL: Base address of the server (baseURL for HTTP requests)
+- VITE_SERVER_BASEURL: Base address of the server (baseURL for HTTP requests), ending with `/xiaozhi`. Empty by default: the app then asks for the address before login
 - VITE_DELETE_CONSOLE: Whether to remove console calls when building (`true`/`false`)
 - VITE_SHOW_SOURCEMAP: Whether to generate a sourcemap (off by default)
 - VITE_LOGIN_URL: Path of the login page to redirect to when not logged in (used by the route interceptor)
@@ -68,7 +68,7 @@ Notes:
    - `VITE_WX_APPID`: Register a mini program on the [WeChat Official Accounts platform](https://mp.weixin.qq.com/) to get an AppID
 
 2. **Server address**
-   - `VITE_SERVER_BASEURL`: Change to your actual server address
+   - `VITE_SERVER_BASEURL`: Your server address, so that users do not have to enter it. If it is empty, the app opens its settings page before login. It also applies to WeChat Mini Program builds
 
 3. **App information**
    - `VITE_APP_TITLE`: Change to your app name

@@ -19,6 +19,7 @@ import cn.hutool.json.JSONArray;
 import cn.hutool.json.JSONObject;
 import cn.hutool.json.JSONUtil;
 import lombok.extern.slf4j.Slf4j;
+import xiaozhi.common.utils.PlaceholderUtils;
 import xiaozhi.modules.llm.service.LLMService;
 import xiaozhi.modules.model.entity.ModelConfigEntity;
 import xiaozhi.modules.model.service.ModelConfigService;
@@ -46,6 +47,13 @@ public class OpenAIStyleLLMServiceImpl implements LLMService {
     private ModelConfigService modelConfigService;
 
     private final RestTemplate restTemplate = new RestTemplate();
+
+    /**
+     * Without a real API key, no request may be sent: it would fail, but the service would still get the conversation
+     */
+    private static boolean hasApiKey(String apiKey) {
+        return StringUtils.isNotBlank(apiKey) && !PlaceholderUtils.isPlaceholder(apiKey);
+    }
 
     /**
      * Turn off thinking mode depending on the domain
@@ -128,7 +136,7 @@ public class OpenAIStyleLLMServiceImpl implements LLMService {
 
     @Override
     public String generateSummary(String conversation, String promptTemplate, String modelId) {
-        if (!isAvailable()) {
+        if (!isAvailable(modelId)) {
             log.warn("The LLM service is not available, so no summary can be generated");
             return SUMMARY_SERVICE_UNAVAILABLE;
         }
@@ -164,8 +172,8 @@ public class OpenAIStyleLLMServiceImpl implements LLMService {
             Double temperature = configJson.getDouble("temperature");
             Integer maxTokens = configJson.getInt("max_tokens");
 
-            if (StringUtils.isBlank(baseUrl) || StringUtils.isBlank(apiKey)) {
-                log.error("The LLM configuration is incomplete, baseUrl or apiKey is empty");
+            if (StringUtils.isBlank(baseUrl) || !hasApiKey(apiKey)) {
+                log.error("The LLM configuration is incomplete, baseUrl or apiKey is not set");
                 return SUMMARY_CONFIG_INCOMPLETE;
             }
 
@@ -233,7 +241,7 @@ public class OpenAIStyleLLMServiceImpl implements LLMService {
     @Override
     public String generateSummaryWithHistory(String conversation, String historyMemory, String promptTemplate,
             String modelId) {
-        if (!isAvailable()) {
+        if (!isAvailable(modelId)) {
             log.warn("The LLM service is not available, so no summary can be generated");
             return SUMMARY_SERVICE_UNAVAILABLE;
         }
@@ -265,8 +273,8 @@ public class OpenAIStyleLLMServiceImpl implements LLMService {
                 }
             }
 
-            if (StringUtils.isBlank(baseUrl) || StringUtils.isBlank(apiKey)) {
-                log.error("The LLM configuration is incomplete, baseUrl or apiKey is empty");
+            if (StringUtils.isBlank(baseUrl) || !hasApiKey(apiKey)) {
+                log.error("The LLM configuration is incomplete, baseUrl or apiKey is not set");
                 return SUMMARY_CONFIG_INCOMPLETE;
             }
 
@@ -342,7 +350,7 @@ public class OpenAIStyleLLMServiceImpl implements LLMService {
             // Ollama needs no authentication, so api_key is not required
             boolean ollama = "ollama".equalsIgnoreCase(configJson.getStr("type"));
             return baseUrl != null && !baseUrl.trim().isEmpty() &&
-                    (ollama || (apiKey != null && !apiKey.trim().isEmpty()));
+                    (ollama || hasApiKey(apiKey));
         } catch (Exception e) {
             log.error("Error while checking whether the LLM service is available:", e);
             return false;
@@ -370,7 +378,7 @@ public class OpenAIStyleLLMServiceImpl implements LLMService {
             // Ollama needs no authentication, so api_key is not required
             boolean ollama = "ollama".equalsIgnoreCase(configJson.getStr("type"));
             return baseUrl != null && !baseUrl.trim().isEmpty() &&
-                    (ollama || (apiKey != null && !apiKey.trim().isEmpty()));
+                    (ollama || hasApiKey(apiKey));
         } catch (Exception e) {
             log.error("Error while checking whether the LLM service is available, modelId: {}", modelId, e);
             return false;
@@ -404,7 +412,7 @@ public class OpenAIStyleLLMServiceImpl implements LLMService {
 
     @Override
     public String generateTitle(String conversation, String modelId) {
-        if (!isAvailable()) {
+        if (!isAvailable(modelId)) {
             log.warn("The LLM service is not available, so no title can be generated");
             return null;
         }
@@ -435,8 +443,8 @@ public class OpenAIStyleLLMServiceImpl implements LLMService {
                 }
             }
 
-            if (StringUtils.isBlank(baseUrl) || StringUtils.isBlank(apiKey)) {
-                log.error("The LLM configuration is incomplete, baseUrl or apiKey is empty");
+            if (StringUtils.isBlank(baseUrl) || !hasApiKey(apiKey)) {
+                log.error("The LLM configuration is incomplete, baseUrl or apiKey is not set");
                 return null;
             }
 

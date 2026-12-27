@@ -844,6 +844,7 @@ export default {
   'roleConfig.asr': 'Speech Recognition',
   'roleConfig.llm': 'Main Language Model',
   'roleConfig.slm': 'Small Language Model',
+  'roleConfig.slmDefault': 'Same as the main model',
   'roleConfig.vllm': 'Vision Model',
   'roleConfig.tts': 'Text-to-Speech',
   'roleConfig.memoryHis': 'Memory',

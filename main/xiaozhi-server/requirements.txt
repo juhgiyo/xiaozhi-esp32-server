@@ -42,3 +42,4 @@ psutil==7.2.2
 portalocker==3.2.0  # Stay on 3.x: 4.x conflicts with the portalocker<4.0 constraint of qdrant-client<1.20 (upstream PR #3360)
 Jinja2==3.1.6
 vosk==0.3.45
+tzdata==2025.2  # Time zone names on systems without them, such as Windows

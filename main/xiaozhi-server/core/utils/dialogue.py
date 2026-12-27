@@ -3,6 +3,7 @@ import re
 from typing import List, Dict
 from datetime import datetime
 
+from core.utils.current_time import get_current_time
 from core.utils.voiceprint_provider import UNKNOWN_SPEAKER_NAME
 
 
@@ -25,8 +26,9 @@ class Message:
 
 
 class Dialogue:
-    def __init__(self):
+    def __init__(self, timezone: str = ""):
         self.dialogue: List[Message] = []
+        self.timezone = timezone
         # Get the current time
         self.current_time = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
 
@@ -111,7 +113,7 @@ class Dialogue:
 
             # Replace the time placeholder
             full_prompt = full_prompt.replace(
-                "{{current_time}}", datetime.now().strftime("%H:%M")
+                "{{current_time}}", get_current_time(self.timezone)
             )
 
             # Fill in the memory

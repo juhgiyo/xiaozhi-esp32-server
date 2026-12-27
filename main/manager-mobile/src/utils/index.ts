@@ -1,7 +1,6 @@
 import smCrypto from 'sm-crypto'
 import { pages, subPackages } from '@/pages.json'
 
-import { isMpWeixin } from './platform'
 import { ensureSecureRandomReady } from './secure-random'
 
 /**
@@ -143,75 +142,18 @@ export const getNeedLoginPages = (): string[] => getAllPages('needLogin').map(pa
 export const needLoginPages: string[] = getAllPages('needLogin').map(page => page.path)
 
 /**
- * Choose the baseUrl for the current environment of the WeChat mini program
+ * Get the server address: the one set on the settings page, or else VITE_SERVER_BASEURL.
+ * Empty if neither is set. There is no default, so that logins never go to a server the user did not choose
  */
-export function getEnvBaseUrl() {
-  // If the user has set an override address, return it first
-  const override = getServerBaseUrlOverride()
-  if (override)
-    return override
-
-  // Base address of the requests (from env by default)
-  let baseUrl = import.meta.env.VITE_SERVER_BASEURL
-
-  // # If you need separate upload addresses for develop, trial, and release in WeChat mini programs, see the code below.
-  const VITE_SERVER_BASEURL__WEIXIN_DEVELOP = 'https://ukw0y1.laf.run'
-  const VITE_SERVER_BASEURL__WEIXIN_TRIAL = 'https://ukw0y1.laf.run'
-  const VITE_SERVER_BASEURL__WEIXIN_RELEASE = 'https://ukw0y1.laf.run'
-
-  // Environments of WeChat mini programs
-  if (isMpWeixin) {
-    const {
-      miniProgram: { envVersion },
-    } = uni.getAccountInfoSync()
-
-    switch (envVersion) {
-      case 'develop':
-        baseUrl = VITE_SERVER_BASEURL__WEIXIN_DEVELOP || baseUrl
-        break
-      case 'trial':
-        baseUrl = VITE_SERVER_BASEURL__WEIXIN_TRIAL || baseUrl
-        break
-      case 'release':
-        baseUrl = VITE_SERVER_BASEURL__WEIXIN_RELEASE || baseUrl
-        break
-    }
-  }
-
-  return baseUrl
+export function getEnvBaseUrl(): string {
+  return getServerBaseUrlOverride() || import.meta.env.VITE_SERVER_BASEURL || ''
 }
 
 /**
- * Choose the UPLOAD_BASEURL for the current environment of the WeChat mini program
+ * Get the UPLOAD_BASEURL
  */
-export function getEnvBaseUploadUrl() {
-  // Base address of the requests
-  let baseUploadUrl = import.meta.env.VITE_UPLOAD_BASEURL
-
-  const VITE_UPLOAD_BASEURL__WEIXIN_DEVELOP = 'https://ukw0y1.laf.run/upload'
-  const VITE_UPLOAD_BASEURL__WEIXIN_TRIAL = 'https://ukw0y1.laf.run/upload'
-  const VITE_UPLOAD_BASEURL__WEIXIN_RELEASE = 'https://ukw0y1.laf.run/upload'
-
-  // Environments of WeChat mini programs
-  if (isMpWeixin) {
-    const {
-      miniProgram: { envVersion },
-    } = uni.getAccountInfoSync()
-
-    switch (envVersion) {
-      case 'develop':
-        baseUploadUrl = VITE_UPLOAD_BASEURL__WEIXIN_DEVELOP || baseUploadUrl
-        break
-      case 'trial':
-        baseUploadUrl = VITE_UPLOAD_BASEURL__WEIXIN_TRIAL || baseUploadUrl
-        break
-      case 'release':
-        baseUploadUrl = VITE_UPLOAD_BASEURL__WEIXIN_RELEASE || baseUploadUrl
-        break
-    }
-  }
-
-  return baseUploadUrl
+export function getEnvBaseUploadUrl(): string {
+  return import.meta.env.VITE_UPLOAD_BASEURL
 }
 
 /**

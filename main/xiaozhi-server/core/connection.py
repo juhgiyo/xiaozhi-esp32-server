@@ -20,6 +20,7 @@ from core.utils.util import (
     check_vad_update,
     check_asr_update,
     filter_sensitive_info,
+    get_location_setting,
     SYSTEM_NOTICE,
 )
 from typing import Dict, Any
@@ -183,7 +184,7 @@ class ConnectionHandler:
         self.system_introduced_speakers = set()  # Speakers whose identity is already in the system prompt, so it appears only in the first turn
 
         # LLM variables
-        self.dialogue = Dialogue()
+        self.dialogue = Dialogue(get_location_setting(self.config, "timezone"))
 
         # TTS variables
         self.sentence_id = None

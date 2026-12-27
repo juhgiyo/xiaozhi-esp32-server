@@ -12,6 +12,7 @@ from plugins_func.register import Action, ActionResponse
 from core.handle.sendAudioHandle import send_stt_message
 from core.handle.reportHandle import enqueue_tool_report
 from core.utils.util import (
+    get_location_setting,
     get_output_language,
     matches_phrase,
     remove_punctuation_and_length,
@@ -110,7 +111,9 @@ async def process_intent_result(
                     from core.utils.current_time import get_current_time_info
 
                     current_time, today_date, today_weekday, lunar_date = (
-                        get_current_time_info()
+                        get_current_time_info(
+                            get_location_setting(conn.config, "timezone")
+                        )
                     )
 
                     # Build the basic prompt with context

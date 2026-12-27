@@ -41,6 +41,15 @@ server:
   mqtt_signature_key: null
   # UDP gateway settings
   udp_gateway: null
+# Where the devices are. Both settings are optional
+location:
+  # City, such as "Seoul, South Korea". Used for questions about the weather and nearby places
+  # If it is empty and the LLM is OpenAI, the assistant does not know the location. With other LLMs,
+  # the server looks up the city by sending the device's IP address to whois.pconline.com.cn
+  city: ""
+  # Time zone name, such as Asia/Seoul. If it is empty, the time zone of the server is used
+  # The clock on the device uses server.timezone_offset
+  timezone: ""
 log:
   # Console log format: time, level, tag, message
   log_format: "<green>{time:YYMMDD HH:mm:ss}</green>[{version}_{selected_module}][<light-blue>{extra[tag]}</light-blue>]-<level>{level}</level>-<light-green>{message}</light-green>"

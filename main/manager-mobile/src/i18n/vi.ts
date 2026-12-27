@@ -117,6 +117,7 @@ export default {
   'agent.asr': 'Nhận dạng giọng nói',
   'agent.llm': 'Mô hình ngôn ngữ chính',
   'agent.slm': 'Mô hình tham số nhỏ',
+  'agent.slmDefault': 'Giống mô hình chính',
   'agent.vllm': 'Mô hình ngôn ngữ thị giác',
   'agent.intent': 'Nhận dạng ý định',
   'agent.memory': 'Bộ nhớ',
