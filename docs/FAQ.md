@@ -140,7 +140,7 @@ With the default setup and your own server:
 - **Microsoft** (USA) receives the text of each reply, to turn it into speech (Edge TTS).
 - **Speech recognition** runs on your server, so recordings of your voice are not sent to anyone.
 
-If you choose Gemini, **Google** (USA) receives the conversation instead of OpenAI. Without billing, Google may read it and use it to improve its products. [Google's terms](https://ai.google.dev/gemini-api/terms) do not allow the Gemini API in services that people under 18 are likely to use.
+If you choose Gemini, **Google** (USA) receives the conversation instead of OpenAI. Without billing, Google may read it and use it to improve its products. [Google's terms](https://ai.google.dev/gemini-api/terms) do not allow the Gemini API in services that people under 18 are likely to use. Without billing, `gemini-3.5-flash-lite` also stops at 15 requests per minute (December 2026). A question that uses a function takes two.
 
 Many other services you can choose are run by Chinese companies, for example Alibaba, Volcano Engine (ByteDance), iFLYTEK, Zhipu, DeepSeek, and all services in the streaming column of question 5. An agent that uses one of them sends its data there. Agents on an LLM other than OpenAI or Gemini also use the IP address lookup, weather, and news services in China, unless you set a city (question 13) and remove those plugins from the agent.
 

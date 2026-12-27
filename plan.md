@@ -70,7 +70,7 @@ One PR per task. Confirm that a task has landed before starting the next.
   - The Docker setup builds the images from this repository instead of downloading those of upstream, which do not contain this fork's changes
   - `docker-setup.sh` sets up and starts everything with one command, on macOS and Linux. No Chinese mirrors, and the time zone of the computer instead of Shanghai
 
-- [ ] **11. Fix the Gemini support** (#25). Blocked by: 10
+- [x] **11. Fix the Gemini support** (#25). Blocked by: 10
   - Google's current library and `gemini-3.5-flash-lite`, because `gemini-2.0-flash` was shut down
   - Function calls work, including several at once. The console creates titles and summaries with Gemini. Gemini is available for image questions
   - With Gemini, no IP lookup and no weather, news, or web search plugins, as with OpenAI. Gemini has no replacement for them: the terms of Google Search require a screen that shows its suggestions
