@@ -14,14 +14,13 @@ The test scripts import `yaml`, `aiohttp`, and `tabulate`, and will not start if
 For example:
 ```
 LLM:
-  ChatGLMLLM:
+  OpenAILLM:
     # LLM API type
     type: openai
-    # glm-4-flash is free, but you still need to register and enter an api_key
-    # You can find your api key here: https://bigmodel.cn/usercenter/proj-mgmt/apikeys
-    model_name: glm-4-flash
-    url: https://open.bigmodel.cn/api/paas/v4/
-    api_key: your-chat-glm-web-key
+    # Get your API key here: https://platform.openai.com/api-keys
+    model_name: gpt-5.4-mini
+    base_url: https://api.openai.com/v1
+    api_key: your-openai-api-key
 
 TTS:
   EdgeTTS:
@@ -30,13 +29,13 @@ TTS:
     voice: en-US-AvaMultilingualNeural
 
 VLLM:
-  ChatGLMVLLM:
+  OpenAIVLLM:
     # Vision model API type
     type: openai
-    # glm-4v-flash is Zhipu's vision model. Apply for an api_key on the Zhipu platform
-    model_name: glm-4v-flash
-    url: https://open.bigmodel.cn/api/paas/v4/
-    api_key: your-api-key
+    # Use the same API key as for OpenAILLM
+    model_name: gpt-5.4-mini
+    base_url: https://api.openai.com/v1
+    api_key: your-openai-api-key
 
 ASR:
   FunASR:

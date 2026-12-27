@@ -32,14 +32,14 @@ Solution: There are currently two ways to solve this. Choose one:
 
 ### 5. How can I make Xiaozhi respond faster? ⚡
 
-The default configuration is a low-cost setup. We recommend that beginners start with the default free models to get it running first, and then work on making it fast.  
+The default configuration needs only an OpenAI API key, which is paid by use. We recommend that beginners get it running with the defaults first, and then work on making it fast.  
 To improve response speed, try replacing individual components. Since version `0.5.2`, the project supports streaming configuration, which responds about `2.5 seconds` faster than earlier versions and significantly improves the user experience.
 
-| Module | Entry-level free setup | Streaming configuration |
+| Module | Default setup | Streaming configuration |
 |:---:|:---:|:---:|
 | ASR (speech recognition) | FunASR (local) | 👍XunfeiStreamASR (iFLYTEK streaming) |
-| LLM (large language model) | glm-4-flash (Zhipu) | 👍qwen-flash (Alibaba Bailian) |
-| VLLM (vision model) | glm-4v-flash (Zhipu) | 👍qwen3.5-flash (Alibaba Bailian) |
+| LLM (large language model) | gpt-5.4-mini (OpenAI) | 👍qwen-flash (Alibaba Bailian) |
+| VLLM (vision model) | gpt-5.4-mini (OpenAI) | 👍qwen3.5-flash (Alibaba Bailian) |
 | TTS (speech synthesis) | EdgeTTS (Microsoft) | 👍HuoshanDoubleStreamTTS (Volcano streaming) |
 | Intent (intent recognition) | function_call (function calling) | function_call (function calling) |
 | Memory | mem_local_short (local short-term memory) | mem_local_short (local short-term memory) |
@@ -132,6 +132,18 @@ If the LLM of the agent is OpenAI itself (base URL `https://api.openai.com/v1`),
 - **Model**: choose one that supports web search in the Responses API. If the model rejects it, Xiaozhi answers without searching and the server log says so.
 - **Turn it off**: open `Models` → `Large Language Model` in the console, edit the OpenAI model, and enter `false` for `OpenAI web search`. In `data/.config.yaml`, set `web_search: false` in the settings of the LLM. The agent then uses its plugins.
 
-### 15. For more questions, contact us 💬
+### 15. Which companies receive my data? 🔐
+
+With the default setup and your own server:
+
+- **OpenAI** (USA) receives the conversation as text, web searches, and photos if the device has a camera.
+- **Microsoft** (USA) receives the text of each reply, to turn it into speech (Edge TTS).
+- **Speech recognition** runs on your server, so recordings of your voice are not sent to anyone.
+
+Many other services you can choose are run by Chinese companies, for example Alibaba, Volcano Engine (ByteDance), iFLYTEK, Zhipu, DeepSeek, and all services in the streaming column of question 5. An agent that uses one of them sends its data there. Agents on an LLM other than OpenAI also use the IP address lookup, weather, and news services in China, unless you set a city (question 13) and remove those plugins from the agent.
+
+The standard Xiaozhi firmware connects to `api.tenclass.net`, a server of the Chinese company behind the original Xiaozhi, until you set the OTA address of your own server. See the [firmware setting guide](./firmware-setting.md).
+
+### 16. For more questions, contact us 💬
 
 You can submit your question in [issues](https://github.com/xinnan-tech/xiaozhi-esp32-server/issues).

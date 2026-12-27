@@ -188,17 +188,17 @@ Công cụ kiểm tra dịch vụ: https://2662r3426b.vicp.fun/test/
 > [!Note]
 > Dự án này cung cấp hai phương án cấu hình:
 >
-> 1. Cấu hình `Miễn phí hoàn toàn cho người mới`: Phù hợp với sử dụng gia đình cá nhân, tất cả các thành phần đều sử dụng phương án miễn phí, không cần thanh toán thêm.
+> 1. `Cấu hình mặc định`: Phù hợp với sử dụng gia đình cá nhân. Chỉ cần một khóa API của OpenAI, trả phí theo mức sử dụng. Tất cả các thành phần khác đều miễn phí.
 >
 > 2. `Cấu hình streaming`: Phù hợp với demo, đào tạo, hơn 2 đồng thời, v.v., sử dụng công nghệ xử lý streaming, tốc độ phản hồi nhanh hơn, trải nghiệm tốt hơn.
 >
 > Từ phiên bản `0.5.2`, dự án hỗ trợ cấu hình streaming, so với các phiên bản trước đó, tốc độ phản hồi cải thiện khoảng `2.5 giây`, cải thiện đáng kể trải nghiệm người dùng.
 
-| Tên module | Cài đặt miễn phí cho người mới | Cấu hình streaming |
+| Tên module | Cấu hình mặc định | Cấu hình streaming |
 |:---:|:---:|:---:|
 | ASR(Nhận dạng giọng nói) | FunASR(Local) | 👍XunfeiStreamASR(Xunfei Streaming) |
-| LLM(Mô hình lớn) | glm-4-flash(Zhipu) | 👍qwen-flash(Alibaba Bailian) |
-| VLLM(Mô hình lớn thị giác) | glm-4v-flash(Zhipu) | 👍qwen3.5-flash(Alibaba Bailian) |
+| LLM(Mô hình lớn) | gpt-5.4-mini (OpenAI) | 👍qwen-flash(Alibaba Bailian) |
+| VLLM(Mô hình lớn thị giác) | gpt-5.4-mini (OpenAI) | 👍qwen3.5-flash(Alibaba Bailian) |
 | TTS(Tổng hợp giọng nói) | EdgeTTS(Microsoft) | 👍HuoshanDoubleStreamTTS(Volcano Streaming) |
 | Intent(Nhận dạng ý định) | function_call(Gọi hàm) | function_call(Gọi hàm) |
 | Memory(Chức năng bộ nhớ) | mem_local_short(Bộ nhớ ngắn hạn cục bộ) | mem_local_short(Bộ nhớ ngắn hạn cục bộ) |

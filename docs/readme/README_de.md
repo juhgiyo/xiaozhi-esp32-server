@@ -185,17 +185,17 @@ Websocket-Schnittstellenadresse: wss://2662r3426b.vicp.fun/xiaozhi/v1/
 > [!Note]
 > Dieses Projekt bietet zwei Konfigurationsschemata:
 >
-> 1. `Einstiegslevel Kostenlose Einstellungen`: Geeignet für den persönlichen und privaten Gebrauch, alle Komponenten verwenden kostenlose Lösungen, keine zusätzliche Zahlung erforderlich.
+> 1. `Standardeinstellungen`: Geeignet für den persönlichen und privaten Gebrauch. Sie benötigen nur einen OpenAI-API-Schlüssel, der nach Nutzung abgerechnet wird. Alle anderen Komponenten sind kostenlos.
 >
 > 2. `Streaming-Konfiguration`: Geeignet für Demonstrationen, Schulungen, Szenarien mit mehr als 2 gleichzeitigen Benutzern usw. Verwendet Streaming-Verarbeitungstechnologie für schnellere Reaktionsgeschwindigkeit und bessere Erfahrung.
 >
 > Ab Version `0.5.2` unterstützt das Projekt Streaming-Konfiguration. Im Vergleich zu früheren Versionen ist die Reaktionsgeschwindigkeit um ca. `2,5 Sekunden` verbessert, was die Benutzererfahrung erheblich verbessert.
 
-| Modulname | Einstiegslevel Kostenlose Einstellungen | Streaming-Konfiguration |
+| Modulname | Standardeinstellungen | Streaming-Konfiguration |
 |:---:|:---:|:---:|
 | ASR (Spracherkennung) | FunASR (Lokal) | 👍XunfeiStreamASR (Xunfei-Streaming) |
-| LLM (Großes Modell) | glm-4-flash (Zhipu) | 👍qwen-flash (Alibaba Bailian) |
-| VLLM (Vision Large Model) | glm-4v-flash (Zhipu) | 👍qwen3.5-flash (Alibaba Bailian) |
+| LLM (Großes Modell) | gpt-5.4-mini (OpenAI) | 👍qwen-flash (Alibaba Bailian) |
+| VLLM (Vision Large Model) | gpt-5.4-mini (OpenAI) | 👍qwen3.5-flash (Alibaba Bailian) |
 | TTS (Sprachsynthese) | EdgeTTS (Microsoft) | 👍HuoshanDoubleStreamTTS (Volcano-Streaming) |
 | Intent (Absichtserkennung) | function_call (Funktionsaufruf) | function_call (Funktionsaufruf) |
 | Memory (Gedächtnisfunktion) | mem_local_short (Lokales Kurzzeitgedächtnis) | mem_local_short (Lokales Kurzzeitgedächtnis) |

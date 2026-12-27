@@ -1,11 +1,13 @@
 package xiaozhi.modules.llm.service.impl;
 
+import static org.hamcrest.Matchers.startsWith;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
+import static org.springframework.test.web.client.match.MockRestRequestMatchers.jsonPath;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
 
@@ -15,6 +17,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.http.MediaType;
 import org.springframework.test.util.ReflectionTestUtils;
@@ -74,6 +77,28 @@ class OpenAIStyleLLMServiceImplTest {
                 "{\"choices\":[{\"message\":{\"content\":\"Greeting\"}}]}", MediaType.APPLICATION_JSON));
 
         assertEquals("Greeting", service.generateTitle("Message 1: Hi", "llm"));
+        server.verify();
+    }
+
+    @ParameterizedTest
+    @CsvSource({ "https://api.openai.com/v1,true", "https://eu.api.openai.com/v1/,true",
+            "https://llm.example/v1,false", "https://api.openai.com.example/v1,false" })
+    void usesTheParametersThatOpenAiAccepts(String baseUrl, boolean openAi) {
+        model("llm", baseUrl, "sk-real");
+        for (int i = 0; i < 3; i++) {
+            server.expect(requestTo(startsWith(baseUrl)))
+                    .andExpect(openAi ? jsonPath("$.max_tokens").doesNotExist() : jsonPath("$.max_tokens").exists())
+                    .andExpect(openAi ? jsonPath("$.temperature").doesNotExist() : jsonPath("$.temperature").exists())
+                    .andExpect(openAi ? jsonPath("$.max_completion_tokens").isNumber()
+                            : jsonPath("$.max_completion_tokens").doesNotExist())
+                    .andExpect(openAi ? jsonPath("$.store").value(false) : jsonPath("$.store").doesNotExist())
+                    .andRespond(withSuccess("{\"choices\":[{\"message\":{\"content\":\"Text\"}}]}",
+                            MediaType.APPLICATION_JSON));
+        }
+
+        assertEquals("Text", service.generateTitle("Message 1: Hi", "llm"));
+        assertEquals("Text", service.generateSummary("Message 1: Hi", null, "llm"));
+        assertEquals("Text", service.generateSummaryWithHistory("Message 1: Hi", null, null, "llm"));
         server.verify();
     }
 }

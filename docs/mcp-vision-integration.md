@@ -18,27 +18,27 @@ If you run with Docker, check whether your `docker-compose.yml` maps port `8003`
 If you run from source, check whether your firewall allows port `8003`.
 
 ### Step 2: Choose your vision model
-Open your `data/.config.yaml` file and set `selected_module.VLLM` to a vision model. We currently support vision models with an `openai`-type interface. `ChatGLMVLLM` is one of the models compatible with `openai`.
+Open your `data/.config.yaml` file and set `selected_module.VLLM` to a vision model. We currently support vision models with an `openai`-type interface. The default is `OpenAIVLLM`.
 
 ```
 selected_module:
   VAD: ..
   ASR: ..
   LLM: ..
-  VLLM: ChatGLMVLLM
+  VLLM: OpenAIVLLM
   TTS: ..
   Memory: ..
   Intent: ..
 ```
 
-If we use `ChatGLMVLLM` as the vision model, we first need to log in to the [Zhipu AI](https://bigmodel.cn/usercenter/proj-mgmt/apikeys) website and apply for a key. If you already have a key, you can reuse it.
+`OpenAIVLLM` needs an [OpenAI API key](https://platform.openai.com/api-keys). Use the same key as for the LLM.
 
 Add this to your configuration file. If it is already there, set your api_key.
 
 ```
 VLLM:
-  ChatGLMVLLM:
-    api_key: your-api-key
+  OpenAIVLLM:
+    api_key: your-openai-api-key
 ```
 
 ### Step 3: Start the xiaozhi-server service
@@ -111,9 +111,9 @@ Open your `data/.config.yaml` file and check whether its structure matches `conf
 
 ### Step 3: Configure the vision model key
 
-First log in to the [Zhipu AI](https://bigmodel.cn/usercenter/proj-mgmt/apikeys) website and apply for a key. If you already have a key, you can reuse it.
+You need an [OpenAI API key](https://platform.openai.com/api-keys). Use the same key as for the LLM.
 
-Log in to the console, click `Models` in the top menu, and click `Visual Language Model` in the left sidebar. Find `VLLM_ChatGLMVLLM` and click the edit button. In the dialog, enter your key in the `API key` field and click save.
+Log in to the console, click `Models` in the top menu, and click `Visual Language Model` in the left sidebar. Find `OpenAI vision` and click the edit button. In the dialog, enter your key in the `API key` field and click save.
 
 After saving, go to the agent you want to test and click `Config Role`. Check whether the vision model (VLLM) field is set to the vision model you just configured, then click save.
 

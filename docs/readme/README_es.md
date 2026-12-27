@@ -185,17 +185,17 @@ Dirección de la interfaz WebSocket: wss://2662r3426b.vicp.fun/xiaozhi/v1/
 > [!Note]
 > Este proyecto ofrece dos esquemas de configuración:
 >
-> 1. `Configuración básica y totalmente gratuita`: adecuada para uso personal y doméstico. Todos los componentes usan opciones gratuitas y no hay que pagar nada más.
+> 1. `Configuración predeterminada`: adecuada para uso personal y doméstico. Solo necesita una clave de API de OpenAI, que se paga por uso. Todos los demás componentes son gratuitos.
 >
 > 2. `Configuración en streaming`: adecuada para demostraciones, formación y escenarios con más de 2 usuarios concurrentes. Usa procesamiento en streaming, responde antes y se siente mejor.
 >
 > Desde la versión `0.5.2`, el proyecto admite la configuración en streaming. Frente a las versiones anteriores, el tiempo de respuesta mejora unos `2,5 segundos` y la experiencia de uso mejora de forma notable.
 
-| Módulo | Configuración básica y totalmente gratuita | Configuración en streaming |
+| Módulo | Configuración predeterminada | Configuración en streaming |
 |:---:|:---:|:---:|
 | ASR (reconocimiento de voz) | FunASR (local) | 👍XunfeiStreamASR (iFLYTEK en streaming) |
-| LLM (modelo de lenguaje) | glm-4-flash (Zhipu) | 👍qwen-flash (Alibaba Bailian) |
-| VLLM (modelo de visión) | glm-4v-flash (Zhipu) | 👍qwen3.5-flash (Alibaba Bailian) |
+| LLM (modelo de lenguaje) | gpt-5.4-mini (OpenAI) | 👍qwen-flash (Alibaba Bailian) |
+| VLLM (modelo de visión) | gpt-5.4-mini (OpenAI) | 👍qwen3.5-flash (Alibaba Bailian) |
 | TTS (síntesis de voz) | EdgeTTS (Microsoft) | 👍HuoshanDoubleStreamTTS (Volcano en streaming) |
 | Intent (reconocimiento de intención) | function_call (llamada a funciones) | function_call (llamada a funciones) |
 | Memory (memoria) | mem_local_short (memoria local a corto plazo) | mem_local_short (memoria local a corto plazo) |

@@ -4,6 +4,7 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.regex.Pattern;
 
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -43,6 +44,10 @@ public class OpenAIStyleLLMServiceImpl implements LLMService {
         THINKING_DISABLED_DOMAINS.put("volces.com", thinkingDisabled);
     }
 
+    // Regional addresses look like eu.api.openai.com
+    private static final Pattern OPENAI_URL = Pattern.compile("^https?://([^/@]+\\.)?api\\.openai\\.com([:/]|$)",
+            Pattern.CASE_INSENSITIVE);
+
     @Autowired
     private ModelConfigService modelConfigService;
 
@@ -66,6 +71,21 @@ public class OpenAIStyleLLMServiceImpl implements LLMService {
                 break;
             }
         }
+    }
+
+    /**
+     * OpenAI's own models reject max_tokens, and some reject temperature. Compatible services still use both.
+     * OpenAI is also asked not to store the conversation
+     */
+    private static void applyOpenAiParameters(String baseUrl, Map<String, Object> requestBody) {
+        if (!OPENAI_URL.matcher(baseUrl.trim()).find()) {
+            return;
+        }
+        // Thinking counts too, so a small limit could leave nothing for the answer
+        int maxTokens = (Integer) requestBody.remove("max_tokens");
+        requestBody.put("max_completion_tokens", Math.max(maxTokens, 1000));
+        requestBody.remove("temperature");
+        requestBody.put("store", false);
     }
 
     private static final String DEFAULT_SUMMARY_PROMPT = """
@@ -195,6 +215,7 @@ public class OpenAIStyleLLMServiceImpl implements LLMService {
 
             // Turn off thinking mode
             applyThinkingDisabled(baseUrl, requestBody);
+            applyOpenAiParameters(baseUrl, requestBody);
 
             // Send the HTTP request
             HttpHeaders headers = new HttpHeaders();
@@ -297,6 +318,7 @@ public class OpenAIStyleLLMServiceImpl implements LLMService {
 
             // Turn off thinking mode
             applyThinkingDisabled(baseUrl, requestBody);
+            applyOpenAiParameters(baseUrl, requestBody);
 
             // Send the HTTP request
             HttpHeaders headers = new HttpHeaders();
@@ -463,6 +485,7 @@ public class OpenAIStyleLLMServiceImpl implements LLMService {
 
             // Turn off thinking mode
             applyThinkingDisabled(baseUrl, requestBody);
+            applyOpenAiParameters(baseUrl, requestBody);
 
             HttpHeaders headers = new HttpHeaders();
             headers.setContentType(MediaType.APPLICATION_JSON);
