@@ -14,10 +14,11 @@ if TYPE_CHECKING:
     from core.connection import ConnectionHandler
 from config.logger import setup_logging
 from core.utils.util import (
+    avoids_third_parties,
     get_location_setting,
     get_output_language,
     is_auto_language,
-    is_openai_api,
+    is_gemini_api,
     uses_openai_search,
 )
 from jinja2 import Template
@@ -145,10 +146,10 @@ class PromptManager:
 
     def _get_location_info(self, client_ip: str) -> str:
         """Get the location information"""
-        # The configured city always wins. OpenAI agents without one have no location:
-        # the lookup would send the IP address of the device to a third party
+        # The configured city always wins. OpenAI and Gemini agents without one have no
+        # location: the lookup would send the IP address of the device to a third party
         city = get_location_setting(self.config, "city")
-        if city or is_openai_api(self.config):
+        if city or avoids_third_parties(self.config):
             return city
 
         if not client_ip:
@@ -240,7 +241,7 @@ class PromptManager:
                 self.base_prompt_template
                 and "weather_info" in self.base_prompt_template
                 and local_address
-                and not is_openai_api(self.config)
+                and not avoids_third_parties(self.config)
             ):
                 # Get the weather information (from the global cache)
                 self._get_weather_info(conn, local_address)
@@ -272,12 +273,13 @@ class PromptManager:
         emoji_enabled = kwargs.get("emoji_enabled", True)
         language = get_output_language(self.config)
         city = get_location_setting(self.config, "city")
-        use_openai = is_openai_api(self.config)
+        no_lookups = avoids_third_parties(self.config)
+        no_search = is_gemini_api(self.config)
         web_search = uses_openai_search(self.config)
         prompt_hash = hashlib.md5(user_prompt.encode("utf-8")).hexdigest()[:8]
         enhanced_cache_key = (
             f"enhanced_prompt:{device_id}:{emoji_enabled}:{language}:{prompt_hash}"
-            f":{city}:{use_openai}:{web_search}"
+            f":{city}:{no_lookups}:{web_search}:{no_search}"
         )
         cached_prompt = self.cache_manager.get(
             self.CacheType.DEVICE_PROMPT, enhanced_cache_key
@@ -293,7 +295,7 @@ class PromptManager:
             local_address = city
             weather_info = ""
 
-            if not use_openai:
+            if not no_lookups:
                 if client_ip and not local_address:
                     # Get the location information (from the global cache)
                     local_address = (
@@ -320,6 +322,7 @@ class PromptManager:
                 local_address=local_address,
                 weather_info=weather_info,
                 web_search=web_search,
+                no_search=no_search,
                 emojiList=EMOJI_List,
                 device_id=device_id,
                 client_ip=client_ip,

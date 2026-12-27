@@ -1309,12 +1309,12 @@ class ConnectionHandler:
             # Inject the virtual direct_answer tool only on the first call
             # It is not injected in recursive calls (depth>0), so the model does not
             # call direct_answer again while writing a text reply and loop
-            # OpenAI does not need it. It would also hide the links that a web search
-            # adds to the reply, which must not be read aloud
+            # OpenAI and Gemini do not need it. With OpenAI, it would also hide the links
+            # that a web search adds to the reply, which must not be read aloud
             if (
                     functions is not None
                     and depth == 0
-                    and not getattr(self.llm, "uses_responses_api", False)
+                    and not getattr(self.llm, "answers_directly", False)
             ):
                 functions.append(DIRECT_ANSWER_TOOL)
 
@@ -2209,8 +2209,8 @@ class ConnectionHandler:
                 tool_calls_list[tool_index]["id"] = tool_call.id
             if tool_call.function.name:
                 tool_calls_list[tool_index]["name"] = tool_call.function.name
-            # What OpenAI thought and searched before the call. It must be sent back
-            # together with the result
+            # What OpenAI thought and searched before the call, or Gemini's signature of
+            # the call. It must be sent back together with the result
             if getattr(tool_call, "prior_items", None):
                 tool_calls_list[tool_index]["prior_items"] = tool_call.prior_items
             if tool_call.function.arguments:

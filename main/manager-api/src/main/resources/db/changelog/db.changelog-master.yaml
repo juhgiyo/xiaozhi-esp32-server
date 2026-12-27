@@ -844,3 +844,10 @@ databaseChangeLog:
         - sqlFile:
             encoding: utf8
             path: classpath:db/changelog/202612271000.sql
+  - changeSet:
+      id: 202612271100
+      author: juhgiyo
+      changes:
+        - sqlFile:
+            encoding: utf8
+            path: classpath:db/changelog/202612271100.sql

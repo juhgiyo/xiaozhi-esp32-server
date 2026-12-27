@@ -1,217 +1,258 @@
-import os, json, uuid
+"""Google Gemini through the google-genai library.
+
+The rest of the server uses the Chat Completions message and tool formats. This module
+converts between the two.
+"""
+
+import base64
+import json
+import uuid
 from types import SimpleNamespace
-from typing import Any, Dict, List
 
-import requests
-from google import generativeai as genai
-from google.generativeai import types, GenerationConfig
+from google import genai
+from google.genai import types
 
+from config.logger import setup_logging
 from core.providers.llm.base import LLMProviderBase
 from core.utils.util import check_model_key
-from config.logger import setup_logging
-from google.generativeai.types import GenerateContentResponse
-from requests import RequestException
 
-log = setup_logging()
 TAG = __name__
+logger = setup_logging()
+
+DEFAULT_MODEL = "gemini-3.5-flash-lite"
+
+# Gemini signs its function calls and rejects a call that comes back without the
+# signature. This documented value replaces it for calls that Gemini did not make, such
+# as the examples in the conversation
+NO_SIGNATURE = "skip_thought_signature_validator"
+
+# Finish reasons of a normal reply
+NORMAL_ENDS = (None, types.FinishReason.STOP, types.FinishReason.FINISH_REASON_UNSPECIFIED)
+
+# Thinking cannot be turned off completely
+THINKING_LEVELS = {
+    **dict.fromkeys(("off", "disabled", "none", "disable", "minimal"), "MINIMAL"),
+    "low": "LOW",
+    "medium": "MEDIUM",
+    "high": "HIGH",
+}
 
 
-def test_proxy(proxy_url: str, test_url: str) -> bool:
+def _load_object(text) -> dict:
+    """Return the JSON object in text, or {} if there is none."""
     try:
-        resp = requests.get(test_url, proxies={"http": proxy_url, "https": proxy_url})
-        return 200 <= resp.status_code < 400
-    except RequestException:
-        return False
+        value = json.loads(text or "{}")
+    except ValueError:
+        return {}
+    return value if isinstance(value, dict) else {}
 
 
-def setup_proxy_env(http_proxy: str | None, https_proxy: str | None):
-    """
-    Test whether the HTTP and HTTPS proxies work, and set the environment variables.
-    If the HTTPS proxy does not work but HTTP does, HTTPS_PROXY is also pointed to HTTP.
-    """
-    test_http_url = "http://www.google.com"
-    test_https_url = "https://www.google.com"
+def _call_part(call, first) -> types.Part:
+    """Convert a tool call. Only the first of several calls needs a signature."""
+    signature = next(
+        (
+            item["thought_signature"]
+            for item in call.get("prior_items") or []
+            if "thought_signature" in item
+        ),
+        NO_SIGNATURE if first else None,
+    )
+    function = call["function"]
+    return types.Part(
+        function_call=types.FunctionCall(
+            id=call["id"],
+            name=function["name"],
+            args=_load_object(function.get("arguments")),
+        ),
+        thought_signature=base64.urlsafe_b64decode(signature) if signature else None,
+    )
 
-    ok_http = ok_https = False
 
-    if http_proxy:
-        ok_http = test_proxy(http_proxy, test_http_url)
-        if ok_http:
-            os.environ["HTTP_PROXY"] = http_proxy
-            log.bind(tag=TAG).info(f"Configured Gemini HTTPS proxy is reachable: {http_proxy}")
+def to_contents(dialogue):
+    """Convert Chat Completions messages into (system instruction, contents)."""
+    system = []
+    contents = []
+    results = {
+        m["tool_call_id"]: m.get("content") or ""
+        for m in dialogue
+        if m.get("role") == "tool" and m.get("tool_call_id")
+    }
+
+    def add(role, parts):
+        if not parts:
+            return
+        # Gemini expects the roles to alternate
+        if contents and contents[-1].role == role:
+            contents[-1].parts.extend(parts)
         else:
-            log.bind(tag=TAG).warning(f"Configured Gemini HTTP proxy is not available: {http_proxy}")
+            contents.append(types.Content(role=role, parts=parts))
 
-    if https_proxy:
-        ok_https = test_proxy(https_proxy, test_https_url)
-        if ok_https:
-            os.environ["HTTPS_PROXY"] = https_proxy
-            log.bind(tag=TAG).info(f"Configured Gemini HTTPS proxy is reachable: {https_proxy}")
-        else:
-            log.bind(tag=TAG).warning(
-                f"Configured Gemini HTTPS proxy is not available: {https_proxy}"
-            )
+    for msg in dialogue:
+        role = msg.get("role")
+        text = msg.get("content")
+        if role == "tool":
+            continue  # Added right after its call, as Gemini requires
+        if role == "system":
+            if text:
+                system.append(text)
+            continue
+        add("model" if role == "assistant" else "user", [types.Part(text=text)] if text else [])
 
-    # If https_proxy does not work but http_proxy does and can carry HTTPS, reuse
-    # http_proxy as https_proxy
-    if ok_http and not ok_https:
-        if test_proxy(http_proxy, test_https_url):
-            os.environ["HTTPS_PROXY"] = http_proxy
-            ok_https = True
-            log.bind(tag=TAG).info(f"Reusing the HTTP proxy as the HTTPS proxy: {http_proxy}")
-
-    if not ok_http and not ok_https:
-        log.bind(tag=TAG).error(
-            f"Gemini proxy setup failed: neither the HTTP nor the HTTPS proxy is available. Check the configuration"
+        calls = []
+        for call in msg.get("tool_calls") or []:
+            if call["function"]["name"] == "direct_answer":
+                # Not a real function. Gemini answers with text instead
+                answer = _load_object(call["function"].get("arguments")).get("response")
+                add("model", [types.Part(text=answer)] if answer else [])
+            else:
+                calls.append(call)
+        add("model", [_call_part(call, i == 0) for i, call in enumerate(calls)])
+        add(
+            "user",
+            [
+                types.Part(
+                    function_response=types.FunctionResponse(
+                        id=call["id"],
+                        name=call["function"]["name"],
+                        response={"result": results.get(call["id"], "")},
+                    )
+                )
+                for call in calls
+            ],
         )
-        raise RuntimeError("Neither the HTTP nor the HTTPS proxy is available. Check the configuration")
+    return "\n\n".join(system) or None, contents
+
+
+def to_tools(functions):
+    """Convert Chat Completions function tools into Gemini tools."""
+    declarations = [
+        types.FunctionDeclaration(
+            name=item["function"]["name"],
+            description=item["function"].get("description") or "",
+            parameters_json_schema=item["function"].get("parameters")
+            or {"type": "object", "properties": {}},
+        )
+        for item in functions or []
+    ]
+    return [types.Tool(function_declarations=declarations)] if declarations else None
+
+
+def _number(value, convert):
+    """Convert a setting. The console saves numbers as text, and "" if never set."""
+    try:
+        return convert(value) if value not in (None, "") else None
+    except (TypeError, ValueError):
+        return None
 
 
 class LLMProvider(LLMProviderBase):
-    def __init__(self, cfg: Dict[str, Any]):
-        self.model_name = cfg.get("model_name", "gemini-2.0-flash")
-        self.api_key = cfg["api_key"]
-        http_proxy = cfg.get("http_proxy")
-        https_proxy = cfg.get("https_proxy")
+    supports_cancel_check = True
+    answers_directly = True
+
+    def __init__(self, config):
+        self.model_name = config.get("model_name") or DEFAULT_MODEL
+        self.api_key = config.get("api_key")
+        self.max_tokens = _number(config.get("max_tokens"), int)
+        self.temperature = _number(config.get("temperature"), float)
+        self.top_p = _number(config.get("top_p"), float)
+        # Empty = default of the model
+        self.thinking_level = THINKING_LEVELS.get(
+            str(config.get("thinking") or "").strip().lower()
+        )
 
         model_key_msg = check_model_key("LLM", self.api_key)
         if model_key_msg:
-            log.bind(tag=TAG).error(model_key_msg)
+            logger.bind(tag=TAG).error(model_key_msg)
 
-        if http_proxy or https_proxy:
-            log.bind(tag=TAG).info(
-                f"Found a Gemini proxy configuration, testing and setting up the proxy..."
-            )
-            setup_proxy_env(http_proxy, https_proxy)
-            log.bind(tag=TAG).info(
-                f"Gemini proxy set - HTTP: {http_proxy}, HTTPS: {https_proxy}"
-            )
-        # Configure the API key
-        genai.configure(api_key=self.api_key)
-
-        # Set the request timeout (seconds)
-        self.timeout = cfg.get("timeout", 120)  # 120 seconds by default
-
-        # Create the model instance
-        self.model = genai.GenerativeModel(self.model_name)
-
-        self.gen_cfg = GenerationConfig(
-            temperature=0.7,
-            top_p=0.9,
-            top_k=40,
-            max_output_tokens=2048,
+        # The addresses of Gemini all use HTTPS, so http_proxy matters only as a fallback
+        proxy = config.get("https_proxy") or config.get("http_proxy")
+        timeout = _number(config.get("timeout"), float) or 120
+        self.client = genai.Client(
+            # The library refuses to start without a key
+            api_key=self.api_key or "not-set",
+            vertexai=False,
+            http_options=types.HttpOptions(
+                base_url=config.get("base_url") or None,
+                timeout=int(timeout * 1000),
+                client_args={"proxy": proxy} if proxy else None,
+            ),
         )
 
-    @staticmethod
-    def _build_tools(funcs: List[Dict[str, Any]] | None):
-        if not funcs:
-            return None
-        return [
-            types.Tool(
-                function_declarations=[
-                    types.FunctionDeclaration(
-                        name=f["function"]["name"],
-                        description=f["function"]["description"],
-                        parameters=f["function"]["parameters"],
-                    )
-                    for f in funcs
-                ]
-            )
-        ]
-
-    # According to the Gemini documentation, no session ID is needed, so the dialogue is
-    # concatenated directly
     def response(self, session_id, dialogue, **kwargs):
-        yield from self._generate(dialogue, None)
+        for text, _ in self._stream(dialogue, None, **kwargs):
+            if text:
+                yield text
 
-    def response_with_functions(self, session_id, dialogue, functions=None):
-        yield from self._generate(dialogue, self._build_tools(functions))
+    def response_with_functions(self, session_id, dialogue, functions=None, **kwargs):
+        yield from self._stream(dialogue, functions, **kwargs)
 
-    def _generate(self, dialogue, tools):
-        role_map = {"assistant": "model", "user": "user"}
-        contents: list = []
-        # Build the conversation
-        for m in dialogue:
-            r = m["role"]
-
-            if r == "assistant" and "tool_calls" in m:
-                tc = m["tool_calls"][0]
-                contents.append(
-                    {
-                        "role": "model",
-                        "parts": [
-                            {
-                                "function_call": {
-                                    "name": tc["function"]["name"],
-                                    "args": json.loads(tc["function"]["arguments"]),
-                                }
-                            }
-                        ],
-                    }
-                )
-                continue
-
-            if r == "tool":
-                contents.append(
-                    {
-                        "role": "model",
-                        "parts": [{"text": str(m.get("content", ""))}],
-                    }
-                )
-                continue
-
-            contents.append(
-                {
-                    "role": role_map.get(r, "user"),
-                    "parts": [{"text": str(m.get("content", ""))}],
-                }
-            )
-
-        stream: GenerateContentResponse = self.model.generate_content(
+    def _stream(self, dialogue, functions, **kwargs):
+        """Yield (text, tool_calls). Tool calls look like those of Chat Completions."""
+        cancel_check = kwargs.get("cancel_check", lambda: False)
+        if cancel_check():
+            return
+        system, contents = to_contents(dialogue)
+        stream = self.client.models.generate_content_stream(
+            model=self.model_name,
             contents=contents,
-            generation_config=self.gen_cfg,
-            tools=tools,
-            stream=True,
-            timeout=self.timeout,
+            config=types.GenerateContentConfig(
+                system_instruction=system,
+                tools=to_tools(functions),
+                max_output_tokens=kwargs.get("max_tokens", self.max_tokens),
+                temperature=kwargs.get("temperature", self.temperature),
+                top_p=kwargs.get("top_p", self.top_p),
+                thinking_config=(
+                    types.ThinkingConfig(thinking_level=self.thinking_level)
+                    if self.thinking_level else None
+                ),
+                # The server calls the functions itself
+                automatic_function_calling=types.AutomaticFunctionCallingConfig(disable=True),
+            ),
         )
-
+        call_count = 0
+        usage = None
         try:
             for chunk in stream:
-                cand = chunk.candidates[0]
-                for part in cand.content.parts:
-                    # a) Function call - usually only the last part is a function call
-                    if getattr(part, "function_call", None):
-                        fc = part.function_call
-                        yield None, [
-                            SimpleNamespace(
-                                id=uuid.uuid4().hex,
-                                type="function",
-                                function=SimpleNamespace(
-                                    name=fc.name,
-                                    arguments=json.dumps(
-                                        dict(fc.args), ensure_ascii=False
-                                    ),
-                                ),
-                            )
-                        ]
-                        return
-                    # b) Plain text
-                    if getattr(part, "text", None):
-                        yield part.text if tools is None else (part.text, None)
-
+                if cancel_check():
+                    return
+                usage = chunk.usage_metadata or usage
+                blocked = chunk.prompt_feedback and chunk.prompt_feedback.block_reason
+                if blocked:
+                    logger.bind(tag=TAG).warning(f"Gemini blocked the request: {blocked}")
+                candidate = chunk.candidates[0] if chunk.candidates else None
+                if candidate is None:
+                    continue
+                for part in (candidate.content and candidate.content.parts) or []:
+                    if part.function_call:
+                        yield None, [self._to_tool_call(part, call_count)]
+                        call_count += 1
+                    elif part.text and not part.thought:
+                        yield part.text, None
+                if candidate.finish_reason not in NORMAL_ENDS:
+                    logger.bind(tag=TAG).warning(
+                        f"Gemini reply ended early: {candidate.finish_reason}"
+                    )
         finally:
-            if tools is not None:
-                yield None, None  # End of function mode, return an empty package
+            stream.close()
+        if usage:
+            logger.bind(tag=TAG).info(
+                f"Token usage: input {usage.prompt_token_count}, "
+                f"total {usage.total_token_count}"
+            )
 
-    # Close the stream. Reserved for interrupting a conversation: the official
-    # documentation recommends closing the previous stream, which reduces quota usage
-    # and resource use
     @staticmethod
-    def _safe_finish_stream(stream: GenerateContentResponse):
-        if hasattr(stream, "resolve"):
-            stream.resolve()  # Gemini SDK version ≥ 0.5.0
-        elif hasattr(stream, "close"):
-            stream.close()  # Gemini SDK version < 0.5.0
-        else:
-            for _ in stream:  # Drain the rest as a safeguard
-                pass
+    def _to_tool_call(part, index):
+        call = part.function_call
+        signature = part.thought_signature
+        return SimpleNamespace(
+            index=index,
+            id=call.id or uuid.uuid4().hex,
+            type="function",
+            function=SimpleNamespace(
+                name=call.name, arguments=json.dumps(call.args or {}, ensure_ascii=False)
+            ),
+            prior_items=(
+                [{"thought_signature": base64.urlsafe_b64encode(signature).decode()}]
+                if signature else []
+            ),
+        )

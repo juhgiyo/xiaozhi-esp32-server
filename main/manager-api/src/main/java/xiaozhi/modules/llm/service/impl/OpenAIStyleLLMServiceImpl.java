@@ -48,6 +48,9 @@ public class OpenAIStyleLLMServiceImpl implements LLMService {
     private static final Pattern OPENAI_URL = Pattern.compile("^https?://([^/@]+\\.)?api\\.openai\\.com([:/]|$)",
             Pattern.CASE_INSENSITIVE);
 
+    // The OpenAI-compatible address of Google Gemini
+    private static final String GEMINI_BASE_URL = "https://generativelanguage.googleapis.com/v1beta/openai";
+
     @Autowired
     private ModelConfigService modelConfigService;
 
@@ -78,6 +81,11 @@ public class OpenAIStyleLLMServiceImpl implements LLMService {
      * OpenAI is also asked not to store the conversation
      */
     private static void applyOpenAiParameters(String baseUrl, Map<String, Object> requestBody) {
+        if (baseUrl.trim().startsWith(GEMINI_BASE_URL)) {
+            // Thinking counts here as well, and cannot be turned off
+            requestBody.compute("max_tokens", (key, value) -> Math.max((Integer) value, 1000));
+            return;
+        }
         if (!OPENAI_URL.matcher(baseUrl.trim()).find()) {
             return;
         }
@@ -144,6 +152,18 @@ public class OpenAIStyleLLMServiceImpl implements LLMService {
         return url;
     }
 
+    /**
+     * Get the OpenAI-compatible address of a model. The Gemini settings have no address
+     */
+    private static String getBaseUrl(JSONObject configJson) {
+        String baseUrl = configJson.getStr("base_url");
+        String type = configJson.getStr("type");
+        if ("gemini".equalsIgnoreCase(type)) {
+            return GEMINI_BASE_URL;
+        }
+        return "ollama".equalsIgnoreCase(type) ? normalizeOllamaBaseUrl(baseUrl) : baseUrl;
+    }
+
     @Override
     public String generateSummary(String conversation) {
         return generateSummary(conversation, null, null);
@@ -178,11 +198,10 @@ public class OpenAIStyleLLMServiceImpl implements LLMService {
             }
 
             JSONObject configJson = llmConfig.getConfigJson();
-            String baseUrl = configJson.getStr("base_url");
+            String baseUrl = getBaseUrl(configJson);
             String model = configJson.getStr("model_name");
             String apiKey = configJson.getStr("api_key");
             if ("ollama".equalsIgnoreCase(configJson.getStr("type"))) {
-                baseUrl = normalizeOllamaBaseUrl(baseUrl);
                 // Ollama needs no authentication: if api_key is empty, use "ollama", the same as ollama.py in
                 // xiaozhi-server
                 if (StringUtils.isBlank(apiKey)) {
@@ -282,11 +301,10 @@ public class OpenAIStyleLLMServiceImpl implements LLMService {
             }
 
             JSONObject configJson = llmConfig.getConfigJson();
-            String baseUrl = configJson.getStr("base_url");
+            String baseUrl = getBaseUrl(configJson);
             String model = configJson.getStr("model_name");
             String apiKey = configJson.getStr("api_key");
             if ("ollama".equalsIgnoreCase(configJson.getStr("type"))) {
-                baseUrl = normalizeOllamaBaseUrl(baseUrl);
                 // Ollama needs no authentication: if api_key is empty, use "ollama", the same as ollama.py in
                 // xiaozhi-server
                 if (StringUtils.isBlank(apiKey)) {
@@ -366,7 +384,7 @@ public class OpenAIStyleLLMServiceImpl implements LLMService {
             }
 
             JSONObject configJson = defaultLLMConfig.getConfigJson();
-            String baseUrl = configJson.getStr("base_url");
+            String baseUrl = getBaseUrl(configJson);
             String apiKey = configJson.getStr("api_key");
 
             // Ollama needs no authentication, so api_key is not required
@@ -394,7 +412,7 @@ public class OpenAIStyleLLMServiceImpl implements LLMService {
             }
 
             JSONObject configJson = modelConfig.getConfigJson();
-            String baseUrl = configJson.getStr("base_url");
+            String baseUrl = getBaseUrl(configJson);
             String apiKey = configJson.getStr("api_key");
 
             // Ollama needs no authentication, so api_key is not required
@@ -453,11 +471,10 @@ public class OpenAIStyleLLMServiceImpl implements LLMService {
             }
 
             JSONObject configJson = llmConfig.getConfigJson();
-            String baseUrl = configJson.getStr("base_url");
+            String baseUrl = getBaseUrl(configJson);
             String model = configJson.getStr("model_name");
             String apiKey = configJson.getStr("api_key");
             if ("ollama".equalsIgnoreCase(configJson.getStr("type"))) {
-                baseUrl = normalizeOllamaBaseUrl(baseUrl);
                 // Ollama needs no authentication: if api_key is empty, use "ollama", the same as ollama.py in
                 // xiaozhi-server
                 if (StringUtils.isBlank(apiKey)) {

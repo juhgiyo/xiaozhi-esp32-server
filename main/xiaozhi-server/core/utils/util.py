@@ -186,11 +186,35 @@ def remove_punctuation_and_length(text):
 
 def is_openai_api(config) -> bool:
     """Return True if the selected LLM is OpenAI itself, not a compatible service."""
+    llm_type, url = _selected_llm(config)
+    return llm_type == "openai" and is_openai_url(url)
+
+
+def _selected_llm(config):
+    """Return (type, address) of the selected LLM."""
     name = (config.get("selected_module") or {}).get("LLM")
     llm = (config.get("LLM") or {}).get(name) or {}
-    if (llm.get("type") or name) != "openai":
-        return False
-    return is_openai_url(llm.get("base_url") or llm.get("url"))
+    return llm.get("type") or name, llm.get("base_url") or llm.get("url")
+
+
+def is_gemini_api(config) -> bool:
+    """Return True if the selected LLM is Google Gemini."""
+    llm_type, url = _selected_llm(config)
+    if llm_type == "gemini":
+        return True
+    # Gemini also has an OpenAI-compatible address
+    return llm_type == "openai" and (
+        urlparse(str(url or "")).hostname == "generativelanguage.googleapis.com"
+    )
+
+
+def avoids_third_parties(config) -> bool:
+    """Return True if only the LLM may get data about the user.
+
+    With OpenAI and Gemini, the server does not send the IP address or location of the
+    device to the lookup and weather services.
+    """
+    return is_openai_api(config) or is_gemini_api(config)
 
 
 def is_openai_url(url) -> bool:

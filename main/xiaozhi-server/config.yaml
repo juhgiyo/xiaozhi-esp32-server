@@ -719,12 +719,13 @@ LLM:
     mode: chat-messages
   GeminiLLM:
     type: gemini
-    # Google Gemini API. Create an API key in the Google Cloud console first
-    # If you use this in mainland China, comply with the Interim Measures for the Management of Generative AI Services
-    # Get a token: https://aistudio.google.com/apikey
-    # If the API is not reachable from where you deploy, use a proxy
+    # Google Gemini API. Create an API key here: https://aistudio.google.com/apikey
+    # Google's terms do not allow the Gemini API in services that people under 18 are likely to use
+    # Without billing, Google may read the conversations and use them to improve its products
+    # The IP lookup and the weather, news, and web search plugins are off with Gemini
     api_key: your-gemini-api-key
-    model_name: "gemini-2.0-flash"
+    model_name: gemini-3.5-flash-lite
+    # If the API is not reachable from where you deploy, use a proxy
     http_proxy: ""  #"http://127.0.0.1:10808"
     https_proxy: "" #http://127.0.0.1:10808"
   CozeLLM:
@@ -790,6 +791,12 @@ VLLM:
     model_name: gpt-5.4-mini
     base_url: https://api.openai.com/v1
     api_key: your-openai-api-key
+  GeminiVLLM:
+    type: openai
+    # Use the same API key as for GeminiLLM. Google's terms do not allow it for people under 18
+    model_name: gemini-3.5-flash-lite
+    base_url: https://generativelanguage.googleapis.com/v1beta/openai/
+    api_key: your-gemini-api-key
   ChatGLMVLLM:
     type: openai
     # glm-4v-flash is Zhipu's free vision model. Create an API key on the Zhipu AI platform first

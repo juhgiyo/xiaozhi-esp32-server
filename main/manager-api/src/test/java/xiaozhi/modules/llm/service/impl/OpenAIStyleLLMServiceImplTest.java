@@ -101,4 +101,21 @@ class OpenAIStyleLLMServiceImplTest {
         assertEquals("Text", service.generateSummaryWithHistory("Message 1: Hi", null, null, "llm"));
         server.verify();
     }
+
+    @Test
+    void usesTheCompatibleAddressOfGemini() {
+        ModelConfigEntity gemini = model("llm", null, "real-key");
+        gemini.getConfigJson().set("type", "gemini");
+        for (int i = 0; i < 3; i++) {
+            server.expect(requestTo("https://generativelanguage.googleapis.com/v1beta/openai/chat/completions"))
+                    .andExpect(jsonPath("$.max_tokens").value(org.hamcrest.Matchers.greaterThanOrEqualTo(1000)))
+                    .andRespond(withSuccess("{\"choices\":[{\"message\":{\"content\":\"Text\"}}]}",
+                            MediaType.APPLICATION_JSON));
+        }
+
+        assertEquals("Text", service.generateTitle("Message 1: Hi", "llm"));
+        assertEquals("Text", service.generateSummary("Message 1: Hi", null, "llm"));
+        assertEquals("Text", service.generateSummaryWithHistory("Message 1: Hi", null, null, "llm"));
+        server.verify();
+    }
 }

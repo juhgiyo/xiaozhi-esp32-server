@@ -104,6 +104,10 @@ class LLMProvider(LLMProviderBase):
     def uses_responses_api(self) -> bool:
         return self.responses is not None
 
+    @property
+    def answers_directly(self) -> bool:
+        return self.uses_responses_api
+
     def _stream_responses(self, dialogue, functions=None, **kwargs):
         """Yield (text, tool_calls) from the Responses API.
 
