@@ -65,6 +65,24 @@ So that the server answers the wake word with a quick greeting, add `;Hey Buddy`
 
 When someone asks the device to look at something, it takes a photo and sends it to your server. The server sends it to the vision model of the agent, so that model needs an API key.
 
+The script expects the camera to hang upside down, as in the bear case, and turns its picture by 180 degrees. For a camera that is the right way up, add `CAMERA_UPSIDE_DOWN=0` before the build command. To check the direction, hold up something with text and ask "What does this say, and is it upside down?"
+
+## Maximum volume
+
+The firmware limits how loud the device can get, so that nobody can set it too loud for a child, also not by voice. The device still shows and accepts 0 to 100, where 100 means the limit. The default limit is 60, which is 20 dB below the full volume of the board.
+
+How loud that is depends on the speaker and the case, so measure it once:
+
+1. Ask the device to set the volume to 100 and to tell a long story.
+2. Hold a sound level meter, or a phone with a sound meter app, 50 cm away. Phone apps are less accurate.
+3. If it shows more than about 65 dB(A), build again with a lower limit. If the device is too quiet, use a higher one. 10 steps change the sound by 5 dB:
+
+   ```
+   MAX_VOLUME=50 ./firmware/firmware.sh build http://192.168.1.20:8002/xiaozhi/ota/
+   ```
+
+Installing the firmware again also deletes the Wi-Fi settings, so you need to repeat step 5.
+
 ## Other boards and wake words
 
 List the boards and wake words that the firmware supports, after the first build:
@@ -88,4 +106,4 @@ If the device does not hear well, try the speech library that the firmware comes
 SPEECH_VERSION=2.4.7 WAKE_WORD=wn9_jarvis_tts WAKE_WORD_NAME=Jarvis ./firmware/firmware.sh build http://192.168.1.20:8002/xiaozhi/ota/
 ```
 
-`BOARD` selects another board. The `install` command supports only boards with an ESP32-S3.
+`BOARD` selects another board. The `install` command supports only boards with an ESP32-S3. If the board has no camera, add `CAMERA_UPSIDE_DOWN=0`. If it has its own audio code, the script stops, because the volume limit does not work there. `MAX_VOLUME=100` builds without a limit.
