@@ -27,11 +27,11 @@ For example, I chose the directory below, which is a new, empty directory. To av
 ```
 
 # Step 2: Clone the project
-First, pull the source code. This command works on servers and computers on networks in mainland China without a VPN. Elsewhere you can drop the `https://ghproxy.net/` prefix.
+First, pull the source code.
 
 ```
 cd /home/system/xiaozhi
-git clone https://ghproxy.net/https://github.com/xinnan-tech/xiaozhi-esp32-server.git
+git clone https://github.com/juhgiyo/xiaozhi-esp32-server.git
 ```
 
 When it finishes, your project directory contains a new `xiaozhi-esp32-server` folder, which is the project's source code.

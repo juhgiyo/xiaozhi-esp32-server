@@ -1,74 +1,36 @@
 # Building Docker Images Locally
 
-This project already uses GitHub to build Docker images automatically. If you pull the images published by the project and do not need to build your own, you can ignore this document.
-
-If you have modified the source code and want to deploy it with `docker`, follow these steps:
-
-## 1. Prepare the environment
-
-Install Docker:
-```bash
-sudo apt-get install docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
-```
-
-## 2. Build the images
-
-After modifying the code, follow these steps to build new images.
-
-Decide on `your-username` and `new-version`.
-- `your-username` is the username you registered on `docker hub`, for example `xiaozhi`. If you do not need to push to `docker hub`, you can use any name you like.
-- `new-version` is the version of the image you are building, for example `1.2.3`. You can choose your own or use a date (for example `20260609`). This distinguishes it from the version you are currently running and helps you remember later when you built it. Do not use the same version number as the one currently running on your machine.
-
-Go to the root directory of the `xiaozhi-esp32-server` project and build the server and web images:
+The Docker setup always builds the images from the code in this repository. After you change the code, build and start them again with one command, in the root of the project:
 
 ```bash
-cd <project root directory>
-
-# Build the server image
-docker build -f Dockerfile-server -t your-username/xiaozhi-esp32-server:new-version .
-
-# Build the web image
-docker build -f Dockerfile-web -t your-username/xiaozhi-esp32-server-web:new-version .
-
+./docker-setup.sh
 ```
 
-## 3. Modify the docker-compose configuration
+For the installation without the console, run this in `main/xiaozhi-server`:
 
 ```bash
-cd main/xiaozhi-server
+docker compose up -d --build
 ```
 
-Edit the `docker-compose_all.yml` file and replace the image versions with the ones you just built:
+## Build only one image
 
-```yaml
-services:
-  xiaozhi-esp32-server:
-    image: your-username/xiaozhi-esp32-server:new-version   # Change to your image address
-    ...
-
-  xiaozhi-esp32-server-web:
-    image: your-username/xiaozhi-esp32-server-web:new-version   # Change to your image address
-    ...
-```
-
-## 4. Restart the services
+This is faster while you work on one part. Run it in `main/xiaozhi-server`:
 
 ```bash
-# Stop the old containers
-docker compose -f docker-compose_all.yml down
+# The Python server
+docker compose -f docker-compose_all.yml up -d --build --no-deps xiaozhi-esp32-server
 
-# Start the new containers
-docker compose -f docker-compose_all.yml up -d
+# The console (manager-web and manager-api)
+docker compose -f docker-compose_all.yml up -d --build --no-deps xiaozhi-esp32-server-web
 ```
 
-## 5. Verify
-
-Check the logs to confirm that the services started normally:
+## Check the logs
 
 ```bash
-# View the server logs
 docker logs -f -n 50 xiaozhi-esp32-server
-
-# View the web logs
 docker logs -f -n 50 xiaozhi-esp32-server-web
 ```
+
+## Publish the images
+
+You need this only to run the images on another computer without the code. The `Docker Image CI` workflow on GitHub builds both images for `amd64` and `arm64` and pushes them to the GitHub registry of your repository. It runs when you push a version tag, such as `v1.0.0`, or when you start it by hand.

@@ -90,9 +90,9 @@ FLUSH PRIVILEGES;
 
 Choose a folder on your computer for the RAGFlow project. For example, I use `/home/system/xiaozhi`.
 
-You can use `git` to download the RAGFlow project to this folder. This tutorial uses version `v0.22.0`. Outside mainland China you can drop the `https://ghfast.top/` prefix.
+You can use `git` to download the RAGFlow project to this folder. This tutorial uses version `v0.22.0`.
 ```
-git clone https://ghfast.top/https://github.com/infiniflow/ragflow.git
+git clone https://github.com/infiniflow/ragflow.git
 cd ragflow
 git checkout v0.22.0
 ```

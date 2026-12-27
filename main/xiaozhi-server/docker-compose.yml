@@ -1,20 +1,22 @@
 # Install the server only with Docker
 
-version: '3'
 services:
   xiaozhi-esp32-server:
-    image: ghcr.nju.edu.cn/xinnan-tech/xiaozhi-esp32-server:server_latest
+    build:
+      context: ../..
+      dockerfile: Dockerfile-server
+    image: xiaozhi-esp32-server:local
     container_name: xiaozhi-esp32-server
     restart: always
     security_opt:
       - seccomp:unconfined
     environment:
-      - TZ=UTC
+      - TZ=${TZ:-UTC}
     ports:
       # WebSocket server
-      - "8000:8000"
+      - "${XIAOZHI_PORT:-8000}:8000"
       # HTTP port, used by the simple OTA endpoint (server-only deployment) and the vision analysis endpoint
-      - "8003:8003"
+      - "${XIAOZHI_HTTP_PORT:-8003}:8003"
     volumes:
       # Configuration directory
       - ./data:/opt/xiaozhi-esp32-server/data
