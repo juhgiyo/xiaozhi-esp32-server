@@ -636,6 +636,10 @@ VAD:
 LLM:
   # All openai types support extra model parameters. See AliLLM for an example
   # Supported types are openai, dify, and ollama. You can add your own adapters
+  # With OpenAI itself (base_url: https://api.openai.com/v1), the LLM searches the web by itself, and the get_weather,
+  # get_news_from_newsnow, get_news_from_chinanews, and web_search plugins are not used. OpenAI charges for each search.
+  # To use the plugins instead, add this to the LLM settings:
+  # web_search: false
   AliLLM:
     # LLM API type
     type: openai

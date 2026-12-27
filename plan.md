@@ -58,10 +58,11 @@ One PR per task. Confirm that a task has landed before starting the next.
   - When the LLM is the OpenAI API, skip the IP lookup and the weather lookup on connection. An optional city and time zone setting gives the location. Other LLMs work as before
   - Remove the default server addresses of the mobile app
   - The Java API sends no requests with placeholder keys. The small model follows the agent's main LLM, also if the selected one has no real key
-- [ ] **8. Use OpenAI's built-in web search** (#17). Blocked by: 7
+- [x] **8. Use OpenAI's built-in web search** (#17). Blocked by: 7
   - The OpenAI LLM uses the Responses API with `web_search` and `store: false`. Other OpenAI-compatible services stay on Chat Completions
   - With OpenAI search on, the weather, news, and web search plugins are not offered to the model. Their code stays, and agents on other LLMs still use them
-  - Needs a test with a real OpenAI key, together with our own functions
+  - Only the main conversation can search, not memory summaries or intent recognition. `web_search: false` in the LLM settings turns it off
+  - Tested with a real OpenAI key and `gpt-5.4-mini`, together with our own functions
 - [ ] **9. Make OpenAI the default provider** (#18). Blocked by: 8
   - LLM, small model, vision, voice, and any memory or intent model. Speech recognition stays local. Existing agents keep their models
 

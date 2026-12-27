@@ -8,12 +8,22 @@ from typing import Dict, Any, TYPE_CHECKING
 if TYPE_CHECKING:
     from core.connection import ConnectionHandler
 from ..base import ToolType, ToolDefinition, ToolExecutor
+from core.utils.util import uses_openai_search
 from plugins_func.register import all_function_registry, module_func_map, Action, ActionResponse
 
 # Thread pool dedicated to plugins instead of asyncio's default pool (used by DNS
 # lookups, ASR, initialize_modules, and more), so slow plugins cannot fill the default
 # pool and hold up DNS lookups and connections of all coroutines.
 _PLUGIN_POOL = ThreadPoolExecutor(max_workers=8, thread_name_prefix="plugin")
+
+
+# Plugins that look things up online. OpenAI's built-in web search replaces them
+SEARCH_PLUGINS = {
+    "get_weather",
+    "get_news_from_newsnow",
+    "get_news_from_chinanews",
+    "web_search",
+}
 
 
 class ServerPluginExecutor(ToolExecutor):
@@ -116,6 +126,10 @@ class ServerPluginExecutor(ToolExecutor):
 
         # Merge all the functions needed
         all_required_functions = list(set(necessary_functions + config_functions))
+        if uses_openai_search(self.config):
+            all_required_functions = [
+                name for name in all_required_functions if name not in SEARCH_PLUGINS
+            ]
 
         for func_name in all_required_functions:
             func_item = all_function_registry.get(func_name)

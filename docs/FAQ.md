@@ -122,6 +122,16 @@ Without a city, it depends on the LLM of the agent:
 - **OpenAI API**: Xiaozhi does not know where it is, and asks for the city when it matters.
 - **Other LLMs**: the server looks up the city by sending the public IP address of the device to `whois.pconline.com.cn`. Set a city to stop this.
 
-### 14. For more questions, contact us 💬
+### 14. How does Xiaozhi look things up with OpenAI? 🔎
+
+If the LLM of the agent is OpenAI itself (base URL `https://api.openai.com/v1`), Xiaozhi uses OpenAI's built-in web search for weather, news, and other current questions. It decides by itself when to search. The weather, news, and web search plugins are then not used, even if the agent has them, and nothing is sent to their services. Agents on other LLMs use the plugins as before.
+
+- **Cost**: OpenAI charges for each search, about $10 per 1,000 searches in December 2026, plus the tokens of the results.
+- **Location**: set a city (see question 13), or Xiaozhi asks for one when it matters.
+- **Sources**: replies are spoken, so links to the sources are left out.
+- **Model**: choose one that supports web search in the Responses API. If the model rejects it, Xiaozhi answers without searching and the server log says so.
+- **Turn it off**: open `Models` → `Large Language Model` in the console, edit the OpenAI model, and enter `false` for `OpenAI web search`. In `data/.config.yaml`, set `web_search: false` in the settings of the LLM. The agent then uses its plugins.
+
+### 15. For more questions, contact us 💬
 
 You can submit your question in [issues](https://github.com/xinnan-tech/xiaozhi-esp32-server/issues).

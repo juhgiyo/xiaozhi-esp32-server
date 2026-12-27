@@ -2,9 +2,10 @@ import httpx
 import openai
 from openai.types import CompletionUsage
 from config.logger import setup_logging
-from core.utils.util import check_model_key
+from core.utils.util import check_model_key, is_openai_url
 from core.utils.textUtils import ThinkTagFilter, iter_answer_text
 from core.providers.llm.base import LLMProviderBase
+from core.providers.llm.openai.responses import ResponsesClient, web_search_tool
 from urllib.parse import urlparse
 
 TAG = __name__
@@ -30,6 +31,7 @@ THINKING_DISABLED_MODEL_EXCLUSIONS = {
 
 class LLMProvider(LLMProviderBase):
     supports_cancel_check = True
+    responses = None  # Set if the service is OpenAI itself
 
     def __init__(self, config):
         self.model_name = config.get("model_name")
@@ -92,6 +94,38 @@ class LLMProvider(LLMProviderBase):
         if model_key_msg:
             logger.bind(tag=TAG).error(model_key_msg)
         self.client = openai.OpenAI(api_key=self.api_key, base_url=self.base_url, timeout=custom_timeout)
+        # OpenAI itself uses the Responses API, which has a built-in web search
+        self.responses = (
+            ResponsesClient(self.client, self.model_name)
+            if is_openai_url(self.base_url) else None
+        )
+
+    @property
+    def uses_responses_api(self) -> bool:
+        return self.responses is not None
+
+    def _stream_responses(self, dialogue, functions=None, **kwargs):
+        """Yield (text, tool_calls) from the Responses API.
+
+        web_search: {"city", "timezone"} to let the model search the web, or None.
+        """
+        if self.thinking_mode in ("off", "disabled", "none", "disable"):
+            effort = "none"
+        elif self.thinking_mode in ("low", "medium", "high"):
+            effort = self.thinking_mode
+        else:
+            effort = None
+        location = kwargs.get("web_search")
+        return self.responses.stream(
+            dialogue,
+            functions=functions,
+            web_search=web_search_tool(**location) if location is not None else None,
+            max_tokens=kwargs.get("max_tokens", self.max_tokens),
+            temperature=kwargs.get("temperature", self.temperature),
+            top_p=kwargs.get("top_p", self.top_p),
+            effort=effort,
+            cancel_check=kwargs.get("cancel_check", lambda: False),
+        )
 
     @staticmethod
     def normalize_dialogue(dialogue):
@@ -144,6 +178,11 @@ class LLMProvider(LLMProviderBase):
         cancel_check = kwargs.get("cancel_check", lambda: False)
         if cancel_check():
             return
+        if self.uses_responses_api:
+            for text, _ in self._stream_responses(dialogue, **kwargs):
+                if text:
+                    yield text
+            return
         dialogue = self.normalize_dialogue(dialogue)
 
         request_params = {
@@ -192,6 +231,9 @@ class LLMProvider(LLMProviderBase):
     def response_with_functions(self, session_id, dialogue, functions=None, **kwargs):
         cancel_check = kwargs.get("cancel_check", lambda: False)
         if cancel_check():
+            return
+        if self.uses_responses_api:
+            yield from self._stream_responses(dialogue, functions, **kwargs)
             return
         dialogue = self.normalize_dialogue(dialogue)
 
