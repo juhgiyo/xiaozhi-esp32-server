@@ -56,6 +56,10 @@ const alovaInstance = createAlova({
     // In H5, read the latest baseURL each time, so that the server address set by the user is used
     const currentBaseUrl = getEnvBaseUrl()
     if (!currentBaseUrl) {
+      // The login page asks for the address
+      if (!method.config.meta?.ignoreAuth) {
+        uni.reLaunch({ url: '/pages/login/index' })
+      }
       throw new Error('[Request error]: no server address')
     }
     if (currentBaseUrl !== method.baseURL) {
