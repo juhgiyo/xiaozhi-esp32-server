@@ -82,6 +82,12 @@ One PR per task. Confirm that a task has landed before starting the next.
   - Wake word "Hey, Buddy" with the speech library `esp-sr` 3.0.0, because version 2.4.7 of the firmware does not have it, English device language, and the camera on. Photos go to the vision model of the agent
   - Check the libraries of the firmware for other built-in addresses
   - Rewrite `docs/firmware-build.md`, which describes an old ESP-IDF version and links to Chinese pages
+  - For the bear case: turn the camera picture by 180 degrees, because the camera hangs upside down, and limit the maximum volume, so that neither the voice command nor the server can set it too loud for a child
+- [ ] **13. Animated bear faces on the screen** (#29). Blocked by: 12
+  - One looping animation for each of the 21 emotions that the server sends, in the style of the bear case: cream background, dark brown eyes and nose, pink cheeks
+  - The build script adds the faces and the matching colors of the status line and caption
+- [ ] **14. Future: tap-to-talk on the touch screen** (#30). Blocked by: 12
+  - A tap starts listening, or stops the bear while it talks. Reuse the CST816 touch driver of the sister board `esp32-s3-touch-lcd-1.83`
 
 ## Stays in Chinese
 
