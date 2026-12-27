@@ -53,6 +53,14 @@ def get_now(timezone: str = "") -> datetime:
     return datetime.now()
 
 
+def get_valid_timezone(timezone: str) -> str:
+    """Return the time zone name, or "" if there is no such time zone"""
+    try:
+        return ZoneInfo(timezone).key if timezone else ""
+    except (KeyError, ValueError, OSError):
+        return ""
+
+
 def get_current_time(timezone: str = "") -> str:
     """
     Get the current time as a string (format: HH:MM)

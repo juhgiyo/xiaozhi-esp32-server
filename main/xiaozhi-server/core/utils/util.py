@@ -190,12 +190,29 @@ def is_openai_api(config) -> bool:
     llm = (config.get("LLM") or {}).get(name) or {}
     if (llm.get("type") or name) != "openai":
         return False
-    url = llm.get("base_url") or llm.get("url")
+    return is_openai_url(llm.get("base_url") or llm.get("url"))
+
+
+def is_openai_url(url) -> bool:
+    """Return True if url is the address of OpenAI itself, not a compatible service."""
     if not url:
         return True  # The openai package uses api.openai.com by default
     host = urlparse(str(url)).hostname or ""
     # Regional addresses look like eu.api.openai.com
     return host == "api.openai.com" or host.endswith(".api.openai.com")
+
+
+def uses_openai_search(config) -> bool:
+    """Return True if questions about current things go to OpenAI's built-in search.
+
+    On by default for OpenAI. Turned off with web_search: false in the LLM settings.
+    """
+    if not is_openai_api(config):
+        return False
+    llm = config["LLM"][config["selected_module"]["LLM"]]
+    # The console saves the setting as text, and as "" if it was never set
+    value = str(llm.get("web_search", "")).strip().lower()
+    return value not in ("false", "0", "no", "off")
 
 
 def get_location_setting(config, key) -> str:

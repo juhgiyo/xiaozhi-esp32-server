@@ -18,6 +18,7 @@ from core.utils.util import (
     get_output_language,
     is_auto_language,
     is_openai_api,
+    uses_openai_search,
 )
 from jinja2 import Template
 
@@ -272,10 +273,11 @@ class PromptManager:
         language = get_output_language(self.config)
         city = get_location_setting(self.config, "city")
         use_openai = is_openai_api(self.config)
+        web_search = uses_openai_search(self.config)
         prompt_hash = hashlib.md5(user_prompt.encode("utf-8")).hexdigest()[:8]
         enhanced_cache_key = (
             f"enhanced_prompt:{device_id}:{emoji_enabled}:{language}:{prompt_hash}"
-            f":{city}:{use_openai}"
+            f":{city}:{use_openai}:{web_search}"
         )
         cached_prompt = self.cache_manager.get(
             self.CacheType.DEVICE_PROMPT, enhanced_cache_key
@@ -317,6 +319,7 @@ class PromptManager:
                 lunar_date=lunar_date,
                 local_address=local_address,
                 weather_info=weather_info,
+                web_search=web_search,
                 emojiList=EMOJI_List,
                 device_id=device_id,
                 client_ip=client_ip,

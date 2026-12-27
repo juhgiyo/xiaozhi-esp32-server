@@ -15,12 +15,14 @@ import websockets
 import opuslib_next
 import numpy as np
 
+from core.utils.current_time import get_valid_timezone
 from core.utils.util import (
     extract_json_from_string,
     check_vad_update,
     check_asr_update,
     filter_sensitive_info,
     get_location_setting,
+    uses_openai_search,
     SYSTEM_NOTICE,
 )
 from typing import Dict, Any
@@ -1307,7 +1309,13 @@ class ConnectionHandler:
             # Inject the virtual direct_answer tool only on the first call
             # It is not injected in recursive calls (depth>0), so the model does not
             # call direct_answer again while writing a text reply and loop
-            if functions is not None and depth == 0:
+            # OpenAI does not need it. It would also hide the links that a web search
+            # adds to the reply, which must not be read aloud
+            if (
+                    functions is not None
+                    and depth == 0
+                    and not getattr(self.llm, "uses_responses_api", False)
+            ):
                 functions.append(DIRECT_ANSWER_TOOL)
 
         response_message = []
@@ -1348,10 +1356,17 @@ class ConnectionHandler:
                 self.system_introduced_speakers.add(cs)
                 speaker_for_system = cs
 
-            cancel_kwargs = (
+            llm_kwargs = (
                 {"cancel_check": lambda: self._turn_cancelled(current_sentence_id)}
                 if getattr(self.llm, "supports_cancel_check", False) else {}
             )
+            if uses_openai_search(self.config):
+                llm_kwargs["web_search"] = {
+                    "city": get_location_setting(self.config, "city"),
+                    "timezone": get_valid_timezone(
+                        get_location_setting(self.config, "timezone")
+                    ),
+                }
             if self.intent_type == "function_call" and functions is not None:
                 # Use the streaming interface that supports functions
                 llm_responses = self.llm.response_with_functions(
@@ -1360,7 +1375,7 @@ class ConnectionHandler:
                         memory_str, self.config.get("voiceprint", {}), speaker_for_system
                     ),
                     functions=functions,
-                    **cancel_kwargs,
+                    **llm_kwargs,
                 )
             else:
                 llm_responses = self.llm.response(
@@ -1368,7 +1383,7 @@ class ConnectionHandler:
                     self.dialogue.get_llm_dialogue_with_memory(
                         memory_str, self.config.get("voiceprint", {}), speaker_for_system
                     ),
-                    **cancel_kwargs,
+                    **llm_kwargs,
                 )
         except Exception as e:
             if self._turn_cancelled(current_sentence_id):
@@ -1752,6 +1767,10 @@ class ConnectionHandler:
                     },
                     "type": "function",
                     "index": idx,
+                    **(
+                        {"prior_items": tool_call_data["prior_items"]}
+                        if tool_call_data.get("prior_items") else {}
+                    ),
                 }
                 for idx, (_, tool_call_data) in enumerate(record_tools)
             ]
@@ -1796,6 +1815,10 @@ class ConnectionHandler:
                     },
                     "type": "function",
                     "index": idx,
+                    **(
+                        {"prior_items": tool_call_data["prior_items"]}
+                        if tool_call_data.get("prior_items") else {}
+                    ),
                 }
                 for idx, (_, tool_call_data) in enumerate(need_llm_tools)
             ]
@@ -2186,5 +2209,9 @@ class ConnectionHandler:
                 tool_calls_list[tool_index]["id"] = tool_call.id
             if tool_call.function.name:
                 tool_calls_list[tool_index]["name"] = tool_call.function.name
+            # What OpenAI thought and searched before the call. It must be sent back
+            # together with the result
+            if getattr(tool_call, "prior_items", None):
+                tool_calls_list[tool_index]["prior_items"] = tool_call.prior_items
             if tool_call.function.arguments:
                 tool_calls_list[tool_index]["arguments"] += tool_call.function.arguments
