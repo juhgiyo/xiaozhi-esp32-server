@@ -119,12 +119,12 @@ Set a city and a time zone. Both are optional.
 
 Without a city, it depends on the LLM of the agent:
 
-- **OpenAI API**: Xiaozhi does not know where it is, and asks for the city when it matters.
+- **OpenAI API or Gemini**: Xiaozhi does not know where it is, and asks for the city when it matters.
 - **Other LLMs**: the server looks up the city by sending the public IP address of the device to `whois.pconline.com.cn`. Set a city to stop this.
 
 ### 14. How does Xiaozhi look things up with OpenAI? 🔎
 
-If the LLM of the agent is OpenAI itself (base URL `https://api.openai.com/v1`), Xiaozhi uses OpenAI's built-in web search for weather, news, and other current questions. It decides by itself when to search. The weather, news, and web search plugins are then not used, even if the agent has them, and nothing is sent to their services. Agents on other LLMs use the plugins as before.
+If the LLM of the agent is OpenAI itself (base URL `https://api.openai.com/v1`), Xiaozhi uses OpenAI's built-in web search for weather, news, and other current questions. It decides by itself when to search. The weather, news, and web search plugins are then not used, even if the agent has them, and nothing is sent to their services. Agents on other LLMs use the plugins as before, except Gemini: it cannot look things up, because the terms of Google Search require a screen that shows its suggestions.
 
 - **Cost**: OpenAI charges for each search, about $10 per 1,000 searches in December 2026, plus the tokens of the results.
 - **Location**: set a city (see question 13), or Xiaozhi asks for one when it matters.
@@ -140,7 +140,9 @@ With the default setup and your own server:
 - **Microsoft** (USA) receives the text of each reply, to turn it into speech (Edge TTS).
 - **Speech recognition** runs on your server, so recordings of your voice are not sent to anyone.
 
-Many other services you can choose are run by Chinese companies, for example Alibaba, Volcano Engine (ByteDance), iFLYTEK, Zhipu, DeepSeek, and all services in the streaming column of question 5. An agent that uses one of them sends its data there. Agents on an LLM other than OpenAI also use the IP address lookup, weather, and news services in China, unless you set a city (question 13) and remove those plugins from the agent.
+If you choose Gemini, **Google** (USA) receives the conversation instead of OpenAI. Without billing, Google may read it and use it to improve its products. [Google's terms](https://ai.google.dev/gemini-api/terms) do not allow the Gemini API in services that people under 18 are likely to use. Without billing, `gemini-3.5-flash-lite` also stops at 15 requests per minute (December 2026). A question that uses a function takes two.
+
+Many other services you can choose are run by Chinese companies, for example Alibaba, Volcano Engine (ByteDance), iFLYTEK, Zhipu, DeepSeek, and all services in the streaming column of question 5. An agent that uses one of them sends its data there. Agents on an LLM other than OpenAI or Gemini also use the IP address lookup, weather, and news services in China, unless you set a city (question 13) and remove those plugins from the agent.
 
 The standard Xiaozhi firmware connects to `api.tenclass.net`, a server of the Chinese company behind the original Xiaozhi, until you set the OTA address of your own server. See the [firmware setting guide](./firmware-setting.md).
 

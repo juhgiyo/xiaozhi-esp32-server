@@ -11,7 +11,7 @@ import plugins_func.functions.web_search  # noqa: F401
 from core.providers.tools.server_plugins.plugin_executor import SEARCH_PLUGINS, ServerPluginExecutor
 from core.utils.current_time import get_valid_timezone
 from core.utils.prompt_manager import PromptManager
-from core.utils.util import uses_openai_search
+from core.utils.util import avoids_third_parties, uses_openai_search
 
 OPENAI = "https://api.openai.com/v1"
 OTHER = "https://open.bigmodel.cn/api/paas/v4/"
@@ -75,3 +75,25 @@ def test_get_valid_timezone():
     assert get_valid_timezone("Asia/Seoul") == "Asia/Seoul"
     assert get_valid_timezone("Mars/Base") == ""
     assert get_valid_timezone("") == ""
+
+
+GEMINI = "https://generativelanguage.googleapis.com/v1beta/openai/"
+
+
+@pytest.mark.parametrize("config", [make_config("", type="gemini"), make_config(GEMINI)])
+def test_gemini_uses_no_third_parties(config):
+    assert avoids_third_parties(config)
+    assert not uses_openai_search(config)
+    tools = set(ServerPluginExecutor(FakeConn(config)).get_tools())
+    assert "play_music" in tools and not SEARCH_PLUGINS & tools
+    manager = PromptManager(config)
+    assert manager._get_location_info("8.8.8.8") == ""
+    prompt = manager.build_enhanced_prompt("You are a helper", "device")
+    assert "You cannot search the web" in prompt
+    assert "check news" not in prompt
+
+
+def test_other_llms_keep_the_plugins():
+    assert not avoids_third_parties(make_config(OTHER))
+    prompt = PromptManager(make_config(OTHER)).build_enhanced_prompt("You are a helper", "device")
+    assert "check news → query tool" in prompt and "You cannot search the web" not in prompt

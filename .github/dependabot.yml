@@ -9,7 +9,7 @@ updates:
       ai-services:
         patterns:
           - "openai*"
-          - "google-generativeai"
+          - "google-genai"
           - "dashscope"
           - "baidu-aip"
           - "cozepy"

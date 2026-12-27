@@ -5,6 +5,10 @@ TAG = __name__
 logger = setup_logging()
 
 class LLMProviderBase(ABC):
+    # True if the model chooses well between text and function calls, so it does not need
+    # the direct_answer function
+    answers_directly = False
+
     @abstractmethod
     def response(self, session_id, dialogue):
         """LLM response generator"""
