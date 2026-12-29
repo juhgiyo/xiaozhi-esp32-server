@@ -830,6 +830,7 @@ TTS:
     # TTS API type
     type: edge
     voice: en-US-AvaMultilingualNeural  # Speaks many languages. For Chinese only: zh-CN-XiaoxiaoNeural
+    # One voice per language, which starts to speak sooner: ko-KR-SunHiNeural,en-US-JennyNeural
     output_dir: tmp/
     # Output language. Auto replies in the language the user speaks, which needs a voice that speaks many languages.
     # Set a language, such as English, Japanese, or Korean, to always reply in it
