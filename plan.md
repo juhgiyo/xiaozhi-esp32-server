@@ -76,6 +76,10 @@ One PR per task. Confirm that a task has landed before starting the next.
   - With Gemini, no IP lookup and no weather, news, or web search plugins, as with OpenAI. Gemini has no replacement for them: the terms of Google Search require a screen that shows its suggestions
   - OpenAI stays the default. Google's terms do not allow the Gemini API in services for users under 18
 
+- [ ] **12. Point to the firmware repository**. Blocked by: 11
+  - The firmware for our own device, with its plan and issues, is in [juhgiyo/xiaozhi-esp32](https://github.com/juhgiyo/xiaozhi-esp32)
+  - Rewrite `docs/firmware-build.md`, which describes an old ESP-IDF version and links to Chinese pages, as a short page that points there
+
 ## Stays in Chinese
 
 - `zh_CN` / `zh_TW` locale files, and the `-zh` user agreement and privacy policy pages
