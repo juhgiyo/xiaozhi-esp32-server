@@ -60,10 +60,27 @@ async def check_direct_exit(conn: "ConnectionHandler", text):
     _, text = remove_punctuation_and_length(text)
     if matches_phrase(text, conn.cmd_exit):
         conn.logger.bind(tag=TAG).info(f"Recognized an explicit exit command: {text}")
+        end_prompt = conn.config.get("end_prompt") or {}
+        if not conn.tts or end_prompt.get("enable", True) is False:
+            await send_stt_message(conn, text)
+            await conn.close()
+            return True
+        # Say goodbye, so the user knows that the command worked. The connection closes
+        # once the goodbye has played.
+        conn.sentence_id = uuid.uuid4().hex
+        conn.client_abort = False
+        conn.close_after_chat = True
         await send_stt_message(conn, text)
-        await conn.close()
+        speak_txt(conn, get_goodbye(text))
         return True
     return False
+
+
+def get_goodbye(text: str) -> str:
+    """Return a short goodbye in the language of the exit command"""
+    if any("가" <= char <= "힣" for char in text):
+        return "안녕! 또 만나!"
+    return "Goodbye! Talk to you soon!"
 
 
 async def analyze_intent_with_llm(conn: "ConnectionHandler", text):

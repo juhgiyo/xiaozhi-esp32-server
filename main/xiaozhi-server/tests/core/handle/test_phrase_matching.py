@@ -39,8 +39,38 @@ def test_empty_phrases_never_match():
 )
 async def test_direct_exit(monkeypatch, text, closes):
     monkeypatch.setattr(intentHandler, "send_stt_message", AsyncMock())
+    speak = MagicMock()
+    monkeypatch.setattr(intentHandler, "speak_txt", speak)
     conn = SimpleNamespace(
-        cmd_exit=CONFIG["exit_commands"], logger=MagicMock(), close=AsyncMock()
+        cmd_exit=CONFIG["exit_commands"], logger=MagicMock(), close=AsyncMock(),
+        config={}, tts=object(), sentence_id="old", client_abort=True, close_after_chat=False,
     )
     assert await intentHandler.check_direct_exit(conn, text) is closes
-    assert conn.close.await_count == int(closes)
+    # The connection closes after the goodbye has played, not before
+    assert conn.close.await_count == 0
+    assert conn.close_after_chat is closes
+    assert speak.call_count == int(closes)
+    if closes:
+        assert conn.sentence_id != "old" and conn.client_abort is False
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "overrides", [{"tts": None}, {"config": {"end_prompt": {"enable": False}}}]
+)
+async def test_direct_exit_without_goodbye(monkeypatch, overrides):
+    monkeypatch.setattr(intentHandler, "send_stt_message", AsyncMock())
+    speak = MagicMock()
+    monkeypatch.setattr(intentHandler, "speak_txt", speak)
+    conn = SimpleNamespace(**{
+        "cmd_exit": ["exit"], "logger": MagicMock(), "close": AsyncMock(), "config": {},
+        "tts": object(), **overrides,
+    })
+    assert await intentHandler.check_direct_exit(conn, "exit")
+    assert conn.close.await_count == 1
+    speak.assert_not_called()
+
+
+def test_goodbye_uses_the_language_of_the_command():
+    assert "안녕" in intentHandler.get_goodbye("대화 끝")
+    assert "Goodbye" in intentHandler.get_goodbye("stop talking")
