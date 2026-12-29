@@ -31,7 +31,7 @@ class TTSProvider(TTSProviderBase):
         else:
             self.voice = config.get("voice")
         # Several voices separated by commas, one per language, such as
-        # "ko-KR-SunHiNeural,en-US-AnaNeural"
+        # "ko-KR-SunHiNeural,en-US-JennyNeural"
         self.voices = [v.strip() for v in (self.voice or "").split(",") if v.strip()]
         # For languages that none of them speaks. A voice for one language can return no
         # audio for another

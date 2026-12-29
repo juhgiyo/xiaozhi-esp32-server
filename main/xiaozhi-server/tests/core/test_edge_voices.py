@@ -3,7 +3,7 @@ import pytest
 
 from core.providers.tts.edge import TTSProvider
 
-KO, EN, AVA = "ko-KR-SunHiNeural", "en-US-AnaNeural", "en-US-AvaMultilingualNeural"
+KO, EN, AVA = "ko-KR-SunHiNeural", "en-US-JennyNeural", "en-US-AvaMultilingualNeural"
 
 
 def provider(voice):

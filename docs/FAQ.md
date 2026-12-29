@@ -102,9 +102,9 @@ VAD:
 
 Set the language to `Auto`. Xiaozhi then follows you when you switch languages, even within one conversation.
 
-- **Console**: open `Config Role` for the agent, choose `Auto` under `Select Language`, and save. Then restart the device. The voice list then shows only voices that speak many languages: Ava, Emma, Brian, and "SunHi and Ana" (Korean and English) for Edge TTS, and the voices of OpenAI, MiniMax, CosyVoice (SiliconFlow), GPT-SoVITS, and FishSpeech. If the list has no `Auto`, the voices of that service speak only one or two languages. New agents start with `Auto` if they use Ava, which is the default voice. Existing agents keep their language.
+- **Console**: open `Config Role` for the agent, choose `Auto` under `Select Language`, and save. Then restart the device. The voice list then shows only voices that speak many languages: Ava, Emma, Brian, and "SunHi and Jenny" (Korean and English) for Edge TTS, and the voices of OpenAI, MiniMax, CosyVoice (SiliconFlow), GPT-SoVITS, and FishSpeech. If the list has no `Auto`, the voices of that service speak only one or two languages. New agents start with `Auto` if they use Ava, which is the default voice. Existing agents keep their language.
 - **Configuration file**: set `language: Auto` under the TTS you use in `config.yaml`. It is already set for `EdgeTTS`.
-- **Korean and English with Edge TTS**: choose "SunHi and Ana" in the console, or set `voice: ko-KR-SunHiNeural,en-US-AnaNeural`. Each phrase uses the voice of its language. In our test, Korean answers started several seconds sooner than with Ava. Phrases in other languages use Ava.
+- **Korean and English with Edge TTS**: choose "SunHi and Jenny" in the console, or set `voice: ko-KR-SunHiNeural,en-US-JennyNeural`. Each phrase uses the voice of its language. In our test, Korean answers started several seconds sooner than with Ava. Phrases in other languages use Ava.
 
 Two other parts also need to support the languages you speak:
 
