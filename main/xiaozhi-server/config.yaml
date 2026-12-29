@@ -531,11 +531,18 @@ ASR:
     # Steps:
     # 1. Log in to the OpenAI Platform: https://auth.openai.com/log-in
     # 2. Create an API key: https://platform.openai.com/settings/organization/api-keys
-    # 3. Choose gpt-4o-transcribe or GPT-4o mini Transcribe as the model. OpenAI shuts down both on February 26, 2027
+    # 3. Use the model gpt-transcribe. OpenAI shuts down gpt-4o-transcribe, gpt-4o-mini-transcribe, and whisper-1 on February 26, 2027
+    # Optional hints for gpt-transcribe, separated by commas:
+    #   languages: the languages to expect, such as ko,en
+    #   keywords: words that are hard to recognize, such as names
+    # prompt: optional description of what is recorded
     type: openai
     api_key: your-openai-api-key
     base_url: https://api.openai.com/v1/audio/transcriptions
-    model_name: gpt-4o-mini-transcribe
+    model_name: gpt-transcribe
+    languages: ""
+    keywords: ""
+    prompt: ""
     output_dir: tmp/
   GroqASR:
     # Groq speech recognition. Create an API key in the Groq Console first

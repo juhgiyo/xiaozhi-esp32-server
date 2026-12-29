@@ -100,6 +100,42 @@ async def test_openai_asr_request_non_blocking(tmp_path):
     assert b"test-model" in seen["body"]
 
 
+@pytest.mark.parametrize(
+    "config, sent",
+    [
+        ({"languages": "ko, en", "keywords": "산타,", "prompt": "A child"}, True),
+        ({"languages": ["ko", "en"], "keywords": ["산타"], "prompt": "A child"}, True),
+        ({"languages": "", "keywords": " , ", "prompt": None}, False),
+        ({}, False),
+    ],
+)
+async def test_openai_asr_sends_hints_only_when_set(tmp_path, config, sent):
+    wav = tmp_path / "test.wav"
+    wav.write_bytes(b"audio")
+    provider = openai_asr.ASRProvider(
+        {"output_dir": str(tmp_path), "model_name": "m", "base_url": "http://example.test", **config},
+        True,
+    )
+    seen = {}
+
+    async def handler(request):
+        seen["body"] = request.content.decode()
+        return httpx.Response(200, json={"text": "ok"})
+
+    provider._http_client = _mock_client(handler)
+    try:
+        await provider.speech_to_text([], "test", SimpleNamespace(file_path=wav))
+    finally:
+        await provider.close()
+
+    body = seen["body"]
+    assert body.count('name="languages[]"') == (2 if sent else 0)
+    assert body.count('name="keywords[]"') == (1 if sent else 0)
+    assert body.count('name="prompt"') == (1 if sent else 0)
+    if sent:
+        assert "\r\nko\r\n" in body and "\r\nen\r\n" in body and "산타" in body
+
+
 async def test_openai_asr_timeout_does_not_retry(tmp_path):
     wav = tmp_path / "test.wav"
     wav.write_bytes(b"audio")
