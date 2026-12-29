@@ -80,6 +80,10 @@ One PR per task. Confirm that a task has landed before starting the next.
   - The firmware for our own device, with its plan and issues, is in [juhgiyo/xiaozhi-esp32](https://github.com/juhgiyo/xiaozhi-esp32)
   - Rewrite `docs/firmware-build.md`, which describes an old ESP-IDF version and links to Chinese pages, as a short page that points there
 
+- [x] **13. Understand children better, and say goodbye** (#33). Blocked by: 12
+  - Speech recognition with OpenAI's `gpt-transcribe`, because OpenAI shuts down the older models on February 26, 2027. Expected languages, words, and a description are optional settings. Local speech recognition stays the default
+  - An exit command gets a short goodbye in Korean or English before the connection closes. Turning off `end_prompt` turns it off too
+
 ## Stays in Chinese
 
 - `zh_CN` / `zh_TW` locale files, and the `-zh` user agreement and privacy policy pages
