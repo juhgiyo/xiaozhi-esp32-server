@@ -10,12 +10,26 @@ TAG = __name__
 logger = setup_logging()
 
 
+def _split(value) -> List[str]:
+    """Accept a list, or text separated by commas as the console stores it"""
+    items = value if isinstance(value, (list, tuple)) else str(value or "").split(",")
+    return [str(item).strip() for item in items if str(item).strip()]
+
+
 class ASRProvider(AsyncHttpClientMixin, ASRProviderBase):
     def __init__(self, config: dict, delete_audio_file: bool):
         self.interface_type = InterfaceType.NON_STREAM
         self.api_key = config.get("api_key")
         self.api_url = config.get("base_url")
         self.model = config.get("model_name")        
+        # Hints for the model. Only gpt-transcribe accepts languages and keywords, so
+        # they are sent only when they are set
+        self.hints = {
+            "languages[]": _split(config.get("languages")),
+            "keywords[]": _split(config.get("keywords")),
+            "prompt": str(config.get("prompt") or "").strip(),
+        }
+        self.hints = {key: value for key, value in self.hints.items() if value}
         self.output_dir = config.get("output_dir")
         self.delete_audio_file = delete_audio_file
 
@@ -38,7 +52,8 @@ class ASRProvider(AsyncHttpClientMixin, ASRProviderBase):
             
             # Pass the model name in the data parameter
             data = {
-                "model": self.model
+                "model": self.model,
+                **self.hints,
             }
 
 
