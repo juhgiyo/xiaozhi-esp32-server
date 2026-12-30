@@ -62,6 +62,7 @@ async def check_direct_exit(conn: "ConnectionHandler", text):
         conn.logger.bind(tag=TAG).info(f"Recognized an explicit exit command: {text}")
         end_prompt = conn.config.get("end_prompt") or {}
         if not conn.tts or end_prompt.get("enable", True) is False:
+            conn.close_after_chat = True
             await send_stt_message(conn, text)
             await conn.close()
             return True

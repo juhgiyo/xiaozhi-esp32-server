@@ -16,6 +16,7 @@ class Message:
             tool_calls=None,
             tool_call_id=None,
             is_temporary=False,
+            is_carried_over=False,
     ):
         self.uniq_id = uniq_id if uniq_id is not None else str(uuid.uuid4())
         self.role = role
@@ -23,6 +24,7 @@ class Message:
         self.tool_calls = tool_calls
         self.tool_call_id = tool_call_id
         self.is_temporary = is_temporary  # Marks temporary messages (such as tool call reminders)
+        self.is_carried_over = is_carried_over  # Marks messages of the previous connection
 
 
 class Dialogue:

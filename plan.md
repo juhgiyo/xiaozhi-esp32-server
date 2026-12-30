@@ -84,6 +84,11 @@ One PR per task. Confirm that a task has landed before starting the next.
   - Speech recognition with OpenAI's `gpt-transcribe`, because OpenAI shuts down the older models on February 26, 2027. Expected languages, words, and a description are optional settings. Local speech recognition stays the default
   - An exit command gets a short goodbye in Korean or English before the connection closes. Turning off `end_prompt` turns it off too
 
+- [x] **14. Continue the conversation after a lost connection** (#35). Blocked by: 13
+  - A device that reconnects within 5 minutes gets the last 20 messages of its conversation, so an accidental button press, a restart, or a lost Wi-Fi connection does not make it forget the topic
+  - After a goodbye, a new conversation starts. `continue_conversation_time` changes the time, and 0 turns this off
+  - The messages are kept in the memory of the server only, so a restart of the server clears them
+
 ## Stays in Chinese
 
 - `zh_CN` / `zh_TW` locale files, and the `-zh` user agreement and privacy policy pages
