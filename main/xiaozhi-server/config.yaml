@@ -68,6 +68,10 @@ log:
 delete_audio: true
 # Seconds without voice input before disconnecting. Default: 120 (2 minutes)
 close_connection_no_voice_time: 120
+# If a device reconnects within this many seconds, it continues the conversation, unless
+# that ended with a goodbye. 0 always starts a new conversation. With the console, add this
+# parameter in Params Management to change it. Default: 300 (5 minutes)
+continue_conversation_time: 300
 # TTS request timeout (seconds)
 tts_timeout: 15
 # Tool call timeout (seconds)

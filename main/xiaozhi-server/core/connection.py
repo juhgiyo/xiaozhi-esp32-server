@@ -51,7 +51,7 @@ from config.manage_api_client import DeviceNotFoundException, DeviceBindExceptio
 from core.utils.prompt_manager import PromptManager
 from core.utils.voiceprint_provider import VoiceprintProvider, UNKNOWN_SPEAKER_NAME
 from core.utils.util import get_system_error_response
-from core.utils import textUtils
+from core.utils import recent_dialogues, textUtils
 
 
 TAG = __name__
@@ -246,6 +246,17 @@ class ConnectionHandler:
             # Authenticated, continue
             self.websocket = ws
 
+            # Continue the previous conversation if the device was cut off
+            carried_over = recent_dialogues.start(
+                self, float(self.config.get("continue_conversation_time", 300))
+            )
+            for message in carried_over:
+                self.dialogue.put(message)
+            if carried_over:
+                self.logger.bind(tag=TAG).info(
+                    f"Continuing the previous conversation with {len(carried_over)} messages"
+                )
+
             # Check whether the connection comes from MQTT
             request_path = ws.request.path
             self.conn_from_mqtt_gateway = request_path.endswith("?from=mqtt_gateway")
@@ -302,6 +313,7 @@ class ConnectionHandler:
 
     async def _save_and_close(self, ws):
         """Save the memory and close the connection"""
+        recent_dialogues.finish(self)
         try:
             # Daemon thread 1: generates the title independently (does not rely on the
             # memory model)
@@ -336,7 +348,13 @@ class ConnectionHandler:
                         asyncio.set_event_loop(loop)
                         loop.run_until_complete(
                             self.memory.save_memory(
-                                self.dialogue.dialogue, self.session_id
+                                # The previous connection saved its own messages
+                                [
+                                    m
+                                    for m in self.dialogue.dialogue
+                                    if not m.is_carried_over
+                                ],
+                                self.session_id,
                             )
                         )
                     except Exception as e:
