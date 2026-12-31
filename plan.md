@@ -92,6 +92,10 @@ One PR per task. Confirm that a task has landed before starting the next.
 - [x] **15. Use the device tools reliably with OpenAI** (#37). Blocked by: 14
   - The examples of tool calls at the start of a conversation leave out `direct_answer` for models that do not get this tool. With it, the model sometimes claimed that it could not read the battery
 
+- [x] **16. Understand short answers and short questions** (#39). Blocked by: 15
+  - An answer of one to three words does not change the language, because the speech recognition sometimes writes "yes" as "예스"
+  - The assistant calls the tool for the device status for questions as short as "Battery level."
+
 ## Stays in Chinese
 
 - `zh_CN` / `zh_TW` locale files, and the `-zh` user agreement and privacy policy pages
