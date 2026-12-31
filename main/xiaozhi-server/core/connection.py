@@ -882,22 +882,24 @@ class ConnectionHandler:
         # one call
 
         # Example 1: direct_answer (the reply is in the response parameter, no recursion
-        # needed)
-        da_tc_id = "fewshot_da_001"
-        self.dialogue.put(Message(role="user", content="Tell me a story", is_temporary=True))
-        self.dialogue.put(Message(
-            role="assistant",
-            tool_calls=[{
-                "id": da_tc_id,
-                "function": {"arguments": '{"response": "Sure, what kind of story would you like? A fairy tale, an adventure, or something funny? Pick one and I\'ll start!"}', "name": "direct_answer"},
-                "type": "function", "index": 0,
-            }],
-            is_temporary=True,
-        ))
-        self.dialogue.put(Message(
-            role="tool", tool_call_id=da_tc_id,
-            content="Replied directly", is_temporary=True,
-        ))
+        # needed). Left out if the model does not get this tool: an example of a missing
+        # tool makes it claim that its other tools are missing too
+        if not getattr(self.llm, "answers_directly", False):
+            da_tc_id = "fewshot_da_001"
+            self.dialogue.put(Message(role="user", content="Tell me a story", is_temporary=True))
+            self.dialogue.put(Message(
+                role="assistant",
+                tool_calls=[{
+                    "id": da_tc_id,
+                    "function": {"arguments": '{"response": "Sure, what kind of story would you like? A fairy tale, an adventure, or something funny? Pick one and I\'ll start!"}', "name": "direct_answer"},
+                    "type": "function", "index": 0,
+                }],
+                is_temporary=True,
+            ))
+            self.dialogue.put(Message(
+                role="tool", tool_call_id=da_tc_id,
+                content="Replied directly", is_temporary=True,
+            ))
 
         # Example 2: a real tool call (handle_exit_intent)
         if "handle_exit_intent" in tool_names:

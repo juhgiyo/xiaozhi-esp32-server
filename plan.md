@@ -89,6 +89,9 @@ One PR per task. Confirm that a task has landed before starting the next.
   - After a goodbye, a new conversation starts. `continue_conversation_time` changes the time, and 0 turns this off
   - The messages are kept in the memory of the server only, so a restart of the server clears them
 
+- [x] **15. Use the device tools reliably with OpenAI** (#37). Blocked by: 14
+  - The examples of tool calls at the start of a conversation leave out `direct_answer` for models that do not get this tool. With it, the model sometimes claimed that it could not read the battery
+
 ## Stays in Chinese
 
 - `zh_CN` / `zh_TW` locale files, and the `-zh` user agreement and privacy policy pages
