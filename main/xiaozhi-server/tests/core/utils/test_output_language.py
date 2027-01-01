@@ -47,8 +47,10 @@ def test_template_has_one_language_rule_per_mode():
     assert "language of the user's LATEST message" in auto
     assert "regardless of the language" not in auto
     assert SYSTEM_NOTICE in auto
+    assert "a short answer of one to three words" in auto
     assert "You MUST write EVERY response in Korean" in fixed
     assert "LATEST message" not in fixed
+    assert "a short answer of one to three words" not in fixed
 
 
 def test_language_change_is_not_hidden_by_the_prompt_cache():
