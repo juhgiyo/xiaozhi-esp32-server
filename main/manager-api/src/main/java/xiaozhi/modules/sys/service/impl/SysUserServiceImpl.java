@@ -23,6 +23,7 @@ import xiaozhi.common.service.impl.BaseServiceImpl;
 import xiaozhi.common.utils.ConvertUtils;
 import xiaozhi.modules.agent.service.AgentService;
 import xiaozhi.modules.device.service.DeviceService;
+import xiaozhi.modules.reminder.service.ReminderService;
 import xiaozhi.modules.security.password.PasswordUtils;
 import xiaozhi.modules.sys.dao.SysUserDao;
 import xiaozhi.modules.sys.dto.AdminPageUserDTO;
@@ -47,6 +48,8 @@ public class SysUserServiceImpl extends BaseServiceImpl<SysUserDao, SysUserEntit
     private final AgentService agentService;
 
     private final SysParamsService sysParamsService;
+
+    private final ReminderService reminderService;
 
     @Override
     public SysUserDTO getByUsername(String username) {
@@ -102,6 +105,8 @@ public class SysUserServiceImpl extends BaseServiceImpl<SysUserDao, SysUserEntit
         deviceService.deleteByUserId(id);
         // Delete an agent
         agentService.deleteAgentByUserId(id);
+        // Delete the reminders
+        reminderService.deleteByUserId(id);
     }
 
     @Override

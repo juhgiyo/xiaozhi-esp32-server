@@ -26,6 +26,9 @@ public class DeviceReportRespDTO {
     @Schema(description = "MQTT gateway settings")
     private MQTT mqtt;
 
+    @Schema(description = "Reminder settings")
+    private Reminders reminders;
+
     @Getter
     @Setter
     public static class Firmware {
@@ -74,6 +77,13 @@ public class DeviceReportRespDTO {
         private String url;
         @Schema(description = "WebSocket authentication token")
         private String token;
+    }
+
+    @Getter
+    @Setter
+    public static class Reminders {
+        @Schema(description = "Address where the device asks for its next reminder")
+        private String url;
     }
 
     @Getter

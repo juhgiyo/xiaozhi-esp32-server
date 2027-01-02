@@ -47,6 +47,14 @@ public class SwaggerConfig {
     }
 
     @Bean
+    public GroupedOpenApi reminderApi() {
+        return GroupedOpenApi.builder()
+                .group("reminder")
+                .pathsToMatch("/reminder/**", "/config/reminder/**")
+                .build();
+    }
+
+    @Bean
     public GroupedOpenApi timbreApi() {
         return GroupedOpenApi.builder()
                 .group("timbre")

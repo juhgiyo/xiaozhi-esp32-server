@@ -2,6 +2,7 @@ package xiaozhi.modules.device.service.impl;
 
 import java.nio.charset.StandardCharsets;
 import java.security.InvalidKeyException;
+import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -71,6 +72,9 @@ import xiaozhi.modules.sys.service.SysUserUtilService;
 @Service
 @AllArgsConstructor
 public class DeviceServiceImpl extends BaseServiceImpl<DeviceDao, DeviceEntity> implements DeviceService {
+
+    /** The Python server uses the same 30 days by default */
+    private static final long TOKEN_EXPIRE_SECONDS = 30L * 24 * 60 * 60;
 
     private final DeviceDao deviceDao;
     private final SysUserUtilService sysUserUtilService;
@@ -248,6 +252,14 @@ public class DeviceServiceImpl extends BaseServiceImpl<DeviceDao, DeviceEntity> 
         }
 
         response.setWebsocket(websocket);
+
+        // Tell the device where to ask for reminders, next to this endpoint. Other firmware ignores it
+        String otaUrl = sysParamsService.getValue(Constant.SERVER_OTA, true);
+        if (StringUtils.startsWithAny(otaUrl, "http://", "https://")) {
+            DeviceReportRespDTO.Reminders reminders = new DeviceReportRespDTO.Reminders();
+            reminders.setUrl(StringUtils.removeEnd(otaUrl.trim(), "/") + "/reminders");
+            response.setReminders(reminders);
+        }
 
         // Add the MQTT UDP settings
         // Get the MQTT gateway address from the system parameters. It is only used if the setting is valid
@@ -652,6 +664,36 @@ public class DeviceServiceImpl extends BaseServiceImpl<DeviceDao, DeviceEntity> 
         // Get the current timestamp in seconds
         long timestamp = System.currentTimeMillis() / 1000;
 
+        // Return format: signature.timestamp
+        return String.format("%s.%d", signToken(secretKey, clientId, username, timestamp), timestamp);
+    }
+
+    @Override
+    public boolean isDeviceTokenValid(String authorization, String clientId, String macAddress) {
+        if (!"true".equalsIgnoreCase(sysParamsService.getValue(Constant.SERVER_AUTH_ENABLED, true))) {
+            return true;
+        }
+        String secretKey = sysParamsService.getValue(Constant.SERVER_SECRET, false);
+        String[] parts = StringUtils.removeStart(StringUtils.defaultString(authorization), "Bearer ").split("\\.");
+        if (StringUtils.isBlank(secretKey) || parts.length != 2) {
+            return false;
+        }
+        try {
+            long timestamp = Long.parseLong(parts[1]);
+            if (System.currentTimeMillis() / 1000 - timestamp > TOKEN_EXPIRE_SECONDS) {
+                return false;
+            }
+            // At startup, a device without a client ID gets a token for its MAC address
+            String client = StringUtils.defaultIfBlank(clientId, macAddress);
+            return MessageDigest.isEqual(signToken(secretKey, client, macAddress, timestamp)
+                    .getBytes(StandardCharsets.UTF_8), parts[0].getBytes(StandardCharsets.UTF_8));
+        } catch (NumberFormatException | NoSuchAlgorithmException | InvalidKeyException e) {
+            return false;
+        }
+    }
+
+    private static String signToken(String secretKey, String clientId, String username, long timestamp)
+            throws NoSuchAlgorithmException, InvalidKeyException {
         // Build the content to sign: clientId|username|timestamp
         String content = String.format("%s|%s|%d", clientId, username, timestamp);
 
@@ -662,10 +704,7 @@ public class DeviceServiceImpl extends BaseServiceImpl<DeviceDao, DeviceEntity> 
         byte[] signature = hmac.doFinal(content.getBytes(StandardCharsets.UTF_8));
 
         // Encode the signature as URL-safe Base64 (without the = padding)
-        String signatureBase64 = Base64.getUrlEncoder().withoutPadding().encodeToString(signature);
-
-        // Return format: signature.timestamp
-        return String.format("%s.%d", signatureBase64, timestamp);
+        return Base64.getUrlEncoder().withoutPadding().encodeToString(signature);
     }
 
     /**

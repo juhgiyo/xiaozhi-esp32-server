@@ -261,4 +261,9 @@ public interface ErrorCode {
     int CORRECT_WORD_FILE_NAME_EXISTS = 10203; // The file name already exists
     int FILE_SIZE_OVER_LIMIT = 10204; // The file is too large
     int PARAM_VALIDATE_FAILED = 10205; // Parameter validation failed (too many items, or the owner of a document cannot be confirmed)
+
+    // Reminder error codes
+    int REMINDER_NOT_EXIST = 10206; // The reminder does not exist
+    int REMINDER_NO_DATE = 10207; // The time has passed, or the settings never lead to a date
+    int REMINDER_TOO_MANY = 10208; // The user has too many reminders
 }
