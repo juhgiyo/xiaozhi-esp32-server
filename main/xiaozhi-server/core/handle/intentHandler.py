@@ -59,6 +59,10 @@ async def check_direct_exit(conn: "ConnectionHandler", text):
     """Check for an explicit exit command"""
     _, text = remove_punctuation_and_length(text)
     if matches_phrase(text, conn.cmd_exit):
+        reminders = getattr(conn, "reminders", None)
+        if reminders and reminders.is_answer(text):
+            # The language model saves the answer
+            return False
         conn.logger.bind(tag=TAG).info(f"Recognized an explicit exit command: {text}")
         end_prompt = conn.config.get("end_prompt") or {}
         if not conn.tts or end_prompt.get("enable", True) is False:
