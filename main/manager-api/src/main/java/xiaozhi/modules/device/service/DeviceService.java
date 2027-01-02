@@ -131,6 +131,15 @@ public interface DeviceService extends BaseService<DeviceEntity> {
     String generateWebSocketToken(String clientId, String username) throws Exception;
 
     /**
+     * Check the token that a device got at startup, as the Python server does. Always true if authentication is off
+     *
+     * @param authorization Authorization header, with or without "Bearer"
+     * @param clientId      Client ID
+     * @param macAddress    MAC address
+     */
+    boolean isDeviceTokenValid(String authorization, String clientId, String macAddress);
+
+    /**
      * Search for devices by MAC address
      *
      * @param macAddress MAC address keyword
