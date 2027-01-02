@@ -24,6 +24,7 @@ from core.utils.util import (
     get_location_setting,
     uses_openai_search,
     SYSTEM_NOTICE,
+    is_auto_language,
 )
 from typing import Dict, Any
 from collections import deque
@@ -865,6 +866,7 @@ class ConnectionHandler:
         )
         if enhanced_prompt:
             self.change_system_prompt(enhanced_prompt)
+            self.dialogue.auto_language = is_auto_language(self.config)
             self.logger.bind(tag=TAG).debug("System prompt enhanced and updated")
 
     def _inject_tool_call_fewshot(self):
