@@ -95,3 +95,15 @@ def test_examples_do_not_count():
     d.put(Message(role="user", content="Tell me a long story", is_temporary=True))
     d.put(Message(role="user", content="안녕!"))
     assert d.get_llm_dialogue()[-1]["content"] == "안녕!"
+
+
+@pytest.mark.parametrize("message", ["센티.", "앤다.", "전화 받아.", "아이언맨."])
+def test_a_misheard_word_does_not_change_the_language(message):
+    hint = get_language_hint([message], "It's time: Brush Teeth. Tell me when you're done.")
+    assert "last message, not in Korean" in hint
+    assert get_language_hint([message], "양치할 시간이야.") == ""
+
+
+@pytest.mark.parametrize("message", ["다 했어.", "응.", "이거 뭐야?", "알람 꺼 줘.", "이따가 할게."])
+def test_a_clear_short_korean_answer_is_not_misheard(message):
+    assert "last message" not in get_language_hint([message], ENGLISH)

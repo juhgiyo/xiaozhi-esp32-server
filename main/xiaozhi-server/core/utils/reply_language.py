@@ -7,6 +7,12 @@ from core.utils.util import SYSTEM_NOTICE
 # "예스", or hears a mumbled word as Korean. Korean needs fewer words for a sentence
 MIN_WORDS = {"ko": 3, "other": 4}
 
+# Short Korean messages that are clear enough: common answers, requests, and questions
+CLEAR_KOREAN = re.compile(
+    r"^(?:응|네|예|어|아니|아직|이따|나중|싫|좋|안녕|알았|알겠|고마|그만)"
+    r"|했어|했다|끝났|끝냈|할게|할래|일어났|꺼|뭐|뭘|왜|누구|어디|언제|해 ?줘|안 돼"
+)
+
 LANGUAGE_REQUEST = re.compile(
     r"\b(?:speak|talk|say|answer|reply)\w*\b.*\b(?:Korean|English)\b"
     r"|(?:한국어|한국말|영어|우리말)로",
@@ -55,6 +61,15 @@ def get_language_hint(user_messages: list, last_reply: str = None) -> str:
             break
     if chosen is None:
         script, words = _count(texts[-1])
+        if (
+            script == "ko"
+            and _count(last_reply or "")[0] == "other"
+            and not CLEAR_KOREAN.search(texts[-1])
+        ):
+            return (
+                f"{SYSTEM_NOTICE} Speech recognition probably misheard the user. Your reply "
+                "must be in the language of your last message, not in Korean."
+            )
         if words < 2:
             return ""
         chosen = texts[-1], script

@@ -55,7 +55,9 @@ class ASRProvider(AsyncHttpClientMixin, ASRProviderBase):
                 "model": self.model,
                 **self.hints,
             }
-
+            # Only if the user set keywords, because other models reject them
+            if self.extra_keywords and "keywords[]" in self.hints:
+                data["keywords[]"] = [*self.hints["keywords[]"], *self.extra_keywords]
 
             # Read a snapshot and upload it, instead of passing the file handle directly
             with open(file_path, "rb") as audio_file:

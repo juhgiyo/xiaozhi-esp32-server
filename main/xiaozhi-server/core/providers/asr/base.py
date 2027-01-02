@@ -31,6 +31,9 @@ logger = setup_logging()
 
 
 class ASRProviderBase(ABC):
+    # Phrases that the user may say next, for providers that accept such hints
+    extra_keywords = ()
+
     def __init__(self):
         pass
 
@@ -122,6 +125,9 @@ class ASRProviderBase(ABC):
             wav_data = None
             if conn.voiceprint_provider and combined_pcm_data:
                 wav_data = self._pcm_to_wav(combined_pcm_data)
+
+            reminders = getattr(conn, "reminders", None)
+            self.extra_keywords = reminders.get_keywords() if reminders else ()
 
             # Define the ASR task
             asr_task = self.speech_to_text_wrapper(

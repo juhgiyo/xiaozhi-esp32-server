@@ -136,6 +136,38 @@ async def test_openai_asr_sends_hints_only_when_set(tmp_path, config, sent):
         assert "\r\nko\r\n" in body and "\r\nen\r\n" in body and "산타" in body
 
 
+@pytest.mark.parametrize("keywords, sent", [("산타", 3), ("", 0)])
+async def test_openai_asr_sends_the_phrases_of_the_reminders(tmp_path, keywords, sent):
+    provider = openai_asr.ASRProvider(
+        {"output_dir": str(tmp_path), "model_name": "m", "base_url": "http://example.test", "keywords": keywords},
+        True,
+    )
+    bodies = []
+
+    async def handler(request):
+        bodies.append(request.content.decode(errors="ignore"))
+        return httpx.Response(200, json={"text": ""})
+
+    provider._http_client = _mock_client(handler)
+    phrases = ("I'm done", "I'm not done")
+    conn = SimpleNamespace(
+        voiceprint_provider=None,
+        session_id="s",
+        reminders=SimpleNamespace(get_keywords=lambda: phrases),
+    )
+    try:
+        await provider.handle_voice_stop(conn, [b"\0\0" * 1600])
+        phrases = ()
+        await provider.handle_voice_stop(conn, [b"\0\0" * 1600])
+    finally:
+        await provider.close()
+
+    assert bodies[0].count('name="keywords[]"') == sent
+    assert ("\r\nI'm not done\r\n" in bodies[0]) == bool(sent)
+    # They are gone once no reminder waits for an answer
+    assert bodies[1].count('name="keywords[]"') == (1 if sent else 0)
+
+
 async def test_openai_asr_timeout_does_not_retry(tmp_path):
     wav = tmp_path / "test.wav"
     wav.write_bytes(b"audio")
