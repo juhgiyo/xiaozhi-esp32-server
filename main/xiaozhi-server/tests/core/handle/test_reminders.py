@@ -14,6 +14,7 @@ settings.config_file_valid = True
 
 from core.handle import receiveAudioHandle, reminderHandle
 from core.handle.abortHandle import handleAbortMessage
+from core.handle.intentHandler import check_direct_exit
 from core.handle.reminderHandle import Reminders, get_announcement
 from core.handle.sendAudioHandle import _do_send_audio
 from core.utils.dialogue import Dialogue, Message
@@ -360,6 +361,41 @@ def test_only_the_user_counts_as_an_answer(monkeypatch):
     assert spoke
 
 
+@pytest.mark.parametrize(
+    "text, exits",
+    [("I'm done.", False), ("다 했어!", False), ("Goodbye.", True), ("Stop talking.", True)],
+)
+def test_done_answers_the_reminder_instead_of_ending(run, text, exits):
+    """ "I'm done" is also an exit command"""
+    api, conn = Api(reminder()), make_conn()
+    conn.cmd_exit = ["I'm done", "다 했어", "goodbye", "stop talking"]
+
+    async def test():
+        await announce(conn)
+        conn.reminders.user_spoke()
+        assert await check_direct_exit(conn, text) is exits
+        # Confirmed: now it ends the conversation again
+        api.open = []
+        await conn.reminders.load()
+        assert await check_direct_exit(conn, text)
+
+    run(api, test)
+
+
+@pytest.mark.parametrize("times, turns, answer", [(1, 1, True), (0, 1, False), (1, 2, False)])
+def test_done_answers_an_earlier_reminder_only_at_first(run, times, turns, answer):
+    api, conn = Api(reminder(announcedTimes=times)), make_conn()
+
+    async def test():
+        await conn.reminders.load()
+        for _ in range(turns):
+            conn.reminders.user_spoke()
+        assert conn.reminders.is_answer("Imdone") is answer
+
+    run(api, test)
+    assert ("you announced it earlier" in conn.dialogue.reminders) is bool(times)
+
+
 # ---------- The tool ----------
 
 
@@ -398,6 +434,24 @@ def test_ok_confirms_only_what_needs_no_action(run, kind, early, saved):
     _, result = update(run, api, [1], "heard")
     assert api.answers == ([("a", True, 10)] if saved else [])
     assert ("still open" in result) != saved
+
+
+@pytest.mark.parametrize(
+    "text, saved",
+    [("I'm done.", ["1"]), ("Done!", ["1"]), ("다 했어.", ["1"]), ("I did both.", ["1", "2"]),
+     ("I brushed and went to soccer.", ["1", "2"])],
+)
+def test_only_done_confirms_only_what_was_announced(run, text, saved):
+    api = Api(reminder(announcedTimes=1), reminder("2", "event", "Soccer"))
+    conn = make_conn()
+    conn.dialogue.put(Message(role="user", content=text))
+
+    async def test():
+        await conn.reminders.load()
+        await update_reminder(conn, [1, 2], "done")
+
+    run(api, test)
+    assert [id for id, done, _ in api.answers if done] == saved
 
 
 def test_a_single_number_is_accepted(run):

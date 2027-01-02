@@ -42,6 +42,17 @@ ALARM_OFF_SECONDS = 30
 API_TIMEOUT_SECONDS = 10
 START_TIMEOUT_SECONDS = 20
 
+# Phrases such as "I'm done" can end a conversation, but also answer a reminder. Compared
+# without spaces and punctuation
+DONE_PHRASE = re.compile("done|finish|다했|끝났|끝냈", re.IGNORECASE)
+
+# The whole sentence says "done" without saying what
+ONLY_DONE = re.compile(
+    r"(ok|okay|yes|yeah|응|네)?(im|iam|weare|were)?(all)?(done|finished)(now)?"
+    "|(응|네)?(나|저)?(이제|벌써)?(다)?(했|끝났|끝냈)어(요)?",
+    re.IGNORECASE,
+)
+
 # Tasks that must finish even if the connection is closed. The event loop itself keeps
 # only weak references
 _background_tasks = set()
@@ -162,6 +173,17 @@ class Reminders:
         self._quiet_since = time.time()
         self._turn_off_alarms_soon()
 
+    def is_answer(self, text: str) -> bool:
+        """Whether an exit command such as "I'm done" answers a reminder instead: one that
+        was announced in this conversation, or earlier if it is the first thing the user
+        says"""
+        if not DONE_PHRASE.search(text):
+            return False
+        return any(
+            r["id"] in self._announced or (r["announcedTimes"] and self._turns <= 1)
+            for r in self.open
+        )
+
     def interrupted(self, sentence_id):
         """The user stopped a reply with a phrase or the button"""
         if sentence_id == self._sentence_id:
@@ -190,6 +212,7 @@ class Reminders:
         language model"""
         by_number = {self._numbers[r["id"]]: r for r in self.open}
         results = []
+        only_done = self._user_said_only_done()
         for number in numbers:
             reminder = by_number.get(number)
             if reminder is None:
@@ -199,6 +222,10 @@ class Reminders:
             if status == "heard" and (reminder["kind"] == "chore" or reminder["early"]):
                 # "OK" does not finish a chore, and an early reminder comes again
                 results.append(f"{name}: still open, you will remind again.")
+                continue
+            if only_done and not self._was_announced(reminder):
+                # The model also reports later reminders, whatever the prompt says
+                results.append(f"{name}: still open, because the user did not name it.")
                 continue
             done = status != "later"
             saved = await self._call(
@@ -216,6 +243,15 @@ class Reminders:
                 results.append(f"{name}: you will remind again in {minutes} minutes.")
         await self.load()
         return " ".join(results) + " Answer in one short sentence, without a question."
+
+    def _was_announced(self, reminder: dict) -> bool:
+        return reminder["id"] in self._announced or bool(reminder["announcedTimes"])
+
+    def _user_said_only_done(self) -> bool:
+        text = next(
+            (m.content for m in reversed(self.conn.dialogue.dialogue) if m.role == "user"), ""
+        )
+        return bool(ONLY_DONE.fullmatch(re.sub(r"[\W_]", "", text or "")))
 
     def should_end_quietly(self) -> bool:
         """Whether nobody answers in a conversation that a reminder opened"""
@@ -255,6 +291,8 @@ class Reminders:
                     if r["early"]
                     else ", you just announced it"
                 )
+            elif r["announcedTimes"]:
+                line += ", you announced it earlier"
             lines.append(line)
         return PROMPT.format(reminders="\n".join(lines), no_new=NO_NEW_REMINDERS)
 
