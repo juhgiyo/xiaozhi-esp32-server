@@ -14,7 +14,9 @@ A parent adds chores, events, and alarms in the web console. Buddy announces the
 | Early reminder (default) | 10 minutes before | 30 minutes before | Off |
 | Repeats if not confirmed (default) | Every 10 minutes, 3 times | Every 5 minutes, 2 times | Every 5 minutes, 3 times |
 
-- All defaults can be changed for each reminder. All three kinds have the same options.
+- These numbers are only the values that a new reminder starts with. All three kinds have the same settings, and each reminder has its own:
+  - **Early reminders:** none, one, or several, each at any number of minutes, hours, or days before
+  - **Repeated reminders:** on or off, the minutes between them (1 to 120), and how many (1 to 20)
 - For a chore, "OK, I will" is not a confirmation: Buddy reminds again. "Stop talking" only makes Buddy quiet.
 - "In 5 minutes" or "later" moves the next reminder, for every kind.
 - An early reminder plays once. If the child says at that point that the chore is done, the main reminder is skipped.
@@ -22,25 +24,14 @@ A parent adds chores, events, and alarms in the web console. Buddy announces the
 
 ## Web console
 
-A new page, **Reminders**, with a list for today and a list of all reminders.
+A new page, **Reminders**, that is quick to use:
 
-```
-Today                                                    [+ Add]
-  07:00  Alarm  Wake up          Confirmed 07:01
-  16:30  Event  Soccer practice  Reminded early at 16:00
-  19:30  Chore  Brush teeth      Waiting        [Done] [Skip]
-
-Add reminder
-  Kind       (•) Chore  ( ) Event  ( ) Alarm
-  Title      [ Brush teeth              ]
-  Buddy says [ optional, own sentence   ]
-  Device     [ Buddy v ]
-  Date, time [ 2027-01-04 ] [ 19:30 ]
-  Repeat     [ Weekdays v ]   Ends [ Never v ]
-  Early      [x] 10 minutes before   [+ Add another]
-  If not confirmed, remind every [ 10 ] minutes, up to [ 3 ] times
-  Next: Mon Jan 4, Tue Jan 5, Wed Jan 6              [Save]
-```
+- Today's reminders are on one side, with Done and Skip. All reminders are on the other, and can be filtered by kind
+- One button adds a reminder. A click on a reminder opens the same form to edit it
+- Each reminder has a switch to pause it and a button to delete it. A deleted reminder can be brought back with Undo
+- The form starts with the usual values, so a title, a date, and a time are enough. Rarely used settings are under "More options"
+- Before saving, the form says in words what will happen, with the next three dates
+- It also works on the small screen of a phone
 
 - **Repeat:** never, daily, weekdays, weekends, weekly on chosen days, every N days or weeks, monthly, yearly
 - **Ends:** never, on a date, or after a number of times
@@ -115,7 +106,7 @@ One pull request each. Every task has automated tests.
 | # | Task | Repository | Blocked by | Done when |
 | --- | --- | --- | --- | --- |
 | 17 | Store reminders and calculate their dates | Server | – | Tests cover every repeat option, both clock changes, month ends, and access by another user |
-| 18 | Reminders page in the console | Server | 17 | Add, change, pause, skip, and delete work in the browser |
+| 18 | Reminders page in the console | Server | 17 | Add, change, pause, skip, delete, and undo work in the browser, also at the width of a phone. Early and repeated reminders can be set for each reminder |
 | 19 | Announce reminders and understand the answer | Server | 17 | "Done", "later", "OK", and silence give the right status, in Korean and English |
 | 13 | Ask for reminders and start the conversation | Firmware | 19 | The bear announces each kind from idle and during a conversation. "Hey, Buddy" still works, and free memory stays safe |
 | 20 | Test at home for some days | Both | 18, firmware 13 | Early, repeated, and missed reminders work on the real schedule, also with the server off |
