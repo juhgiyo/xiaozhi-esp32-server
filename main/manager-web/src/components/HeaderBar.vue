@@ -25,6 +25,11 @@
           }" />
           <span class="nav-text">{{ $t("header.smartManagement") }}</span>
         </div>
+        <div class="equipment-management" :class="{ 'active-tab': $route.path === '/reminders' }"
+          @click="handleRouter('reminders')">
+          <i class="el-icon-alarm-clock"></i>
+          <span class="nav-text">{{ $t("header.reminders") }}</span>
+        </div>
         <!-- Normal users see the voice clone entry -->
         <div v-if="!userInfo.superAdmin && featureStatus.voiceClone" class="equipment-management"
           :class="{ 'active-tab': $route.path === '/voice-clone-management' }"
@@ -206,6 +211,7 @@ export default {
       // Page navigation configuration
       routerPaths: {
         home: "/home",
+        reminders: "/reminders",
         modelConfig: "/model-config",
         knowledgeBaseManagement: "/knowledge-base-management",
         addressBookManagement: "/address-book-management",
@@ -617,6 +623,38 @@ export default {
   .equipment-management {
     min-width: 80px;
     font-size: 10px;
+  }
+}
+
+/* On a phone, the navigation scrolls sideways. Pages that do not fit a phone keep their own width */
+@media (max-width: 700px) {
+  .header {
+    min-width: 0;
+    padding: 0;
+  }
+
+  .header-left {
+    min-width: 0;
+  }
+
+  .brand-img,
+  .header-right .el-user-dropdown {
+    display: none;
+  }
+
+  .header-container {
+    gap: 8px;
+  }
+
+  .header-center {
+    min-width: 0;
+    overflow-x: auto;
+    border-radius: 20px;
+  }
+
+  .equipment-management {
+    font-size: 13px;
+    min-width: 0;
   }
 }
 

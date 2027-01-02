@@ -1,0 +1,97 @@
+// Shared by the page and the form of the reminders
+$ink: #2b3152;
+$mute: #5d6588;
+$line: #dfe5f7;
+$border: #c9d2ee;
+$primary: #4663e6;
+$danger: #b42318;
+
+.button {
+  min-height: 44px;
+  padding: 0 16px;
+  border: 1px solid $line;
+  border-radius: 10px;
+  background: #fff;
+  color: $ink;
+  font: inherit;
+  cursor: pointer;
+
+  &:hover {
+    background: #e9eeff;
+  }
+
+  &.primary {
+    border-color: $primary;
+    background: $primary;
+    color: #fff;
+    font-weight: 600;
+
+    &:hover {
+      background: #3650cc;
+    }
+  }
+
+  &.danger {
+    color: $danger;
+  }
+
+  &:disabled {
+    opacity: 0.6;
+    cursor: default;
+  }
+}
+
+.button:focus-visible,
+.input:focus-visible,
+summary:focus-visible {
+  outline: 3px solid #9db0ff;
+  outline-offset: 1px;
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.chip {
+  position: relative;
+
+  input {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    opacity: 0;
+    cursor: pointer;
+  }
+
+  span {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    min-height: 44px;
+    padding: 0 14px;
+    border: 1px solid $border;
+    border-radius: 22px;
+    background: #fff;
+    font-size: 15px;
+  }
+
+  input:checked + span {
+    border-color: $primary;
+    background: $primary;
+    color: #fff;
+  }
+
+  input:focus-visible + span {
+    outline: 3px solid #9db0ff;
+    outline-offset: 2px;
+  }
+
+  input:disabled + span {
+    opacity: 0.5;
+  }
+}
