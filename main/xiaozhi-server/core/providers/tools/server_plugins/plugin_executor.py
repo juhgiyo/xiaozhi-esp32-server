@@ -115,7 +115,7 @@ class ServerPluginExecutor(ToolExecutor):
         tools = {}
 
         # Get the required functions
-        necessary_functions = ["handle_exit_intent", "get_lunar"]
+        necessary_functions = ["handle_exit_intent", "get_lunar", "update_reminder"]
 
         # Get the functions in the configuration
         config_functions = self.config["Intent"][

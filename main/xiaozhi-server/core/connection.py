@@ -40,6 +40,7 @@ from core.utils.dialogue import Message, Dialogue
 from core.providers.asr.dto.dto import InterfaceType
 from core.handle.textHandle import handleTextMessage
 from core.handle.sendAudioHandle import send_tts_message
+from core.handle.reminderHandle import Reminders
 from core.providers.tools.unified_tool_handler import UnifiedToolHandler
 from plugins_func.loadplugins import auto_import_modules
 from plugins_func.register import Action, ActionResponse, all_function_registry, module_func_map
@@ -223,6 +224,9 @@ class ConnectionHandler:
         # Marks whether this is answering an incoming call
         self.incoming_call = None
 
+        # Chores, events, and alarms of this device
+        self.reminders = Reminders(self)
+
     async def handle_connection(self, ws: websockets.ServerConnection):
         try:
             # Get the running event loop (must be in an async context)
@@ -392,14 +396,19 @@ class ConnectionHandler:
 
     async def _route_message(self, message):
         """Message routing"""
-        # hello is allowed through before the binding check
+        # hello is allowed through before the binding check, and so is reminder, which
+        # waits for the components itself. A dropped reminder would leave the
+        # connection open in silence
         if not self.bind_completed_event.is_set() or self.need_bind:
             if isinstance(message, str) and message.lstrip().startswith("{"):
                 try:
                     parsed = json.loads(message)
                 except json.JSONDecodeError:
                     parsed = None
-                if isinstance(parsed, dict) and parsed.get("type") == "hello":
+                if isinstance(parsed, dict) and parsed.get("type") in (
+                    "hello",
+                    "reminder",
+                ):
                     await handleTextMessage(self, message)
                     return
 
@@ -988,8 +997,12 @@ class ConnectionHandler:
         try:
             # Get the device-specific configuration asynchronously
             await self._initialize_private_config_async()
+            if self.executor is None:  # Already released by close()
+                return
             # Initialize components in the thread pool
             self.executor.submit(self._initialize_components)
+            if self.read_config_from_api and not self.need_bind:
+                await self.reminders.load()
         except Exception as e:
             self.logger.bind(tag=TAG).error(f"Background initialization failed: {e}")
 
@@ -1326,6 +1339,11 @@ class ConnectionHandler:
                 and not force_final_answer
         ):
             functions = list(self.func_handler.get_functions())
+            reminders = getattr(self, "reminders", None)
+            if not (reminders and reminders.open):
+                functions = [
+                    f for f in functions if f["function"]["name"] != "update_reminder"
+                ]
             # Inject the virtual direct_answer tool only on the first call
             # It is not injected in recursive calls (depth>0), so the model does not
             # call direct_answer again while writing a text reply and loop
@@ -1900,6 +1918,8 @@ class ConnectionHandler:
 
     def clearSpeakStatus(self):
         self.client_is_speaking = False
+        if getattr(self, "reminders", None):
+            self.reminders.reply_ended()
         self.logger.bind(tag=TAG).debug(f"Cleared the server speaking state")
 
     async def close(self, ws=None):

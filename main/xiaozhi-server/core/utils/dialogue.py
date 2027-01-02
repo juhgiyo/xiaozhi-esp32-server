@@ -31,6 +31,8 @@ class Dialogue:
     def __init__(self, timezone: str = ""):
         self.dialogue: List[Message] = []
         self.timezone = timezone
+        # The open reminders and how to handle the answers, for the system prompt
+        self.reminders = ""
         # Get the current time
         self.current_time = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
 
@@ -153,6 +155,9 @@ class Dialogue:
                     full_prompt += speakers_info
             except:
                 pass
+
+            if self.reminders:
+                full_prompt += "\n" + self.reminders
 
             dialogue.append({"role": "system", "content": full_prompt})
 

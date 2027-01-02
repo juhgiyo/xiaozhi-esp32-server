@@ -85,6 +85,10 @@ async def startToChat(conn: "ConnectionHandler", text, speaker=None):
         await check_bind_device(conn)
         return
 
+    reminders = getattr(conn, "reminders", None)
+    if reminders and actual_text != get_end_prompt(conn.config):
+        reminders.user_spoke()
+
     # If today's output exceeds the character limit
     if conn.max_output_size > 0:
         if check_device_output_limit(
@@ -124,6 +128,11 @@ async def startToChat(conn: "ConnectionHandler", text, speaker=None):
 async def no_voice_close_connect(conn: "ConnectionHandler", have_voice):
     if have_voice:
         conn.last_activity_time = time.time() * 1000
+        return
+    reminders = getattr(conn, "reminders", None)
+    if reminders and not conn.close_after_chat and reminders.should_end_quietly():
+        conn.logger.bind(tag=TAG).info("Nobody answers, ending the conversation quietly")
+        await conn.close()
         return
     # Check for a timeout only if the timestamp has been initialized
     if conn.last_activity_time > 0.0:

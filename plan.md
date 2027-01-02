@@ -102,7 +102,7 @@ One PR per task. Confirm that a task has landed before starting the next.
 
 - [x] **18. Add a Reminders page to the console** (#42). Blocked by: 17
 
-- [ ] **19. Announce reminders and understand the answer** (#43). Blocked by: 17
+- [x] **19. Announce reminders and understand the answer** (#43). Blocked by: 17
   - After this, the firmware gets its part (juhgiyo/xiaozhi-esp32#30)
 
 - [ ] **20. Test the reminders at home** (#44). Blocked by: 18 and juhgiyo/xiaozhi-esp32#30

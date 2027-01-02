@@ -292,6 +292,9 @@ async def _do_send_audio(conn: "ConnectionHandler", opus_packet, flow_control):
         # Send the Opus packet directly
         await conn.websocket.send(opus_packet)
 
+    if packet_index == 0 and getattr(conn, "reminders", None):
+        conn.reminders.playback_started(flow_control["sentence_id"])
+
     # Update the flow control state
     flow_control["packet_count"] = packet_index + 1
     flow_control["sequence"] = sequence + 1
