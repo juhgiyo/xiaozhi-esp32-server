@@ -172,6 +172,14 @@ const routes = [
       return import('../views/AddressBookManagement.vue')
     }
   },
+  // Chores, events, and alarms
+  {
+    path: '/reminders',
+    name: 'ReminderManagement',
+    component: function () {
+      return import('../views/ReminderManagement.vue')
+    }
+  },
 ]
 const router = new VueRouter({
   base: process.env.VUE_APP_PUBLIC_PATH || '/',
