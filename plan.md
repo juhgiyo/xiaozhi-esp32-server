@@ -96,6 +96,17 @@ One PR per task. Confirm that a task has landed before starting the next.
   - An answer of one to three words does not change the language, because the speech recognition sometimes writes "yes" as "예스"
   - The assistant calls the tool for the device status for questions as short as "Battery level."
 
+- [ ] **17. Store reminders and calculate their dates** (#41). Blocked by: 16
+  - Chores, events, and alarms, once or repeated, with early reminders and repeated reminders until somebody confirms. The whole plan: [docs/reminders.md](docs/reminders.md)
+  - Tables, endpoints for the console, the Python server, and the device
+
+- [ ] **18. Add a Reminders page to the console** (#42). Blocked by: 17
+
+- [ ] **19. Announce reminders and understand the answer** (#43). Blocked by: 17
+  - After this, the firmware gets its part (juhgiyo/xiaozhi-esp32#30)
+
+- [ ] **20. Test the reminders at home** (#44). Blocked by: 18 and juhgiyo/xiaozhi-esp32#30
+
 ## Stays in Chinese
 
 - `zh_CN` / `zh_TW` locale files, and the `-zh` user agreement and privacy policy pages
