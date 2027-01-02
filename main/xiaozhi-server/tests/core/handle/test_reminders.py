@@ -541,3 +541,15 @@ def test_several_reminders_share_the_closing():
     assert get_announcement([reminder(), reminder("2", "event", "축구")]) == (
         "It's time! Brush teeth. 시간 됐어! 축구. Tell me when you're done!"
     )
+
+
+def test_speech_recognition_expects_an_answer_only_after_an_announcement():
+    conn = make_conn()
+    conn.reminders.open = [reminder()]
+    assert conn.reminders.get_keywords() == ()
+    conn.reminders.open = [reminder(announcedTimes=1)]
+    # Both, because "I'm not done" was heard as "I'm done" with only the first. No Korean
+    # ones, because "안 했어" was heard as "다 했어"
+    assert conn.reminders.get_keywords() == ("I'm done", "I'm not done")
+    conn.reminders.open = []
+    assert conn.reminders.get_keywords() == ()

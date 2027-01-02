@@ -46,6 +46,11 @@ START_TIMEOUT_SECONDS = 20
 # without spaces and punctuation
 DONE_PHRASE = re.compile("done|finish|다했|끝났|끝냈", re.IGNORECASE)
 
+# Without this hint, speech recognition often hears "I'm done" as a Korean word or not at
+# all. It needs both phrases: with only the first, "I'm not done" became "I'm done". Do not
+# add Korean ones: with "다 했어", it heard "안 했어" (I did not) as "다 했어" (I did)
+ANSWER_KEYWORDS = ("I'm done", "I'm not done")
+
 # The whole sentence says "done" without saying what
 ONLY_DONE = re.compile(
     r"(ok|okay|yes|yeah|응|네)?(im|iam|weare|were)?(all)?(done|finished)(now)?"
@@ -184,6 +189,10 @@ class Reminders:
             for r in self.open
         )
 
+    def get_keywords(self) -> tuple:
+        """Phrases that speech recognition should expect"""
+        return ANSWER_KEYWORDS if any(map(self._was_announced, self.open)) else ()
+
     def interrupted(self, sentence_id):
         """The user stopped a reply with a phrase or the button"""
         if sentence_id == self._sentence_id:
@@ -316,7 +325,7 @@ The user can answer in any words and at any time. Report the answer with the too
 - "heard": the user only shows that they heard it, such as "OK", "got it", "I will", or "알았어". This is not "done".
 - "later": the user wants to be reminded again, such as "later", "in 5 minutes", or "이따가 다시 말해 줘". Add the minutes if the user said them. This also works for a reminder in the list that you have not announced yet: "remind me to ... in 20 minutes".
 "Almost done", "not yet", and "거의 다 했어" are none of these: do not report that reminder, and encourage the user in one short sentence. If another one is done, report that one.
-A short answer right after an announcement is about what you just announced. If the user names an activity, report only the reminder about that activity and say nothing about the others: "I brushed my teeth" does not finish or answer any other chore that you announced with it. If they finished something else, such as homework when the list has no homework, do not call the tool. If it is unclear which reminder the user means, ask. Never say that you saved something or will remind again without calling the tool now. Do not bring up reminders that you have not announced, unless the user asks.
+A short answer right after an announcement is about what you just announced. If the user names an activity, report only the reminder about that activity and say nothing about the others: "I brushed my teeth" does not finish or answer any other chore that you announced with it. If they finished something else, such as homework when the list has no homework, do not call the tool. Speech recognition sometimes writes "I'm done" as a similar Korean word, such as "아이언맨", "산타", or "앤다". If the answer right after an announcement is a word or two that make no sense there, do not talk about these words and do not call the tool: ask in one short sentence whether the user is done. If it is unclear which reminder the user means, ask. Never say that you saved something or will remind again without calling the tool now. Do not bring up reminders that you have not announced, unless the user asks.
 {no_new}
 </reminders>"""
 

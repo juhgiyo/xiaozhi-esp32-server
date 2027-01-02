@@ -18,7 +18,8 @@ A parent adds chores, events, and alarms in the web console. Buddy announces the
 - For a chore, "OK, I will" is not a confirmation: Buddy reminds again. "Stop talking" only makes Buddy quiet.
 - "In 5 minutes" or "later" moves the next reminder, for every kind.
 - No exact words are needed: the language model understands the meaning, in Korean and English. "I am done", "finished", "turn off the alarm", and "alarm off" all work, and "almost done" is not a confirmation. "I'm done" may also be an exit command. While a reminder waits for an answer, it confirms the reminder and does not end the conversation
-- This works while Buddy listens. While the alarm rings or Buddy talks, it only hears its built-in phrases, such as "Stop talking", and `BOOT`. So an alarm rings for about 10 seconds, then Buddy speaks and listens
+- This works while Buddy listens. While the alarm rings or Buddy talks, it only hears its built-in phrases, such as "Stop talking", and `BOOT`. So an alarm rings for about 12 seconds, then Buddy speaks and listens
+- Speech recognition sometimes hears "I'm done" as a similar Korean word, such as "아이언맨". While an announced reminder is open, it is told to expect "I'm done" and "I'm not done". If the answer still makes no sense, Buddy asks whether the user is done, and it keeps speaking the language of the announcement
 - It also works later: "Hey, Buddy", then "I brushed my teeth". Every conversation knows the open reminders of the day. If several fit, Buddy asks which one
 - An early reminder plays once. If the child says at that point that the chore is done, the main reminder is skipped.
 - After the last repetition, the reminder is marked as missed.
