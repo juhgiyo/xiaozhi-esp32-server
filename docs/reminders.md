@@ -19,6 +19,9 @@ A parent adds chores, events, and alarms in the web console. Buddy announces the
   - **Repeated reminders:** on or off, the minutes between them (1 to 120), and how many (1 to 20)
 - For a chore, "OK, I will" is not a confirmation: Buddy reminds again. "Stop talking" only makes Buddy quiet.
 - "In 5 minutes" or "later" moves the next reminder, for every kind.
+- No exact words are needed: the language model understands the meaning, in Korean and English. "I am done", "finished", "turn off the alarm", and "alarm off" all work, and "almost done" is not a confirmation
+- This works while Buddy listens. While the alarm rings or Buddy talks, it only hears its built-in phrases, such as "Stop talking", and `BOOT`. So an alarm rings for about 10 seconds, then Buddy speaks and listens
+- It also works later: "Hey, Buddy", then "I brushed my teeth". Every conversation knows the open reminders of the day. If several fit, Buddy asks which one
 - An early reminder plays once. If the child says at that point that the chore is done, the main reminder is skipped.
 - After the last repetition, the reminder is marked as missed.
 
@@ -32,6 +35,7 @@ A new page, **Reminders**, that is quick to use:
 - The form starts with the usual values, so a title, a date, and a time are enough. Rarely used settings are under "More options"
 - Before saving, the form says in words what will happen, with the next three dates
 - It also works on the small screen of a phone
+- A reminder belongs to a device, not to an agent, so it stays when the device gets another agent. The page has a choice of device, and with only one device it is already chosen. The voice and the language come from the agent of the device
 
 - **Repeat:** never, daily, weekdays, weekends, weekly on chosen days, every N days or weeks, monthly, yearly
 - **Ends:** never, on a date, or after a number of times
@@ -96,6 +100,7 @@ Buddy cannot ring while it is switched off with `PWR`.
 ### Firmware
 
 - A small background task asks for the next reminder. It is an option that only the bear and the cat turn on, so other boards do not change
+- Try "Alarm off" as another built-in phrase, so that it also works while the alarm rings. Keep it only if the other phrases are heard as well as before
 - At the time, Buddy plays the chime or the ringing sound and opens a conversation as with a wake word
 - Budget: the firmware has about 210 KB left in its slot, and the lowest free internal memory was about 73 KB
 
