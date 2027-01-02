@@ -4,6 +4,7 @@ from typing import List, Dict
 from datetime import datetime
 
 from core.utils.current_time import get_current_time
+from core.utils.reply_language import get_language_hint
 from core.utils.voiceprint_provider import UNKNOWN_SPEAKER_NAME
 
 
@@ -33,6 +34,8 @@ class Dialogue:
         self.timezone = timezone
         # The open reminders and how to handle the answers, for the system prompt
         self.reminders = ""
+        # Reply in the language that the user speaks, instead of a fixed one
+        self.auto_language = False
         # Get the current time
         self.current_time = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
 
@@ -173,5 +176,19 @@ class Dialogue:
         complete_actual = self._ensure_tool_calls_complete(actual_messages)
         for m in complete_actual:
             self.getMessages(m, dialogue)
+
+        # Only in the request, not in the history. At the end, because the model follows
+        # it better there than in the system prompt
+        if self.auto_language and dialogue and dialogue[-1]["role"] in ("user", "tool"):
+            replies = [m.content for m in actual_messages if m.role == "assistant"]
+            hint = get_language_hint(
+                [m.content for m in actual_messages if m.role == "user"],
+                next((text for text in reversed(replies) if text), None),
+            )
+            if hint and dialogue[-1]["role"] == "user":
+                dialogue[-1]["content"] = f"{dialogue[-1]['content']}\n{hint}"
+            elif hint:
+                # The model ignores instructions inside a tool result
+                dialogue.append({"role": "user", "content": hint})
 
         return dialogue
