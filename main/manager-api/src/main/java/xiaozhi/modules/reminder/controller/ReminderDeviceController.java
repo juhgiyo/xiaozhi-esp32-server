@@ -38,7 +38,8 @@ public class ReminderDeviceController {
         Map<String, Object> body = new HashMap<>();
         if (upcoming.inSeconds() != null) {
             // As int, because this server writes long values as text
-            body.put("next", Map.of("kind", upcoming.kind(), "in_seconds", upcoming.inSeconds().intValue()));
+            body.put("next", Map.of("kind", upcoming.kind(), "in_seconds",
+                    upcoming.inSeconds().intValue(), "ring", upcoming.ring()));
         }
         List<Integer> alarms = upcoming.alarms().stream().map(Long::intValue).toList();
         body.put("alarms", alarms);

@@ -56,6 +56,7 @@ Console ──save──> Java API and database
 
 - A new or changed reminder reaches Buddy within about a minute
 - The answer contains the remaining seconds, so Buddy does not need a correct clock
+- It also says whether to ring (`ring`). Only the alarm itself rings. Its early reminder starts with the chime
 - Buddy also gets the alarms of the next 24 hours. If the server cannot be reached at that time, Buddy still plays the ringing sound, without speech
 
 Considered and rejected:

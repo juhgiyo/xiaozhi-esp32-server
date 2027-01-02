@@ -13,8 +13,11 @@ import xiaozhi.modules.reminder.vo.ReminderVO;
  */
 public interface ReminderService {
 
-    /** What the device needs to know: seconds until the next announcement, and until the alarms of the next day */
-    record Upcoming(String kind, Long inSeconds, List<Long> alarms) {
+    /**
+     * What the device needs to know: seconds until the next announcement, whether an alarm rings then, and seconds
+     * until the alarms of the next day
+     */
+    record Upcoming(String kind, Long inSeconds, boolean ring, List<Long> alarms) {
     }
 
     List<ReminderVO> list(Long userId, String macAddress, long now);

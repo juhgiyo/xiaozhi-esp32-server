@@ -222,9 +222,14 @@ public class ReminderServiceImpl implements ReminderService {
                 .map(ReminderOccurrenceEntity::getPlannedAt).filter(at -> at > now && at <= now + DAY).sorted()
                 .limit(MAX_ALARMS).map(at -> seconds(at, now)).toList();
         if (next == null) {
-            return new Upcoming(null, null, alarms);
+            return new Upcoming(null, null, false, alarms);
         }
-        return new Upcoming(reminders.get(next.getReminderId()).getKind(), seconds(next.getNextAt(), now), alarms);
+        // An alarm rings also if it is announced together with a chore. Its early reminder does not ring
+        long at = Math.max(next.getNextAt(), now);
+        boolean ring = pending.stream().anyMatch(o -> o.getNextAt() != null && o.getNextAt() <= at
+                && o.getPlannedAt() <= at && "alarm".equals(reminders.get(o.getReminderId()).getKind()));
+        return new Upcoming(reminders.get(next.getReminderId()).getKind(), seconds(next.getNextAt(), now), ring,
+                alarms);
     }
 
     /** Rounded up, so that the announcement is due when the device asks for it */

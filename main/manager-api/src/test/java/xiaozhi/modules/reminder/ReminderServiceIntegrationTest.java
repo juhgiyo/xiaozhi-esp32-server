@@ -159,6 +159,19 @@ class ReminderServiceIntegrationTest {
     }
 
     @Test
+    void onlyTheAlarmItselfRings() {
+        ReminderDTO alarm = chore("19:30");
+        alarm.setKind("alarm");
+        create(alarm, "12:00");
+        create(chore("19:30"), "12:00");
+        assertFalse(service.upcoming(BEAR, at("19:10")).ring(), "An early reminder must not ring");
+        service.announced(BEAR, service.due(BEAR, at("19:20")).stream().map(ReminderOccurrenceVO::getId).toList(),
+                at("19:20"));
+        assertTrue(service.upcoming(BEAR, at("19:29")).ring(), "It must ring also if a chore has the same time");
+        assertTrue(service.upcoming(BEAR, at("19:31")).ring());
+    }
+
+    @Test
     void aNewTimeStartsAgainButANewTitleDoesNot() {
         ReminderDTO dto = chore("19:30");
         String id = create(dto, "12:00");
