@@ -348,6 +348,50 @@ async def lookup_address_book(instance, caller_mac: str, nickname: str) -> Optio
     )
 
 
+@api_guard("Failed to get the due reminders")
+async def get_due_reminders(instance, mac_address: str) -> Optional[list]:
+    """Get the reminders that the device must announce now"""
+    return await instance._execute_async_request(
+        "POST", "/config/reminder/due", json={"macAddress": mac_address}
+    )
+
+
+@api_guard("Failed to report the announced reminders")
+async def mark_reminders_announced(instance, mac_address: str, ids: list) -> None:
+    """Report that announcements started to play, which plans the next ones"""
+    return await instance._execute_async_request(
+        "POST",
+        "/config/reminder/announced",
+        json={"macAddress": mac_address, "ids": ids},
+    )
+
+
+@api_guard("Failed to get the open reminders")
+async def get_open_reminders(instance, mac_address: str) -> Optional[list]:
+    """Get the reminders of today that the user can still confirm"""
+    return await instance._execute_async_request(
+        "POST", "/config/reminder/open", json={"macAddress": mac_address}
+    )
+
+
+@api_guard("Failed to save the answer to a reminder")
+async def answer_reminder(
+    instance, mac_address: str, reminder_id: str, done: bool, minutes: int = 10
+) -> Optional[bool]:
+    """Save that a reminder is done, or that it comes again in some minutes. Returns
+    False if it is no longer open"""
+    return await instance._execute_async_request(
+        "POST",
+        "/config/reminder/answer",
+        json={
+            "macAddress": mac_address,
+            "id": reminder_id,
+            "done": done,
+            "minutes": minutes,
+        },
+    )
+
+
 def init_service(config):
     ManageApiClient(config)
 

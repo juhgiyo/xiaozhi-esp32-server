@@ -22,6 +22,9 @@ async def handleAbortMessage(conn: "ConnectionHandler", from_device: bool = True
         playing_turn = getattr(conn, "audio_flow_control", {}).get("sentence_id")
         if playing_turn is not None and playing_turn != conn.sentence_id:
             return
+        reminders = getattr(conn, "reminders", None)
+        if reminders:
+            reminders.interrupted(conn.sentence_id)
 
     # Set the aborted state, which interrupts the LLM and TTS tasks
     conn.close_after_chat = False

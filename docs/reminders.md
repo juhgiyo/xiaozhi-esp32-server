@@ -92,8 +92,21 @@ Buddy cannot ring while it is switched off with `PWR`.
 ### Python server
 
 - A new message `reminder` from the device starts the announcement. The sentence comes from the reminder or a fixed Korean or English text, not from the language model, so it is fast and always correct
-- The language model understands the answer and calls a new tool, `update_reminder`, with `done` or `later`
+- The language model understands the answer and calls a new tool, `update_reminder`, with `done`, `heard` ("OK", "I will"), or `later`. The server decides what `heard` means: it confirms an event or an alarm, but not a chore or an early reminder
+- Any answer, "Stop talking", or `BOOT` turns off an alarm. The server saves this 30 seconds later, so that "in 5 minutes" can still move it
+- In a conversation that a reminder opened, 20 seconds of silence also end it after the first two answers. Later the usual time limit applies
+- Buddy cannot add reminders by voice. It says that a parent can do it on the Reminders page
 - An announcement counts only once it starts to play. If the connection fails, Buddy tries again
+
+The message from the device:
+
+```json
+{"session_id": "...", "type": "reminder", "new_conversation": true, "stopped": false}
+```
+
+- `new_conversation`: the device opened the connection for the reminder. If nothing is due, or nothing can be played, the server closes it
+- `stopped`: the user turned off the ringing sound before the announcement. Alarms are then done without speech, and chores and events that are due are still announced
+- After the message, the device listens as in any conversation. During a running conversation it sends the message right away, and the server waits for a pause
 
 ### Firmware
 
