@@ -1,7 +1,5 @@
 # Plan: chores, events, and alarms
 
-Status: proposed. Nothing is implemented yet.
-
 A parent adds chores, events, and alarms in the web console. Buddy announces them, listens to the answer, and reminds again if nobody confirms.
 
 ## What each kind does
@@ -35,7 +33,7 @@ A new page, **Reminders**, that is quick to use:
 - The form starts with the usual values, so a title, a date, and a time are enough. Rarely used settings are under "More options"
 - Before saving, the form says in words what will happen, with the next three dates
 - It also works on the small screen of a phone
-- A reminder belongs to a device, not to an agent, so it stays when the device gets another agent. The page has a choice of device, and with only one device it is already chosen. The voice and the language come from the agent of the device
+- A reminder belongs to a device, not to an agent, so it stays when the same user gives the device another agent. The page has a choice of device, and with only one device it is already chosen. The voice and the language come from the agent of the device
 
 - **Repeat:** never, daily, weekdays, weekends, weekly on chosen days, every N days or weeks, monthly, yearly
 - **Ends:** never, on a date, or after a number of times
@@ -87,8 +85,8 @@ Buddy cannot ring while it is switched off with `PWR`.
 
 - `ai_reminder`: device, kind, title, sentence, start, time zone, repeat rule, end, early reminders, repetition, paused
 - `ai_reminder_occurrence`: one row for each reminder and date, with its status (`pending`, `done`, `missed`, `skipped`), the time of the next announcement, and how often it was announced. A unique key prevents duplicates
-- Repeat rules are stored in the calendar format RRULE, so that a calendar import stays possible. Use an existing library for the dates
-- Endpoints for the console check that the device belongs to the user. The endpoint for Buddy checks the token that Buddy already has for the conversation, and returns only its own reminders
+- The repeat rule is stored as a unit, an interval, and days of the week, as in the calendar format RRULE, so that a calendar import stays possible
+- Endpoints for the console check that the device belongs to the user. The endpoint for Buddy checks the token that Buddy already has for the conversation, and returns only the kind and the remaining time, never the title
 - The reply that Buddy gets at startup contains the address of this endpoint. Devices with other firmware ignore it
 
 ### Python server
@@ -110,10 +108,10 @@ One pull request each. Every task has automated tests.
 
 | # | Task | Repository | Blocked by | Done when |
 | --- | --- | --- | --- | --- |
-| 17 | Store reminders and calculate their dates | Server | – | Tests cover every repeat option, both clock changes, month ends, and access by another user |
-| 18 | Reminders page in the console | Server | 17 | Add, change, pause, skip, delete, and undo work in the browser, also at the width of a phone. Early and repeated reminders can be set for each reminder |
-| 19 | Announce reminders and understand the answer | Server | 17 | "Done", "later", "OK", and silence give the right status, in Korean and English |
-| 13 | Ask for reminders and start the conversation | Firmware | 19 | The bear announces each kind from idle and during a conversation. "Hey, Buddy" still works, and free memory stays safe |
-| 20 | Test at home for some days | Both | 18, firmware 13 | Early, repeated, and missed reminders work on the real schedule, also with the server off |
+| 17 (#41) | Store reminders and calculate their dates | Server | – | Tests cover every repeat option, both clock changes, month ends, and access by another user |
+| 18 (#42) | Reminders page in the console | Server | 17 | Add, change, pause, skip, delete, and undo work in the browser, also at the width of a phone. Early and repeated reminders can be set for each reminder |
+| 19 (#43) | Announce reminders and understand the answer | Server | 17 | "Done", "later", "OK", and silence give the right status, in Korean and English |
+| 13 (juhgiyo/xiaozhi-esp32#30) | Ask for reminders and start the conversation | Firmware | 19 | The bear announces each kind from idle and during a conversation. "Hey, Buddy" still works, and free memory stays safe |
+| 20 (#44) | Test at home for some days | Both | 18, firmware 13 | Early, repeated, and missed reminders work on the real schedule, also with the server off |
 
 Later, if wanted: add reminders by voice, ask "What do I have to do today?", change a single day of a series, import a calendar, stars for finished chores, the mobile app.
